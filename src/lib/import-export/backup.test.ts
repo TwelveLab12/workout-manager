@@ -13,7 +13,13 @@ import {
   DexieWorkoutRepository,
   WorkoutDatabase,
 } from "@/lib/repositories/dexie-workout-repository";
-import { BACKUP_SCHEMA_VERSION, exportBackup, importWorkouts, parseBackup } from "./backup";
+import {
+  BACKUP_SCHEMA_VERSION,
+  exportBackup,
+  importWorkouts,
+  parseBackup,
+  parseWorkoutDocument,
+} from "./backup";
 
 const T0 = "2026-10-07T12:00:00.000Z";
 const T1 = "2026-10-07T12:05:00.000Z";
@@ -198,5 +204,38 @@ describe("importWorkouts", () => {
       updated: 0,
       skipped: 1,
     });
+  });
+});
+
+describe("parseWorkoutDocument", () => {
+  it("accepte un document de séance valide, comme un fichier de sauvegarde le ferait", () => {
+    const workout = sampleWorkout();
+    expect(parseWorkoutDocument(JSON.parse(JSON.stringify(workout)))).toEqual({
+      ok: true,
+      workout,
+    });
+  });
+
+  it("refuse ce qui n'est pas une séance, sans lever d'exception", () => {
+    for (const raw of [null, 42, "séance", [], {}, { id: "x" }]) {
+      expect(parseWorkoutDocument(raw).ok).toBe(false);
+    }
+  });
+
+  it("refuse une séance qui viole la règle des pauses, même bien formée", () => {
+    const workout = sampleWorkout();
+    const rest = workout.items[1];
+    const restFirst = { ...workout, items: [rest, ...workout.items.filter((i) => i !== rest)] };
+    const result = parseWorkoutDocument(restFirst);
+    expect(!result.ok && result.errors.join(" ")).toContain(
+      "une pause ne peut pas ouvrir la séance",
+    );
+  });
+
+  it("refuse un type d'élément inconnu (un format plus récent que l'application)", () => {
+    const workout = sampleWorkout();
+    expect(
+      parseWorkoutDocument({ ...workout, items: [{ ...workout.items[0], type: "superset" }] }).ok,
+    ).toBe(false);
   });
 });
