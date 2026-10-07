@@ -65,18 +65,38 @@ Dans les deux cas, une migration déjà appliquée ne se modifie jamais : on en 
 ## Variables d'environnement
 
 L'application n'a besoin que de deux valeurs, **publiques par conception** (la sécurité repose sur
-les politiques RLS, pas sur le secret de ces valeurs), à renseigner dans Vercel (Settings ›
-Environment Variables) et dans un fichier `.env.local` non versionné :
+les politiques RLS, pas sur le secret de ces valeurs) :
 
-| Variable                        | Valeur                                                  |
-| ------------------------------- | ------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`      | URL du projet (Settings › API)                          |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | clé `anon` / « publishable » du projet (Settings › API) |
+| Variable                        | Valeur                                                                     | Où la trouver                                                                                                                        |
+| ------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_SUPABASE_URL`      | URL du projet                                                              | Page d'accueil du projet, sous son nom (bouton **Copy**)                                                                             |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | clé **Publishable** (`sb_publishable_…`), ou clé `anon` de l'onglet Legacy | Tuile **API Keys** de la page d'accueil, ou Project Settings › **API Keys** (Supabase appelle « publishable » l'ancienne clé `anon`) |
 
-La clé `service_role` ne doit apparaître nulle part dans l'application.
+Le nom de la variable est celui de l'application ; seul le contenu vient de Supabase. L'interface du
+tableau de bord évolue : en cas de doute, chercher « API Keys ».
+
+**Ne jamais utiliser, ni copier ailleurs, la clé « Secret » (`sb_secret_…`) ou `service_role`** : elle
+contourne toute la sécurité par ligne et ne doit apparaître nulle part dans l'application, le
+dépôt, Vercel ou une conversation.
+
+### Dans Vercel
+
+Projet `workout-manager` › **Settings** › **Environment Variables** : ajouter les deux variables
+pour **Production** et **Preview**. Elles commencent par `NEXT_PUBLIC_`, donc elles sont intégrées
+au code **au moment du build** : après les avoir ajoutées ou modifiées, **redéployer** pour qu'elles
+prennent effet.
+
+### En local
+
+Les mettre dans un fichier `.env.local` à la racine du dépôt (ignoré par git), même noms, mêmes
+valeurs.
+
+L'application ne lit pas encore ces variables : elles servent à partir du repository distant (#32).
 
 ## Vérifier
 
-Dans le tableau de bord (Table Editor), la table `workouts` doit afficher « RLS enabled ». Dans
-l'éditeur SQL : `select policyname, cmd from pg_policies where tablename = 'workouts';` doit
-renvoyer quatre politiques (select, insert, update, delete).
+- Page d'accueil du projet : **Last migration** doit afficher la migration appliquée
+  (`20261007190000`), et non « No migrations ».
+- Table Editor : la table `workouts` doit afficher « RLS enabled ».
+- Éditeur SQL : `select policyname, cmd from pg_policies where tablename = 'workouts';` doit
+  renvoyer quatre politiques (select, insert, update, delete).
