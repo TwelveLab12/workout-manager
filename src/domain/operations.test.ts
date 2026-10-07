@@ -8,11 +8,14 @@ import {
   createWorkout,
   DEFAULT_SET,
   duplicateSet,
+  finishWorkout,
   insertRestAfter,
   moveItem,
   removeExercise,
   removeRest,
   removeSet,
+  reopenWorkout,
+  setExerciseMultiplier,
   updateExerciseRef,
   updateRestDuration,
   updateSet,
@@ -49,6 +52,7 @@ describe("createWorkout", () => {
       createdAt: T0,
       updatedAt: T0,
       deletedAt: null,
+      endedAt: null,
       items: [],
     });
   });
@@ -253,5 +257,46 @@ describe("séries", () => {
     expect(issueCodes(duplicateSet(base, "a", "absente", "x", T1))).toEqual(["set-not-found"]);
     expect(issueCodes(updateSet(base, "a", "absente", { reps: 1 }, T1))).toEqual(["set-not-found"]);
     expect(issueCodes(addSet(base, "r", "x", T1))).toEqual(["item-not-found"]);
+  });
+});
+
+describe("finishWorkout et reopenWorkout", () => {
+  it("termine la séance et met updatedAt à jour", () => {
+    const after = finishWorkout(workoutOf(ex("a")), T1);
+    expect(after).toMatchObject({ endedAt: T1, updatedAt: T1 });
+  });
+
+  it("ne change pas l'instant de fin d'une séance déjà terminée", () => {
+    const finished = finishWorkout(workoutOf(ex("a")), T1);
+    expect(finishWorkout(finished, "2026-10-07T13:00:00.000Z")).toBe(finished);
+  });
+
+  it("reprend une séance terminée, et laisse une séance en cours intacte", () => {
+    const running = workoutOf(ex("a"));
+    expect(reopenWorkout(running, T1)).toBe(running);
+    const reopened = reopenWorkout(finishWorkout(running, T1), "2026-10-07T13:00:00.000Z");
+    expect(reopened).toMatchObject({ endedAt: null, updatedAt: "2026-10-07T13:00:00.000Z" });
+  });
+});
+
+describe("setExerciseMultiplier", () => {
+  const base = workoutOf(ex("a", ["s1", "s2"]), rest("r"), ex("b", ["s3"]));
+
+  it("applique le ×2 à toutes les séries de l'exercice seulement", () => {
+    const after = expectOk(setExerciseMultiplier(base, "a", 2, T1));
+    const [first, , second] = after.items;
+    if (first?.type !== "exercise" || second?.type !== "exercise") throw new Error("fixture");
+    expect(first.sets.map((s) => s.multiplier)).toEqual([2, 2]);
+    expect(second.sets.map((s) => s.multiplier)).toEqual([1]);
+  });
+
+  it("revient à ×1", () => {
+    const doubled = expectOk(setExerciseMultiplier(base, "a", 2, T1));
+    const item = expectOk(setExerciseMultiplier(doubled, "a", 1, T1)).items[0];
+    expect(item?.type === "exercise" && item.sets.map((s) => s.multiplier)).toEqual([1, 1]);
+  });
+
+  it("refuse un identifiant qui n'est pas un exercice", () => {
+    expect(issueCodes(setExerciseMultiplier(base, "r", 2, T1))).toEqual(["item-not-found"]);
   });
 });

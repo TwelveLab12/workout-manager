@@ -47,6 +47,8 @@ export type WorkoutItem = ExerciseItem | RestItem;
 export interface Workout extends Syncable {
   /** Jour de la séance, `YYYY-MM-DD`. */
   date: string;
+  /** Instant où la séance a été terminée ; absent ou `null` tant qu'elle est en cours. */
+  endedAt?: IsoDateTime | null;
   name?: string;
   notes?: string;
   /** Liste ordonnée. Un élément supprimé est retiré de la liste. */
