@@ -1,0 +1,322 @@
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+import {
+  addExercise,
+  addRest,
+  freezeTransitions,
+  openToday,
+  waitForAllWorkoutsEnded,
+  waitForValidatedSetStored,
+  wcagViolations,
+} from "./support";
+
+/** Les séances de l'historique : la première liste de la page (l'import peut en afficher une autre). */
+const historyEntries = (page: Page) =>
+  page.getByRole("main").getByRole("list").first().getByRole("listitem");
+
+// Parcours utilisateur critiques de l'écran de séance, sur le build de production. La logique
+// fine (domaine, règles, hooks) est testée en Vitest ; ici on vérifie ce qu'un navigateur réel
+// apporte : le geste de glissement, les minuteries, les téléchargements et le stockage du navigateur.
+// Chaque test démarre d'un navigateur neuf, donc d'une base IndexedDB vide.
+
+test("crée une séance complète et la retrouve après rechargement", async ({ page }) => {
+  await openToday(page);
+  await addExercise(page, "Développé couché", "Haltère");
+
+  await page
+    .getByRole("button", { name: "Répétitions, série 1 de Développé couché : plus" })
+    .click();
+  await page
+    .getByRole("button", { name: "Poids en kg, série 1 de Développé couché : plus" })
+    .click();
+  await expect(
+    page.getByRole("group", { name: "Répétitions, série 1 de Développé couché" }),
+  ).toContainText("9");
+  await expect(
+    page.getByRole("group", { name: "Poids en kg, série 1 de Développé couché" }),
+  ).toContainText("22,5");
+
+  await page.getByRole("button", { name: "Valider la série 1 de Développé couché" }).click();
+  await page.getByRole("button", { name: "Dupliquer la série" }).click();
+  await expect(
+    page.getByRole("button", { name: "Valider la série 2 de Développé couché" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Valider la série 2 de Développé couché" }).click();
+
+  await addExercise(page, "Tirage horizontal");
+  await addRest(page, "1:30");
+
+  await expect(page.getByRole("banner")).toContainText("2 séries validées");
+  await waitForValidatedSetStored(page);
+  await page.reload();
+
+  await expect(page.getByRole("heading", { level: 2, name: "Développé couché" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Tirage horizontal" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Modifier la durée de la pause, 1:30/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Valider la série 2 de Développé couché" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("group", { name: "Poids en kg, série 2 de Développé couché" }),
+  ).toContainText("22,5");
+  await expect(page.getByRole("banner")).toContainText("2 séries validées");
+});
+
+test("une pause ne se place qu'entre deux exercices", async ({ page }) => {
+  await openToday(page);
+  await addExercise(page, "Squat");
+
+  // Un seul exercice : aucun enchaînement, la feuille l'explique.
+  await page.getByRole("button", { name: "+ Repos" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/Ajoute d'abord un deuxième exercice/)).toBeVisible();
+  await expect(dialog.getByRole("radio")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Fermer" }).click();
+
+  await addExercise(page, "Tirage");
+  await addRest(page, "2:00");
+  await expect(
+    page.getByRole("button", { name: /Modifier la durée de la pause, 2:00/ }),
+  ).toBeVisible();
+
+  // L'enchaînement est occupé : plus d'emplacement libre.
+  await page.getByRole("button", { name: "+ Repos" }).click();
+  await expect(dialog.getByText(/Chaque enchaînement d'exercices a déjà sa pause/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Fermer" }).click();
+
+  // Supprimer un exercice retire sa pause voisine ; « Annuler » rend les deux.
+  await page.getByRole("button", { name: "Actions de l'exercice Squat" }).click();
+  await dialog.getByRole("button", { name: "Supprimer l'exercice" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Squat" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Modifier la durée de la pause/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Squat" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Modifier la durée de la pause, 2:00/ }),
+  ).toBeVisible();
+});
+
+test("supprime une série en la faisant glisser, puis l'annule au clavier", async ({ page }) => {
+  await openToday(page);
+  await addExercise(page, "Squat");
+  await page.getByRole("button", { name: "Dupliquer la série" }).click();
+  await expect(page.getByRole("button", { name: "Valider la série 2 de Squat" })).toBeVisible();
+
+  // Glissement réel à la souris sur la valeur des répétitions (hors boutons), vers la gauche.
+  const value = page
+    .getByRole("group", { name: "Répétitions, série 2 de Squat" })
+    .locator("output");
+  const box = await value.boundingBox();
+  if (!box) throw new Error("valeur introuvable");
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 40, y, { steps: 5 });
+  await page.mouse.move(box.x - 140, y, { steps: 5 });
+  await page.mouse.up();
+
+  const remove = page.getByRole("button", { name: "Supprimer la série 2 de Squat" });
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await expect(page.getByRole("button", { name: "Valider la série 2 de Squat" })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Série supprimée" })).toBeVisible();
+
+  // Le focus est passé à la série voisine, et Ctrl+Z annule sans atteindre le bouton.
+  await expect(page.getByRole("button", { name: "Actions de la série 1 de Squat" })).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button", { name: "Valider la série 2 de Squat" })).toBeVisible();
+});
+
+test("le chrono de pause décompte, s'arrête, et la fin est annoncée", async ({ page }) => {
+  await page.clock.install();
+  await openToday(page);
+  await addExercise(page, "Squat");
+  await addExercise(page, "Tirage");
+  await addRest(page, "0:30");
+
+  await page.getByRole("button", { name: "Lancer la pause" }).click();
+  await expect(page.getByRole("button", { name: "Stop la pause" })).toBeVisible();
+  await page.clock.fastForward(10_000);
+  await expect(page.getByText("0:20")).toBeVisible();
+
+  await page.getByRole("button", { name: "Stop la pause" }).click();
+  await expect(
+    page.getByRole("button", { name: /Modifier la durée de la pause, 0:30/ }),
+  ).toBeVisible();
+
+  // Aller au bout : le chrono s'arrête seul et la région d'état annonce la fin.
+  await page.getByRole("button", { name: "Lancer la pause" }).click();
+  await page.clock.fastForward(31_000);
+  await expect(page.getByRole("status").filter({ hasText: "Repos terminé" })).toBeAttached();
+  await expect(page.getByRole("button", { name: "Lancer la pause" })).toBeVisible();
+});
+
+test("termine la séance, la retrouve dans l'historique et la reprend", async ({ page }) => {
+  await openToday(page);
+  await addExercise(page, "Squat");
+  await page.getByRole("button", { name: "Valider la série 1 de Squat" }).click();
+  await waitForValidatedSetStored(page);
+
+  await page.getByRole("button", { name: "Terminer" }).click();
+  await expect(page.getByText("Séance terminée", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Voir l'historique" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Historique" })).toBeVisible();
+  const entry = page.getByRole("listitem").first();
+  await expect(entry).toContainText("1 exercice · 1 série");
+  await expect(entry).toContainText("Terminée");
+
+  await entry.getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Séance passée" })).toBeVisible();
+  await page.getByRole("button", { name: "Reprendre" }).click();
+  await expect(page.getByRole("button", { name: "Terminer" })).toBeVisible();
+
+  // Une séance ouverte depuis l'historique se termine de nouveau, et renvoie vers l'historique.
+  await page.getByRole("button", { name: "Terminer" }).click();
+  await expect(page.getByRole("link", { name: "Historique" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nouvelle séance" })).toHaveCount(0);
+  await waitForAllWorkoutsEnded(page);
+
+  // Ouvrir l'écran du jour après la fin d'une séance donne une séance neuve, pas la terminée.
+  await page.goto("/");
+  await expect(page.getByText("Aucun exercice", { exact: true })).toBeVisible();
+  await expect(page.getByText("Séance terminée", { exact: true })).toHaveCount(0);
+
+  // Sur la séance du jour, « Nouvelle séance » repart d'une page vide ; la précédente reste.
+  await addExercise(page, "Tractions");
+  await page.getByRole("button", { name: "Terminer" }).click();
+  await page.getByRole("button", { name: "Nouvelle séance" }).click();
+  await expect(page.getByText("Aucun exercice", { exact: true })).toBeVisible();
+  await page.goto("/historique");
+  await expect(historyEntries(page)).toHaveCount(2);
+});
+
+test("exporte les séances puis les importe dans un autre navigateur", async ({
+  page,
+  browser,
+}, testInfo) => {
+  await openToday(page);
+  await addExercise(page, "Squat", "Barre");
+  await page.getByRole("button", { name: "Valider la série 1 de Squat" }).click();
+  await waitForValidatedSetStored(page);
+  await page.goto("/historique");
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Exporter mes séances" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^workout-manager-\d{4}-\d{2}-\d{2}\.json$/);
+  const file = testInfo.outputPath("sauvegarde.json");
+  await download.saveAs(file);
+  const backup = JSON.parse(await readFile(file, "utf8"));
+  expect(backup).toMatchObject({ app: "workout-manager", schemaVersion: 1 });
+  expect(backup.workouts).toHaveLength(1);
+
+  // Un second navigateur, donc une base vide, restaure la sauvegarde.
+  const other = await (await browser.newContext()).newPage();
+  await other.goto("/historique");
+  await expect(other.getByText(/Aucune séance enregistrée/)).toBeVisible();
+  await other.locator('input[type="file"]').setInputFiles(file);
+  await expect(other.getByRole("status")).toContainText("1 ajoutée");
+  await expect(historyEntries(other)).toHaveCount(1);
+  await historyEntries(other).first().getByRole("link").click();
+  await expect(other.getByRole("heading", { level: 2, name: "Squat" })).toBeVisible();
+  await expect(other.getByRole("button", { name: "Valider la série 1 de Squat" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  // Rejouer le même fichier ne change rien ; un fichier invalide est refusé sans rien écrire.
+  await other.goto("/historique");
+  await other.locator('input[type="file"]').setInputFiles(file);
+  await expect(other.getByRole("status")).toContainText("0 ajoutée");
+  await other.locator('input[type="file"]').setInputFiles({
+    name: "faux.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("pas du json"),
+  });
+  await expect(other.getByRole("alert").filter({ hasText: "Import refusé" })).toBeVisible();
+  await expect(historyEntries(other)).toHaveCount(1);
+});
+
+// États interactifs importants, audités à part (RGAA : un état important mérite son propre test).
+const A11Y = { tag: "@a11y" };
+
+test.describe("accessibilité des états de la séance", A11Y, () => {
+  test("séance remplie, à 390 px puis à 320 px sans défilement horizontal", async ({ page }) => {
+    await openToday(page);
+    await addExercise(page, "Développé couché", "Haltère");
+    await page.getByRole("button", { name: "Valider la série 1 de Développé couché" }).click();
+    await addExercise(page, "Tirage horizontal");
+    await addRest(page, "1:30");
+    await expect(page.getByRole("heading", { level: 2, name: "Tirage horizontal" })).toBeVisible();
+
+    expect(await wcagViolations(page)).toEqual([]);
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    expect(await wcagViolations(page)).toEqual([]);
+  });
+
+  for (const [name, open] of [
+    [
+      "ajout d'un exercice",
+      async (p: Page) => p.getByRole("button", { name: "+ Exercice" }).click(),
+    ],
+    ["ajout d'une pause", async (p: Page) => p.getByRole("button", { name: "+ Repos" }).click()],
+    [
+      "menu d'un exercice",
+      async (p: Page) => p.getByRole("button", { name: "Actions de l'exercice Squat" }).click(),
+    ],
+    [
+      "plus d'actions",
+      async (p: Page) => p.getByRole("button", { name: "Plus d'actions" }).click(),
+    ],
+  ] as const) {
+    test(`feuille « ${name} » ouverte`, async ({ page }) => {
+      await openToday(page);
+      await addExercise(page, "Squat", "Barre");
+      await addExercise(page, "Tirage");
+      await open(page);
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await freezeTransitions(page);
+      expect(await wcagViolations(page)).toEqual([]);
+
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeHidden();
+    });
+  }
+
+  test("formulaire d'exercice avec erreur de saisie annoncée", async ({ page }) => {
+    await openToday(page);
+    await page.getByRole("button", { name: "+ Exercice" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Nom de l'exercice").fill("Squat");
+    await dialog.getByRole("button", { name: "+ Créer « Squat »" }).click();
+    await dialog.getByLabel(/Nom/).fill("");
+    await dialog.getByRole("button", { name: "Ajouter à la séance" }).click();
+
+    await expect(dialog.getByRole("alert")).toHaveText("Donne un nom à l'exercice.");
+    await expect(dialog.getByLabel(/Nom/)).toHaveAttribute("aria-invalid", "true");
+    await expect(dialog.getByLabel(/Nom/)).toBeFocused();
+    expect(await wcagViolations(page)).toEqual([]);
+  });
+
+  test("séance terminée et historique garni", async ({ page }) => {
+    await openToday(page);
+    await addExercise(page, "Squat");
+    await page.getByRole("button", { name: "Terminer" }).click();
+    await expect(page.getByText("Séance terminée", { exact: true })).toBeVisible();
+    expect(await wcagViolations(page)).toEqual([]);
+
+    await page.getByRole("link", { name: "Voir l'historique" }).click();
+    await expect(page.getByRole("listitem")).toHaveCount(1);
+    await freezeTransitions(page);
+    expect(await wcagViolations(page)).toEqual([]);
+  });
+});
