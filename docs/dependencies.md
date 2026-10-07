@@ -20,6 +20,7 @@ d'ajouter ou d'évaluer une nouvelle dépendance, et à tenir à jour dans la m�
 ## `devDependencies`
 
 - **@axe-core/playwright** : Audit d'accessibilité automatisé dans les tests e2e.
+- **@electric-sql/pglite** : Postgres en mémoire (WebAssembly) pour tester la migration Supabase et ses règles d'accès sous Vitest, sans Docker (`src/lib/supabase`).
 - **@playwright/test** : Tests end-to-end dans un vrai navigateur.
 - **@serwist/turbopack** : Génère et sert le service worker hors ligne au build (`src/app/serwist/[path]`) et l'enregistre côté client (ADR 0009).
 - **@tailwindcss/postcss** : Intégration PostCSS de Tailwind v4.
