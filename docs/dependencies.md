@@ -1,0 +1,44 @@
+# Dépendances
+
+Ce que fait chaque librairie du `package.json` et pourquoi elle est utilisée ici. À vérifier avant
+d'ajouter ou d'évaluer une nouvelle dépendance, et à tenir à jour dans la même PR que l'ajout.
+
+## `dependencies`
+
+- **@base-ui/react** : Primitives UI headless Base UI (accessibilité, clavier, focus) sous les composants shadcn de `src/components/ui/`.
+- **class-variance-authority** : Variantes de composants UI typées.
+- **cn** : Utilitaire `cn()` de `src/lib/utils.ts` (clsx + tailwind-merge) pour composer les classes Tailwind.
+- **lucide-react** : Icônes.
+- **next** : Framework (App Router, rendu serveur/statique, routing fichier).
+- **react** : Bibliothèque UI.
+- **react-dom** : Rendu DOM de React.
+- **shadcn** : CLI et utilitaires runtime du code généré dans `src/components/ui/`.
+- **tw-animate-css** : Animations Tailwind utilitaires, dépendance du thème shadcn.
+
+## `devDependencies`
+
+- **@axe-core/playwright** : Audit d'accessibilité automatisé dans les tests e2e.
+- **@playwright/test** : Tests end-to-end dans un vrai navigateur.
+- **@tailwindcss/postcss** : Intégration PostCSS de Tailwind v4.
+- **@testing-library/dom** : Requêtes DOM de Testing Library (peer de `@testing-library/react`).
+- **@testing-library/jest-dom** : Matchers DOM (`toBeInTheDocument`, …).
+- **@testing-library/react** : Tests de composants centrés utilisateur.
+- **@testing-library/user-event** : Simulation réaliste des interactions utilisateur.
+- **@types/node** : Types Node.js.
+- **@types/react** : Types React.
+- **@types/react-dom** : Types React DOM.
+- **@vitejs/plugin-react** : Transformation JSX/React pour Vitest.
+- **@vitest/coverage-v8** : Rapport de couverture (`test:coverage`).
+- **axe-core** : Moteur d'audit d'accessibilité, utilisé dans les tests Vitest (`test/a11y.ts`).
+- **babel-plugin-react-compiler** : React Compiler : mémoïsation automatique des composants.
+- **eslint** : Lint, flat config native.
+- **eslint-config-next** : Règles `next/core-web-vitals` + `next/typescript`.
+- **eslint-plugin-jsx-a11y** : Règles d'accessibilité JSX (config strict), voir `.claude/kit/a11y.md`.
+- **husky** : Hooks git (`pre-commit`).
+- **jsdom** : Environnement DOM pour Vitest.
+- **lint-staged** : Lance Prettier/ESLint sur les seuls fichiers stagés.
+- **prettier** : Formatage.
+- **prettier-plugin-tailwindcss** : Tri automatique des classes Tailwind.
+- **tailwindcss** : Tailwind CSS v4 (tokens `@theme` dans `globals.css`, pas de `tailwind.config.js`).
+- **typescript** : TypeScript strict, voir `tsconfig.json`.
+- **vitest** : Runner de tests unitaires et de composants.

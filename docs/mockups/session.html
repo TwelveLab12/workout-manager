@@ -1,0 +1,337 @@
+<title>Workout Manager Maquette</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+/* Layout: écran de séance unique, colonne mobile (max 480px), barre d'actions basse à portée du pouce.
+   Palette: encre bleutée + un seul accent bleu cobalt ; le vert n'indique que « série validée ». */
+:root {
+  --bg: #eef0f4;
+  --surface: #ffffff;
+  --surface-2: #f4f5f8;
+  --line: #dfe2e9;
+  --ink: #141a26;
+  --ink-2: #5b6578;
+  --accent: #1f4fe0;
+  --accent-ink: #ffffff;
+  --accent-soft: #e4ebff;
+  --done: #1d7a4d;
+  --done-soft: #def3e7;
+  --danger: #c23a3a;
+  --danger-ink: #ffffff;
+  --scrim: rgba(13, 16, 23, .45);
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Barlow", system-ui, sans-serif;
+  --tap: 3rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1017; --surface: #171b25; --surface-2: #1f2430; --line: #2a3040;
+    --ink: #eef1f7; --ink-2: #98a1b4; --accent: #6b8cff; --accent-ink: #0d1017;
+    --accent-soft: #232d52; --done: #5fd397; --done-soft: #17382a; --danger: #ff7b7b; --danger-ink: #0d1017;
+    --scrim: rgba(0, 0, 0, .6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1017; --surface: #171b25; --surface-2: #1f2430; --line: #2a3040;
+  --ink: #eef1f7; --ink-2: #98a1b4; --accent: #6b8cff; --accent-ink: #0d1017;
+  --accent-soft: #232d52; --done: #5fd397; --done-soft: #17382a; --danger: #ff7b7b; --danger-ink: #0d1017;
+  --scrim: rgba(0, 0, 0, .6);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.4 var(--font-body); padding-inline: 16px; padding-block: 0 8rem; }
+.app { max-width: 480px; margin-inline: auto; display: flex; flex-direction: column; gap: 12px; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* En-tête */
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 12px 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.top h1 { margin: 0; font: 700 1.5rem/1 var(--font-display); letter-spacing: .02em; text-transform: uppercase; }
+.top small { display: block; color: var(--ink-2); font-size: .8rem; margin-top: 2px; }
+.btn-finish { min-height: var(--tap); padding-inline: 16px; border-radius: 10px; background: var(--ink); color: var(--bg); font-weight: 600; }
+
+/* Cartes */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.card-head h2 { margin: 0; font: 700 1.5rem/1.1 var(--font-display); letter-spacing: .01em; }
+.card-head p { margin: 2px 0 0; color: var(--ink-2); font-size: .9rem; }
+.head-r { display: flex; gap: 4px; align-items: center; }
+.tag { display: inline-block; font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); padding: 3px 8px; border-radius: 6px; }
+.icon-btn { width: var(--tap); height: var(--tap); border-radius: 10px; display: grid; place-items: center; color: var(--ink-2); flex: none; font-size: 1.25rem; }
+.icon-btn:hover { background: var(--surface-2); }
+
+/* Séries */
+.sets { display: flex; flex-direction: column; gap: 8px; }
+.cols, .set { display: grid; grid-template-columns: 2.25rem 1fr 1fr var(--tap); gap: 8px; align-items: center; }
+.cols { font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); text-align: center; }
+.swipe { position: relative; border-radius: 10px; overflow: hidden; touch-action: pan-y; }
+.swipe-del { position: absolute; inset-block: 0; right: 0; width: 88px; background: var(--danger); color: var(--danger-ink); font-weight: 600; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.set { position: relative; background: var(--surface); transition: transform .18s ease; will-change: transform; }
+.set.dragging { transition: none; }
+.idx { height: var(--tap); border-radius: 10px; font: 600 1.1rem var(--font-display); color: var(--ink-2); text-align: center; }
+.idx:hover { background: var(--surface-2); }
+.stepper { display: grid; grid-template-columns: 2.25rem 1fr 2.25rem; align-items: center; background: var(--surface-2); border-radius: 10px; height: var(--tap); }
+.stepper button { height: 100%; font-size: 1.25rem; color: var(--ink-2); border-radius: 10px; }
+.stepper button:active { background: var(--line); }
+.stepper .val { text-align: center; font: 600 1.25rem var(--font-body); }
+.stepper .val small { font-size: .7rem; color: var(--ink-2); font-weight: 500; margin-left: 2px; }
+.check { width: var(--tap); height: var(--tap); border-radius: 10px; border: 2px solid var(--line); display: grid; place-items: center; color: transparent; background: var(--surface); }
+.set.is-done .check { background: var(--done); border-color: var(--done); color: #fff; }
+.set.is-done .stepper { background: var(--done-soft); }
+.empty { color: var(--ink-2); font-size: .9rem; text-align: center; padding-block: 8px; }
+.card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ghost { min-height: var(--tap); border-radius: 10px; border: 1px dashed var(--line); color: var(--ink); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ghost:hover { background: var(--surface-2); }
+.ghost.primary { border: 1px solid var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+/* Pause : élément à part, entre deux exercices */
+.rest { display: flex; align-items: center; gap: 12px; padding: 4px 8px; }
+.rest::before, .rest::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.rest-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
+.rest-pill b { font: 600 1.25rem var(--font-display); letter-spacing: .02em; }
+.rest-pill span { color: var(--ink-2); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.rest-pill .go { min-height: 2.5rem; padding-inline: 14px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.rest-pill .x { width: 2.5rem; height: 2.5rem; border-radius: 999px; color: var(--ink-2); font-size: 1.1rem; }
+.rest-pill .x:hover { background: var(--surface-2); }
+.rest.is-running .rest-pill { border-color: var(--accent); background: var(--accent-soft); }
+.rest.is-running .rest-pill b { color: var(--accent); }
+
+/* Barre basse */
+.bar { position: fixed; inset-inline: 0; bottom: 0; z-index: 6; padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--bg); border-top: 1px solid var(--line); }
+.bar-in { max-width: 480px; margin-inline: auto; display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
+.bar button { min-height: 3.25rem; border-radius: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.bar .add { background: var(--accent); color: var(--accent-ink); font-size: 1.05rem; }
+.bar .alt { background: var(--surface); border: 1px solid var(--line); padding-inline: 16px; }
+.note { margin: 4px 0 0; color: var(--ink-2); font-size: .8rem; text-align: center; }
+
+/* Toast d'annulation */
+.toast { position: fixed; z-index: 7; inset-inline: 16px; bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); max-width: 448px; margin-inline: auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 6px 4px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+.toast button { min-height: var(--tap); padding-inline: 14px; border-radius: 8px; font-weight: 700; color: var(--accent); background: var(--surface); }
+
+/* Feuille d'actions (bas d'écran) */
+.sheet-wrap { position: fixed; inset: 0; z-index: 9; background: var(--scrim); display: flex; align-items: flex-end; }
+.sheet { width: 100%; max-width: 480px; margin-inline: auto; background: var(--surface); border-radius: 18px 18px 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 8px; }
+.sheet h3 { margin: 8px 0 4px; font: 700 1.25rem var(--font-display); letter-spacing: .02em; text-transform: uppercase; color: var(--ink-2); }
+.sheet button { min-height: 3.25rem; border-radius: 12px; background: var(--surface-2); font-weight: 600; text-align: left; padding-inline: 16px; }
+.sheet .danger { color: var(--danger); }
+.sheet .cancel { text-align: center; background: none; border: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .set { transition: none; } }
+</style>
+
+<div class="app">
+  <header class="top">
+    <div>
+      <h1>Séance du jour</h1>
+      <small class="num">Mer. 7 oct. 2026 · 0:42 · <span id="tally">0</span> séries validées</small>
+    </div>
+    <button class="btn-finish" type="button">Terminer</button>
+  </header>
+  <div class="app" id="items" style="max-width:none"></div>
+  <p class="note">Glisse une série vers la gauche, ou touche son numéro, pour la supprimer. Une pause ne s'insère qu'entre deux exercices.</p>
+</div>
+
+<nav class="bar" aria-label="Actions de la séance">
+  <div class="bar-in">
+    <button class="add" type="button">+ Exercice</button>
+    <button class="alt" type="button">+ Repos</button>
+    <button class="alt" type="button" aria-label="Plus d'actions">⋯</button>
+  </div>
+</nav>
+
+<div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="undo">Annuler</button></div>
+<div class="sheet-wrap" id="sheetWrap" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div></div>
+
+<script>
+(function () {
+  var uid = 0;
+  function id() { return ++uid; }
+  var items = [
+    { type: 'ex', id: id(), name: 'Développé couché', desc: 'Pousse fort', tag: 'Haltère', mult: true, sets: [
+      { id: id(), reps: 8, kg: 60, done: true }, { id: id(), reps: 8, kg: 60, done: true }, { id: id(), reps: 6, kg: 62.5, done: false }] },
+    { type: 'rest', id: id(), sec: 120 },
+    { type: 'ex', id: id(), name: 'Tirage horizontal', desc: 'Dos, prise neutre', tag: 'Poulie', mult: false, sets: [
+      { id: id(), reps: 10, kg: 45, done: false }] }
+  ];
+  var root = document.getElementById('items');
+  var openSwipe = null, snapshot = null, toastTimer = null;
+  var run = { id: null, left: 0, timer: null };
+
+  function fmt(n) { return String(n).replace('.', ','); }
+  function clock(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function find(exId) { return items.filter(function (i) { return i.id === exId; })[0]; }
+
+  /* Rendu */
+  function stepper(k, v, u) {
+    return '<div class="stepper"><button type="button" data-k="' + k + '" data-d="-1" aria-label="Moins">−</button>' +
+      '<span class="val num">' + v + (u ? '<small>' + u + '</small>' : '') + '</span>' +
+      '<button type="button" data-k="' + k + '" data-d="1" aria-label="Plus">+</button></div>';
+  }
+  function setRow(ex, s, i) {
+    return '<div class="swipe" data-set="' + s.id + '" data-ex="' + ex.id + '">' +
+      '<button class="swipe-del" type="button" data-act="del-set" tabindex="-1" aria-hidden="true">🗑 Suppr.</button>' +
+      '<div class="set' + (s.done ? ' is-done' : '') + '">' +
+      '<button class="idx" type="button" data-act="menu-set" aria-label="Actions de la série ' + (i + 1) + '">' + (i + 1) + '</button>' +
+      stepper('reps', s.reps, '') + stepper('kg', fmt(s.kg), 'kg') +
+      '<button class="check" type="button" data-act="done" aria-label="Valider la série ' + (i + 1) + '">✓</button></div></div>';
+  }
+  function exCard(ex) {
+    var rows = ex.sets.length ? ex.sets.map(function (s, i) { return setRow(ex, s, i); }).join('') : '<p class="empty">Aucune série. Ajoute-en une ci-dessous.</p>';
+    return '<article class="card" data-ex="' + ex.id + '">' +
+      '<div class="card-head"><div><h2>' + ex.name + '</h2><p>' + ex.desc + '</p></div>' +
+      '<div class="head-r"><span class="tag">' + ex.tag + '</span>' +
+      '<button class="icon-btn" type="button" data-act="menu-ex" aria-label="Actions de l\'exercice ' + ex.name + '">⋯</button></div></div>' +
+      '<div class="sets"><div class="cols" aria-hidden="true"><span>#</span><span>Reps' + (ex.mult ? ' ×2' : '') + '</span><span>Poids</span><span></span></div>' + rows + '</div>' +
+      '<div class="card-actions"><button class="ghost primary" type="button" data-act="dup-last">⧉ Dupliquer la série</button>' +
+      '<button class="ghost" type="button" data-act="add-set">+ Série</button></div></article>';
+  }
+  function restRow(r) {
+    var running = run.id === r.id;
+    return '<div class="rest' + (running ? ' is-running' : '') + '" data-rest="' + r.id + '"><div class="rest-pill"><span>Repos</span>' +
+      '<b class="num">' + clock(running ? run.left : r.sec) + '</b>' +
+      '<button class="go" type="button" data-act="rest-go">' + (running ? 'Stop' : 'Lancer') + '</button>' +
+      '<button class="x" type="button" data-act="del-rest" aria-label="Supprimer la pause">✕</button></div></div>';
+  }
+  function render() {
+    root.innerHTML = items.map(function (i) { return i.type === 'ex' ? exCard(i) : restRow(i); }).join('');
+    var done = 0;
+    items.forEach(function (i) { if (i.type === 'ex') i.sets.forEach(function (s) { if (s.done) done++; }); });
+    document.getElementById('tally').textContent = done;
+    openSwipe = null;
+  }
+
+  /* Annulation */
+  function remember(msg) {
+    snapshot = JSON.stringify(items);
+    var t = document.getElementById('toast');
+    document.getElementById('toastMsg').textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; snapshot = null; }, 6000);
+  }
+  document.getElementById('undo').addEventListener('click', function () {
+    if (snapshot) { items = JSON.parse(snapshot); snapshot = null; }
+    document.getElementById('toast').hidden = true;
+    clearTimeout(toastTimer);
+    render();
+  });
+
+  /* Suppressions */
+  function delSet(exId, setId) {
+    var ex = find(exId); remember('Série supprimée');
+    ex.sets = ex.sets.filter(function (s) { return s.id !== setId; }); render();
+  }
+  function delRest(restId) {
+    remember('Pause supprimée');
+    if (run.id === restId) stop();
+    items = items.filter(function (i) { return i.id !== restId; }); render();
+  }
+  function delEx(exId) {
+    remember('Exercice supprimé');
+    var idx = items.findIndex(function (i) { return i.id === exId; });
+    // Règle : une pause n'existe qu'entre deux exercices. On retire la pause voisine devenue orpheline.
+    var rm = [idx];
+    if (items[idx + 1] && items[idx + 1].type === 'rest') rm.push(idx + 1);
+    else if (items[idx - 1] && items[idx - 1].type === 'rest') rm.push(idx - 1);
+    items = items.filter(function (_, n) { return rm.indexOf(n) < 0; });
+    // Si l'exercice supprimé était le dernier ou le premier, il ne doit pas rester de pause en bordure.
+    while (items.length && items[0].type === 'rest') items.shift();
+    while (items.length && items[items.length - 1].type === 'rest') items.pop();
+    render();
+  }
+
+  /* Feuille d'actions */
+  var sheetWrap = document.getElementById('sheetWrap'), sheet = document.getElementById('sheet'), lastFocus = null;
+  function openSheet(title, actions) {
+    lastFocus = document.activeElement;
+    sheet.innerHTML = '<h3 id="sheetTitle">' + title + '</h3>' + actions.map(function (a, n) {
+      return '<button type="button" data-n="' + n + '" class="' + (a.danger ? 'danger' : '') + '">' + a.label + '</button>';
+    }).join('') + '<button type="button" class="cancel" data-n="x">Fermer</button>';
+    sheetWrap.hidden = false;
+    sheet.querySelector('button').focus();
+    sheet.onclick = function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      closeSheet();
+      if (b.dataset.n !== 'x') actions[+b.dataset.n].run();
+    };
+  }
+  function closeSheet() { sheetWrap.hidden = true; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  sheetWrap.addEventListener('click', function (e) { if (e.target === sheetWrap) closeSheet(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheetWrap.hidden) closeSheet(); });
+
+  /* Chrono de pause */
+  function stop() { clearInterval(run.timer); run = { id: null, left: 0, timer: null }; }
+  function toggleRest(restId) {
+    if (run.id === restId) { stop(); render(); return; }
+    stop(); var r = find(restId);
+    run = { id: restId, left: r.sec, timer: setInterval(function () {
+      run.left = Math.max(0, run.left - 1);
+      var b = root.querySelector('[data-rest="' + restId + '"] b'); if (b) b.textContent = clock(run.left);
+      if (!run.left) { stop(); render(); }
+    }, 1000) };
+    render();
+  }
+
+  /* Clics */
+  root.addEventListener('click', function (e) {
+    var step = e.target.closest('[data-k]');
+    var row = e.target.closest('[data-set]');
+    var card = e.target.closest('[data-ex]');
+    if (step && row) {
+      var ex = find(+row.dataset.ex), s = ex.sets.filter(function (x) { return x.id === +row.dataset.set; })[0];
+      var k = step.dataset.k, d = +step.dataset.d;
+      s[k] = Math.max(0, Math.round((s[k] + d * (k === 'kg' ? 2.5 : 1)) * 10) / 10); render(); return;
+    }
+    var a = e.target.closest('[data-act]'); if (!a) return;
+    var act = a.dataset.act, exId = card ? +card.dataset.ex : null;
+    if (act === 'done') { var e2 = find(+row.dataset.ex); var s2 = e2.sets.filter(function (x) { return x.id === +row.dataset.set; })[0]; s2.done = !s2.done; render(); }
+    else if (act === 'add-set') { var x = find(exId), l = x.sets[x.sets.length - 1] || { reps: 8, kg: 20 }; x.sets.push({ id: id(), reps: l.reps, kg: l.kg, done: false }); render(); }
+    else if (act === 'dup-last') { var y = find(exId), ls = y.sets[y.sets.length - 1] || { reps: 8, kg: 20 }; y.sets.push({ id: id(), reps: ls.reps, kg: ls.kg, done: false }); render(); }
+    else if (act === 'del-set') delSet(+row.dataset.ex, +row.dataset.set);
+    else if (act === 'menu-set') {
+      var xr = find(+row.dataset.ex), sid = +row.dataset.set, n = xr.sets.findIndex(function (z) { return z.id === sid; }) + 1;
+      openSheet('Série ' + n, [
+        { label: '⧉ Dupliquer ici', run: function () { var src = xr.sets[n - 1]; xr.sets.splice(n, 0, { id: id(), reps: src.reps, kg: src.kg, done: false }); render(); } },
+        { label: '🗑 Supprimer la série', danger: true, run: function () { delSet(xr.id, sid); } }
+      ]);
+    }
+    else if (act === 'menu-ex') {
+      var xe = find(exId);
+      openSheet(xe.name, [{ label: '🗑 Supprimer l\'exercice', danger: true, run: function () { delEx(exId); } }]);
+    }
+    else if (act === 'rest-go') toggleRest(+e.target.closest('[data-rest]').dataset.rest);
+    else if (act === 'del-rest') delRest(+e.target.closest('[data-rest]').dataset.rest);
+  });
+
+  /* Glisser vers la gauche pour révéler « Supprimer » */
+  var drag = null, W = 88;
+  root.addEventListener('pointerdown', function (e) {
+    var sw = e.target.closest('.swipe'); if (!sw || e.target.closest('button')) return;
+    if (openSwipe && openSwipe !== sw) close(openSwipe);
+    drag = { sw: sw, set: sw.querySelector('.set'), x: e.clientX, base: sw === openSwipe ? -W : 0, moved: false };
+  });
+  root.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x; if (Math.abs(dx) > 6) drag.moved = true;
+    if (!drag.moved) return;
+    drag.set.classList.add('dragging');
+    drag.set.style.transform = 'translateX(' + Math.min(0, Math.max(-W, drag.base + dx)) + 'px)';
+  });
+  function end() {
+    if (!drag) return;
+    var m = new DOMMatrix(getComputedStyle(drag.set).transform).m41;
+    drag.set.classList.remove('dragging');
+    if (m < -W / 2) { drag.set.style.transform = 'translateX(' + (-W) + 'px)'; openSwipe = drag.sw; drag.sw.querySelector('.swipe-del').tabIndex = 0; drag.sw.querySelector('.swipe-del').removeAttribute('aria-hidden'); }
+    else { close(drag.sw); }
+    drag = null;
+  }
+  function close(sw) { sw.querySelector('.set').style.transform = ''; if (openSwipe === sw) openSwipe = null; }
+  root.addEventListener('pointerup', end);
+  root.addEventListener('pointercancel', end);
+
+  render();
+})();
+</script>

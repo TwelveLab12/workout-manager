@@ -1,0 +1,25 @@
+{
+  "kitVersion": "0.3.0",
+  "modules": [
+    "core",
+    "tailwind-shadcn",
+    "eslint",
+    "prettier",
+    "husky",
+    "vitest",
+    "playwright",
+    "a11y",
+    "docs-adr",
+    "github-ci",
+    "vercel-check",
+    "dependabot",
+    "github-workflow",
+    "claude-settings"
+  ],
+  "vars": {
+    "owner": "TwelveLab12",
+    "run": "pnpm",
+    "uiBase": "base"
+  },
+  "updatedAt": "2026-10-07"
+}

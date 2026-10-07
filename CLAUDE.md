@@ -1,0 +1,39 @@
+@AGENTS.md
+
+# CLAUDE.md
+
+Guidance pour Claude Code dans ce repo. Les conventions génériques (commandes, qualité, tests,
+workflow GitHub) viennent de claude-kit et sont importées en bas de ce fichier ; ce qui suit est
+propre au projet.
+
+## Projet
+
+Workout Manager : application de suivi d'entraînements (séances, exercices, séries), pensée
+**mobile-first** et **offline-first** : l'app doit être pleinement utilisable sans réseau (salle de
+sport), les données vivent d'abord sur l'appareil et se synchronisent ensuite. Déploiement : Vercel.
+Maquette de départ : `docs/mockups/session.html` (écran de séance).
+
+## Architecture
+
+- `src/app/` : routes App Router. `src/components/ui/` : composants shadcn (Base UI).
+- Conception mobile d'abord (styles de base = mobile, `sm:`/`md:` pour élargir), cibles tactiles
+  d'au moins 44 px.
+- Offline-first : l'état local (stockage sur l'appareil, service worker) est la source de vérité de
+  l'UI ; le réseau n'est qu'une synchronisation différée. Choix techniques à consigner en ADR.
+
+<!-- BEGIN:claude-kit -->
+
+@.claude/kit/core.md
+@.claude/kit/tailwind-shadcn.md
+@.claude/kit/eslint.md
+@.claude/kit/prettier.md
+@.claude/kit/husky.md
+@.claude/kit/vitest.md
+@.claude/kit/playwright.md
+@.claude/kit/a11y.md
+@.claude/kit/docs-adr.md
+@.claude/kit/github-ci.md
+@.claude/kit/vercel-check.md
+@.claude/kit/dependabot.md
+@.claude/kit/github-workflow.md
+<!-- END:claude-kit -->
