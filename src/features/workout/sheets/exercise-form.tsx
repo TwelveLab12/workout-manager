@@ -1,0 +1,133 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Textarea } from "@/components/ui/textarea";
+import type { ExerciseRef } from "@/domain/workout";
+import { Chip } from "../chip";
+import { EQUIPMENT } from "../exercise-catalog";
+
+interface ExerciseFormProps {
+  title: string;
+  submitLabel: string;
+  initial: ExerciseRef;
+  onSubmit: (exercise: ExerciseRef) => void;
+}
+
+/** Nom, équipement et description : sert à modifier un exercice et à en créer un nouveau. */
+export function ExerciseForm({ title, submitLabel, initial, onSubmit }: ExerciseFormProps) {
+  const [name, setName] = useState(initial.name);
+  const [equipment, setEquipment] = useState(initial.equipment ?? "");
+  const [description, setDescription] = useState(initial.description ?? "");
+  const [error, setError] = useState("");
+  const nameInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    nameInput.current?.focus();
+    nameInput.current?.select();
+  }, []);
+
+  // Un équipement déjà saisi hors liste reste proposé, pour ne pas le perdre à la modification.
+  const options = [
+    "",
+    ...EQUIPMENT,
+    ...(initial.equipment && !EQUIPMENT.some((e) => e === initial.equipment)
+      ? [initial.equipment]
+      : []),
+  ];
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError("Donne un nom à l'exercice.");
+      nameInput.current?.focus();
+      return;
+    }
+    onSubmit({
+      name: trimmed,
+      equipment: equipment || undefined,
+      description: description.trim() || undefined,
+    });
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <SheetHeader>
+        <SheetTitle className="font-heading text-xl font-bold tracking-wide uppercase">
+          {title}
+        </SheetTitle>
+      </SheetHeader>
+      <div className="flex flex-col gap-4 px-4">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="exercise-name">
+            Nom <span className="text-muted-foreground font-normal">(obligatoire)</span>
+          </Label>
+          <Input
+            id="exercise-name"
+            ref={nameInput}
+            value={name}
+            maxLength={60}
+            autoComplete="off"
+            aria-invalid={error ? true : undefined}
+            aria-describedby="exercise-name-error"
+            onChange={(event) => setName(event.target.value)}
+            className="border-input h-12 text-base md:text-base"
+          />
+          <p
+            id="exercise-name-error"
+            role="alert"
+            className="text-destructive text-sm font-semibold empty:hidden"
+          >
+            {error}
+          </p>
+        </div>
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1.5 text-sm font-medium">
+            Équipement <span className="text-muted-foreground font-normal">(facultatif)</span>
+          </legend>
+          <div className="flex flex-wrap gap-2">
+            {options.map((option) => (
+              <Chip
+                key={option || "aucun"}
+                name="equipment"
+                value={option}
+                checked={equipment === option}
+                onChange={() => setEquipment(option)}
+              >
+                {option || "Aucun"}
+              </Chip>
+            ))}
+          </div>
+        </fieldset>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="exercise-description">
+            Description <span className="text-muted-foreground font-normal">(facultatif)</span>
+          </Label>
+          <Textarea
+            id="exercise-description"
+            value={description}
+            rows={2}
+            maxLength={120}
+            onChange={(event) => setDescription(event.target.value)}
+            className="border-input text-base md:text-base"
+          />
+        </div>
+      </div>
+      <SheetFooter className="grid grid-cols-2">
+        <SheetClose render={<Button type="button" variant="outline" className="h-12 text-base" />}>
+          Annuler
+        </SheetClose>
+        <Button
+          type="submit"
+          className="bg-primary text-primary-foreground h-12 text-base font-semibold"
+        >
+          {submitLabel}
+        </Button>
+      </SheetFooter>
+    </form>
+  );
+}

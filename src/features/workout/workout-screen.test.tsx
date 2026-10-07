@@ -1,0 +1,419 @@
+import "fake-indexeddb/auto";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  addExercise,
+  createExercise,
+  createRest,
+  createSet,
+  createWorkout,
+  insertRestAfter,
+} from "@/domain/operations";
+import type { Workout } from "@/domain/workout";
+import { toLocalDate } from "@/lib/format";
+import {
+  DexieWorkoutRepository,
+  WorkoutDatabase,
+} from "@/lib/repositories/dexie-workout-repository";
+import { WorkoutScreen } from "./workout-screen";
+
+const holder = vi.hoisted(() => ({ repository: undefined as unknown }));
+vi.mock("@/lib/repositories/get-workout-repository", () => ({
+  getWorkoutRepository: () => holder.repository,
+}));
+
+const T = "2026-10-07T12:00:00.000Z";
+const databases: WorkoutDatabase[] = [];
+let repository: DexieWorkoutRepository;
+
+beforeEach(() => {
+  const db = new WorkoutDatabase(crypto.randomUUID());
+  databases.push(db);
+  repository = new DexieWorkoutRepository(db);
+  holder.repository = repository;
+  window.scrollTo = vi.fn();
+});
+afterEach(() => {
+  for (const db of databases.splice(0)) db.close();
+});
+
+const today = () => toLocalDate(new Date());
+
+/** Séance du jour : Squat (2 séries), pause de 2:00, Tirage (1 série). */
+async function seedToday(): Promise<Workout> {
+  const squat = createExercise({
+    id: crypto.randomUUID(),
+    now: T,
+    exercise: { name: "Squat", equipment: "Barre" },
+    sets: [
+      createSet(crypto.randomUUID(), { reps: 5, weight: 100 }),
+      createSet(crypto.randomUUID(), { reps: 5, weight: 100 }),
+    ],
+  });
+  const row = createExercise({
+    id: crypto.randomUUID(),
+    now: T,
+    exercise: { name: "Tirage" },
+    sets: [createSet(crypto.randomUUID(), { reps: 10, weight: 45 })],
+  });
+  let result = addExercise(
+    createWorkout({ id: crypto.randomUUID(), date: today(), now: T }),
+    squat,
+    T,
+  );
+  if (!result.ok) throw new Error("fixture");
+  result = addExercise(result.workout, row, T);
+  if (!result.ok) throw new Error("fixture");
+  result = insertRestAfter(
+    result.workout,
+    squat.id,
+    createRest({ id: crypto.randomUUID(), now: T, durationSec: 120 }),
+    T,
+  );
+  if (!result.ok) throw new Error("fixture");
+  await repository.save(result.workout);
+  return result.workout;
+}
+
+const stored = async () => (await repository.list())[0];
+const sheet = () => screen.findByRole("dialog");
+
+async function renderToday() {
+  const user = userEvent.setup();
+  render(<WorkoutScreen workoutId={null} />);
+  return user;
+}
+
+describe("séance vide", () => {
+  it("invite à ajouter un exercice et n'enregistre rien tant qu'on ne change rien", async () => {
+    await renderToday();
+    expect(await screen.findByText("Aucun exercice")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Séance du jour" })).toBeInTheDocument();
+    expect(await repository.list()).toEqual([]);
+  });
+
+  it("crée un exercice depuis « + Exercice » et l'enregistre", async () => {
+    const user = await renderToday();
+    await screen.findByText("Aucun exercice");
+    await user.click(screen.getByRole("button", { name: "+ Exercice" }));
+    const dialog = await sheet();
+    await user.type(within(dialog).getByLabelText("Nom de l'exercice"), "Développé couché");
+    await user.click(within(dialog).getByRole("button", { name: /Créer « Développé couché »/ }));
+    await user.click(await screen.findByRole("radio", { name: "Haltère" }));
+    await user.click(screen.getByRole("button", { name: "Ajouter à la séance" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Développé couché" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Haltère")).toBeInTheDocument();
+    await waitFor(async () => {
+      const workout = await stored();
+      expect(workout?.items).toHaveLength(1);
+      expect(workout?.items[0]).toMatchObject({
+        exercise: { name: "Développé couché", equipment: "Haltère" },
+      });
+    });
+  });
+
+  it("refuse un nom vide et le dit, sans créer d'exercice", async () => {
+    const user = await renderToday();
+    await screen.findByText("Aucun exercice");
+    await user.click(screen.getByRole("button", { name: "+ Exercice" }));
+    await user.type(await screen.findByLabelText("Nom de l'exercice"), "Squat");
+    await user.click(screen.getByRole("button", { name: /Créer « Squat »/ }));
+    const name = await screen.findByLabelText(/Nom/);
+    await user.clear(name);
+    await user.click(screen.getByRole("button", { name: "Ajouter à la séance" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Donne un nom à l'exercice.");
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(await repository.list()).toEqual([]);
+  });
+
+  it("propose les exercices déjà saisis et en ajoute un en un geste", async () => {
+    const earlier = await seedToday();
+    await repository.save({ ...earlier, id: crypto.randomUUID(), date: "2026-09-30", endedAt: T });
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "+ Exercice" }));
+    const dialog = await sheet();
+    await user.type(within(dialog).getByLabelText("Nom de l'exercice"), "souleve");
+    expect(await within(dialog).findByText("Aucun exercice trouvé")).toBeInTheDocument();
+
+    await user.clear(within(dialog).getByLabelText("Nom de l'exercice"));
+    await user.type(within(dialog).getByLabelText("Nom de l'exercice"), "tirag");
+    await user.click(await within(dialog).findByRole("button", { name: "Tirage" }));
+    await waitFor(async () =>
+      expect((await stored())?.items.filter((i) => i.type === "exercise")).toHaveLength(3),
+    );
+  });
+});
+
+describe("séries", () => {
+  it("règle répétitions et poids avec − et +, par pas de 1 et de 2,5 kg", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Répétitions, série 1 de Squat : plus" }));
+    await user.click(screen.getByRole("button", { name: "Poids en kg, série 1 de Squat : moins" }));
+
+    const reps = screen.getByRole("group", { name: "Répétitions, série 1 de Squat" });
+    const weight = screen.getByRole("group", { name: "Poids en kg, série 1 de Squat" });
+    expect(reps).toHaveTextContent("6");
+    expect(weight).toHaveTextContent("97,5");
+    await waitFor(async () => {
+      const first = (await stored())?.items[0];
+      expect(first?.type === "exercise" && first.sets[0]).toMatchObject({ reps: 6, weight: 97.5 });
+    });
+  });
+
+  it("ne descend pas sous zéro", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    for (let i = 0; i < 7; i++) {
+      await user.click(
+        screen.getByRole("button", { name: "Répétitions, série 1 de Squat : moins" }),
+      );
+    }
+    expect(screen.getByRole("group", { name: "Répétitions, série 1 de Squat" })).toHaveTextContent(
+      "0",
+    );
+  });
+
+  it("valide une série et compte les séries validées", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    const check = screen.getByRole("button", { name: "Valider la série 1 de Squat" });
+    expect(check).toHaveAttribute("aria-pressed", "false");
+    await user.click(check);
+    expect(check).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("banner")).toHaveTextContent("1 série validée");
+    await user.click(check);
+    expect(screen.getByRole("banner")).toHaveTextContent("0 série validée");
+  });
+
+  it("« Dupliquer la série » ajoute une copie non cochée de la dernière", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Valider la série 2 de Squat" }));
+    await user.click(
+      screen.getAllByRole("button", { name: /Dupliquer la série/ })[0] as HTMLElement,
+    );
+
+    expect(screen.getByRole("button", { name: "Valider la série 3 de Squat" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(screen.getByRole("group", { name: "Poids en kg, série 3 de Squat" })).toHaveTextContent(
+      "100",
+    );
+  });
+
+  it("supprime une série par le menu de son numéro, puis l'annule", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Actions de la série 2 de Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Supprimer la série" }));
+
+    expect(
+      screen.queryByRole("button", { name: "Valider la série 2 de Squat" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Valider la série/ })).toHaveLength(2);
+    expect(screen.getByText("Série supprimée")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(screen.getAllByRole("button", { name: /Valider la série/ })).toHaveLength(3);
+    await waitFor(async () => {
+      const first = (await stored())?.items[0];
+      expect(first?.type === "exercise" && first.sets).toHaveLength(2);
+    });
+  });
+
+  it("duplique une série à sa suite depuis son menu", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Actions de la série 1 de Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Dupliquer ici" }));
+    expect(screen.getAllByRole("button", { name: /Valider la série/ })).toHaveLength(4);
+  });
+});
+
+describe("exercices et pauses", () => {
+  it("supprimer un exercice retire aussi sa pause voisine, et l'annulation les rend", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    expect(
+      screen.getByRole("button", { name: /Modifier la durée de la pause, 2:00/ }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Supprimer l'exercice" }));
+    expect(screen.queryByRole("heading", { name: "Squat" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Modifier la durée de la pause/ }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(screen.getByRole("heading", { name: "Squat" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Modifier la durée de la pause, 2:00/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("modifie le nom, l'équipement et la description d'un exercice", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Modifier l'exercice" }));
+
+    const name = await screen.findByLabelText(/Nom/);
+    expect(name).toHaveValue("Squat");
+    expect(screen.getByRole("radio", { name: "Barre" })).toBeChecked();
+    await user.clear(name);
+    await user.type(name, "Squat avant");
+    await user.click(screen.getByRole("radio", { name: "Machine" }));
+    await user.type(screen.getByLabelText(/Description/), "Coudes hauts");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByRole("heading", { name: "Squat avant" })).toBeInTheDocument();
+    expect(screen.getByText("Machine")).toBeInTheDocument();
+    expect(screen.getByText("Coudes hauts")).toBeInTheDocument();
+  });
+
+  it("active le ×2 sur toutes les séries de l'exercice", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Compter ×2" }));
+    expect(await screen.findByText("Reps ×2")).toBeInTheDocument();
+    await waitFor(async () => {
+      const first = (await stored())?.items[0];
+      expect(first?.type === "exercise" && first.sets.map((s) => s.multiplier)).toEqual([2, 2]);
+    });
+  });
+
+  it("n'offre que les enchaînements valides pour une nouvelle pause", async () => {
+    const seeded = await seedToday();
+    // Un troisième exercice crée un second enchaînement, encore libre.
+    const third = createExercise({
+      id: crypto.randomUUID(),
+      now: T,
+      exercise: { name: "Curl" },
+      sets: [createSet(crypto.randomUUID())],
+    });
+    const added = addExercise(seeded, third, T);
+    if (!added.ok) throw new Error("fixture");
+    await repository.save(added.workout);
+
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Curl" });
+    await user.click(screen.getByRole("button", { name: "+ Repos" }));
+    const dialog = await sheet();
+    const radios = within(dialog).getAllByRole("radio");
+    expect(radios).toHaveLength(2);
+    expect(radios[0]).toBeDisabled();
+    expect(within(dialog).getByText(/Squat → Tirage \(pause déjà présente\)/)).toBeInTheDocument();
+    expect(radios[1]).toBeChecked();
+
+    await user.click(within(dialog).getByRole("button", { name: "Ajouter 15 secondes" }));
+    await user.click(within(dialog).getByRole("button", { name: "Ajouter la pause" }));
+    await waitFor(async () => {
+      const kinds = (await stored())?.items.map((i) => i.type);
+      expect(kinds).toEqual(["exercise", "rest", "exercise", "rest", "exercise"]);
+    });
+  });
+
+  it("explique qu'il faut deux exercices quand aucune pause n'est possible", async () => {
+    const workout = createWorkout({ id: crypto.randomUUID(), date: today(), now: T });
+    const result = addExercise(
+      workout,
+      createExercise({ id: crypto.randomUUID(), now: T, exercise: { name: "Squat" } }),
+      T,
+    );
+    if (!result.ok) throw new Error("fixture");
+    await repository.save(result.workout);
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "+ Repos" }));
+    expect(await screen.findByText(/Ajoute d'abord un deuxième exercice/)).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  });
+
+  it("modifie la durée d'une pause existante", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: /Modifier la durée de la pause, 2:00/ }));
+    const dialog = await sheet();
+    expect(within(dialog).queryByRole("radio")).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "3:00" }));
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+    expect(
+      await screen.findByRole("button", { name: /Modifier la durée de la pause, 3:00/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("lance puis arrête le chrono d'une pause", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Lancer la pause" }));
+    expect(screen.getByRole("button", { name: "Stop la pause" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Modifier la durée de la pause/ })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Stop la pause" }));
+    expect(screen.getByRole("button", { name: "Lancer la pause" })).toBeInTheDocument();
+  });
+});
+
+describe("fin de séance", () => {
+  it("termine la séance, propose d'en commencer une autre, puis de la reprendre", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Terminer" }));
+
+    expect(await screen.findByText("Séance terminée")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Terminer" })).not.toBeInTheDocument();
+    await waitFor(async () => expect((await stored())?.endedAt).toBeTruthy());
+
+    await user.click(screen.getByRole("button", { name: "Reprendre" }));
+    expect(screen.queryByText("Séance terminée")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Terminer" })).toBeInTheDocument();
+  });
+
+  it("« Nouvelle séance » repart d'une séance vide, la précédente reste dans l'historique", async () => {
+    const first = await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Terminer" }));
+    await user.click(await screen.findByRole("button", { name: "Nouvelle séance" }));
+
+    expect(await screen.findByText("Aucun exercice")).toBeInTheDocument();
+    expect((await repository.get(first.id))?.endedAt).toBeTruthy();
+  });
+
+  it("ouvre une séance de l'historique par son identifiant", async () => {
+    const workout = await seedToday();
+    render(<WorkoutScreen workoutId={workout.id} />);
+    expect(await screen.findByRole("heading", { name: "Squat" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Séance passée" })).toBeInTheDocument();
+  });
+
+  it("dit quand la séance demandée n'existe pas", async () => {
+    render(<WorkoutScreen workoutId={crypto.randomUUID()} />);
+    expect(await screen.findByText(/n'existe pas sur cet appareil/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voir l'historique" })).toHaveAttribute(
+      "href",
+      "/historique",
+    );
+  });
+});

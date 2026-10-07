@@ -25,6 +25,7 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive: var(--destructive);
   --color-success-muted: var(--success-muted);
   --color-success-foreground: var(--success-foreground);
@@ -68,6 +69,7 @@
   --accent: #e4ebff;
   --accent-foreground: #1f4fe0;
   --destructive: #c23a3a;
+  --destructive-foreground: #ffffff;
   --border: #dfe2e9;
   /* Bordure de champ : 3:1 minimum contre le fond (WCAG 1.4.11), d'où un gris plus soutenu. */
   --input: #7a8397;
@@ -107,6 +109,7 @@
   --accent: #232d52;
   --accent-foreground: #c4d2ff;
   --destructive: #ff7b7b;
+  --destructive-foreground: #0d1017;
   --border: #2a3040;
   --input: #6c768c;
   --ring: #6b8cff;
@@ -137,6 +140,8 @@
   }
   html {
     @apply font-sans;
+    /* En-tête collant et barre basse ne masquent jamais l'élément focalisé (WCAG 2.4.11). */
+    scroll-padding-block: 6rem 8rem;
     color-scheme: light;
   }
   html.dark {

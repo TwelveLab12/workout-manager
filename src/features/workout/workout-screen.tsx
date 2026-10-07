@@ -1,0 +1,487 @@
+"use client";
+
+import Link from "next/link";
+import { useRef, useState } from "react";
+import {
+  addExercise,
+  addSet,
+  createExercise,
+  createRest,
+  createSet,
+  duplicateSet,
+  finishWorkout,
+  insertRestAfter,
+  removeExercise,
+  removeRest,
+  removeSet,
+  reopenWorkout,
+  setExerciseMultiplier,
+  updateExerciseRef,
+  updateRestDuration,
+  updateSet,
+} from "@/domain/operations";
+import { restSlots } from "@/domain/rest-slots";
+import type { ExerciseItem, ExerciseRef, Workout } from "@/domain/workout";
+import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
+import { BottomBar } from "./bottom-bar";
+import { ExerciseCard } from "./exercise-card";
+import { buildCatalog } from "./exercise-catalog";
+import { RestRow } from "./rest-row";
+import { SessionHeader } from "./session-header";
+import { AddExercise } from "./sheets/add-exercise";
+import { ActionList } from "./sheets/action-list";
+import { ExerciseForm } from "./sheets/exercise-form";
+import { RestForm } from "./sheets/rest-form";
+import { WorkoutSheet } from "./sheets/workout-sheet";
+import { UndoToast } from "./undo-toast";
+import { useRestTimer } from "./use-rest-timer";
+import { useWorkoutSession } from "./use-workout-session";
+
+type SheetState =
+  | { kind: "exercise-menu"; exerciseId: string }
+  | { kind: "set-menu"; exerciseId: string; setId: string }
+  | { kind: "edit-exercise"; exerciseId: string }
+  | { kind: "add-exercise" }
+  | { kind: "new-exercise"; name: string }
+  | { kind: "rest"; restId: string | null }
+  | { kind: "more" };
+
+const uuid = () => crypto.randomUUID();
+const isoNow = () => new Date().toISOString();
+
+function scrollToEnd() {
+  const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  requestAnimationFrame(() =>
+    window.scrollTo({ top: document.body.scrollHeight, behavior: smooth ? "smooth" : "auto" }),
+  );
+}
+
+interface WorkoutScreenProps {
+  /** Séance de l'historique à ouvrir ; sans identifiant, la séance du jour. */
+  workoutId: string | null;
+}
+
+/** Remonte l'écran à zéro quand on démarre une nouvelle séance : le chargement repart du début. */
+export function WorkoutScreen({ workoutId }: WorkoutScreenProps) {
+  const [generation, setGeneration] = useState(0);
+  return (
+    <WorkoutSession
+      key={`${workoutId ?? "jour"}-${generation}`}
+      workoutId={workoutId}
+      onNewSession={() => setGeneration((value) => value + 1)}
+    />
+  );
+}
+
+function WorkoutSession({
+  workoutId,
+  onNewSession,
+}: WorkoutScreenProps & { onNewSession: () => void }) {
+  const repository = getWorkoutRepository();
+  const { state, saveError, apply, undo, dismissUndo } = useWorkoutSession({
+    repository,
+    workoutId,
+  });
+  const [sheet, setSheet] = useState<SheetState | null>(null);
+  const [catalog, setCatalog] = useState<ExerciseRef[] | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const timer = useRestTimer(() => {
+    setAnnouncement("Repos terminé");
+    navigator.vibrate?.([200, 100, 200]);
+  });
+
+  const title = workoutId ? "Séance passée" : "Séance du jour";
+
+  if (state.status !== "ready") {
+    return (
+      <>
+        <SessionHeaderPlaceholder title={title} />
+        <main id="contenu" className="mx-auto w-full max-w-md flex-1 px-4 pb-10">
+          {state.status === "loading" && <p className="text-muted-foreground">Chargement…</p>}
+          {state.status === "not-found" && (
+            <p>
+              Cette séance n&apos;existe pas sur cet appareil.{" "}
+              <Link href="/historique" className="text-primary font-semibold underline">
+                Voir l&apos;historique
+              </Link>
+            </p>
+          )}
+          {state.status === "error" && (
+            <p role="alert" className="text-destructive font-semibold">
+              Les séances n&apos;ont pas pu être lues sur cet appareil.
+            </p>
+          )}
+        </main>
+      </>
+    );
+  }
+
+  const { workout, undo: undoState, rejected } = state;
+  const ended = Boolean(workout.endedAt);
+  const doneSets = workout.items.reduce(
+    (total, item) =>
+      item.type === "exercise" ? total + item.sets.filter((set) => set.done).length : total,
+    0,
+  );
+
+  function open(next: SheetState) {
+    if (sheet === null) {
+      returnFocus.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    setSheet(next);
+  }
+
+  function openAddExercise() {
+    setCatalog(null);
+    open({ kind: "add-exercise" });
+    repository.list().then(
+      (workouts) =>
+        setCatalog(buildCatalog([...workouts.filter((w) => w.id !== workout.id), workout])),
+      () => setCatalog([]),
+    );
+  }
+
+  function exerciseOf(id: string): ExerciseItem | undefined {
+    const item = workout.items.find((candidate) => candidate.id === id);
+    return item?.type === "exercise" ? item : undefined;
+  }
+
+  /** Arrête le chrono si le changement retire la pause en cours. */
+  function stopTimerIfRemoved(next: Workout) {
+    if (timer.runningId && !next.items.some((item) => item.id === timer.runningId)) timer.stop();
+  }
+
+  function pushExercise(exercise: ExerciseRef) {
+    const now = isoNow();
+    const item = createExercise({ id: uuid(), now, exercise, sets: [createSet(uuid())] });
+    apply((w) => addExercise(w, item, now), "Exercice ajouté");
+    setSheet(null);
+    scrollToEnd();
+  }
+
+  function deleteExercise(exerciseId: string) {
+    const preview = removeExercise(workout, exerciseId, isoNow());
+    if (preview.ok) stopTimerIfRemoved(preview.workout);
+    apply((w) => removeExercise(w, exerciseId, isoNow()), "Exercice supprimé");
+  }
+
+  function deleteRest(restId: string) {
+    if (timer.runningId === restId) timer.stop();
+    apply((w) => removeRest(w, restId, isoNow()), "Pause supprimée");
+  }
+
+  function duplicateLast(exerciseId: string) {
+    apply((w) => {
+      const last = (
+        w.items.find((item) => item.id === exerciseId) as ExerciseItem | undefined
+      )?.sets.at(-1);
+      return last
+        ? duplicateSet(w, exerciseId, last.id, uuid(), isoNow())
+        : addSet(w, exerciseId, uuid(), isoNow());
+    });
+  }
+
+  function finish() {
+    timer.stop();
+    apply((w) => finishWorkout(w, isoNow()));
+  }
+
+  function renderSheet() {
+    if (!sheet) return null;
+    switch (sheet.kind) {
+      case "exercise-menu": {
+        const exercise = exerciseOf(sheet.exerciseId);
+        if (!exercise) return null;
+        const doubled = exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2);
+        return (
+          <ActionList
+            title={exercise.exercise.name}
+            actions={[
+              {
+                icon: "✎",
+                label: "Modifier l'exercice",
+                onSelect: () => open({ kind: "edit-exercise", exerciseId: exercise.id }),
+              },
+              {
+                icon: "×2",
+                label: doubled ? "Ne plus compter ×2" : "Compter ×2",
+                onSelect: () => {
+                  apply((w) => setExerciseMultiplier(w, exercise.id, doubled ? 1 : 2, isoNow()));
+                  setSheet(null);
+                },
+              },
+              {
+                icon: "🗑",
+                label: "Supprimer l'exercice",
+                destructive: true,
+                onSelect: () => {
+                  setSheet(null);
+                  deleteExercise(exercise.id);
+                },
+              },
+            ]}
+          />
+        );
+      }
+      case "set-menu": {
+        const exercise = exerciseOf(sheet.exerciseId);
+        const index = exercise?.sets.findIndex((set) => set.id === sheet.setId) ?? -1;
+        if (!exercise || index < 0) return null;
+        return (
+          <ActionList
+            title={`Série ${index + 1}`}
+            actions={[
+              {
+                icon: "⧉",
+                label: "Dupliquer ici",
+                onSelect: () => {
+                  apply((w) => duplicateSet(w, exercise.id, sheet.setId, uuid(), isoNow()));
+                  setSheet(null);
+                },
+              },
+              {
+                icon: "🗑",
+                label: "Supprimer la série",
+                destructive: true,
+                onSelect: () => {
+                  setSheet(null);
+                  apply((w) => removeSet(w, exercise.id, sheet.setId, isoNow()), "Série supprimée");
+                },
+              },
+            ]}
+          />
+        );
+      }
+      case "edit-exercise": {
+        const exercise = exerciseOf(sheet.exerciseId);
+        if (!exercise) return null;
+        return (
+          <ExerciseForm
+            title="Modifier l'exercice"
+            submitLabel="Enregistrer"
+            initial={exercise.exercise}
+            onSubmit={(next) => {
+              apply((w) => updateExerciseRef(w, exercise.id, next, isoNow()), "Exercice modifié");
+              setSheet(null);
+            }}
+          />
+        );
+      }
+      case "add-exercise":
+        return (
+          <AddExercise
+            catalog={catalog}
+            onPick={pushExercise}
+            onCreate={(name) => open({ kind: "new-exercise", name })}
+          />
+        );
+      case "new-exercise":
+        return (
+          <ExerciseForm
+            title="Nouvel exercice"
+            submitLabel="Ajouter à la séance"
+            initial={{ name: sheet.name }}
+            onSubmit={pushExercise}
+          />
+        );
+      case "rest": {
+        const rest = sheet.restId ? workout.items.find((item) => item.id === sheet.restId) : null;
+        if (sheet.restId && rest?.type !== "rest") return null;
+        return (
+          <RestForm
+            mode={
+              rest?.type === "rest"
+                ? { kind: "edit", durationSec: rest.durationSec }
+                : { kind: "add", slots: restSlots(workout.items) }
+            }
+            onAddExercise={openAddExercise}
+            onSubmit={({ durationSec, afterId }) => {
+              if (rest?.type === "rest") {
+                apply(
+                  (w) => updateRestDuration(w, rest.id, durationSec, isoNow()),
+                  "Pause modifiée",
+                );
+              } else if (afterId) {
+                const now = isoNow();
+                const item = createRest({ id: uuid(), now, durationSec });
+                apply((w) => insertRestAfter(w, afterId, item, now), "Pause ajoutée");
+              }
+              setSheet(null);
+            }}
+          />
+        );
+      }
+      case "more":
+        return (
+          <ActionList
+            title="Plus d'actions"
+            actions={[
+              { icon: "🗓", label: "Historique des séances", href: "/historique" },
+              {
+                icon: "💾",
+                label: "Sauvegarde : exporter, importer",
+                href: "/historique#sauvegarde-titre",
+              },
+            ]}
+          />
+        );
+    }
+  }
+
+  return (
+    <>
+      <SessionHeader
+        title={title}
+        date={workout.date}
+        startedAt={workout.createdAt}
+        endedAt={workout.endedAt}
+        doneSets={doneSets}
+        onFinish={ended ? undefined : finish}
+      />
+      <main id="contenu" className="mx-auto flex w-full max-w-md flex-1 flex-col gap-3 px-4 pb-40">
+        {saveError && (
+          <p role="alert" className="text-destructive font-semibold">
+            Les modifications n&apos;ont pas pu être enregistrées sur cet appareil. Exporte tes
+            séances depuis l&apos;historique pour ne rien perdre.
+          </p>
+        )}
+        {rejected && (
+          <p role="alert" className="text-destructive font-semibold">
+            Cette modification n&apos;est pas possible : une pause doit rester entre deux exercices.
+          </p>
+        )}
+        {ended && (
+          <section
+            aria-label="Séance terminée"
+            className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-3.5"
+          >
+            <p className="font-heading text-xl font-bold">Séance terminée</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => apply((w) => reopenWorkout(w, isoNow()))}
+                className="border-border bg-card hover:bg-secondary h-12 rounded-xl border font-semibold"
+              >
+                Reprendre
+              </button>
+              {workoutId ? (
+                <Link
+                  href="/historique"
+                  className="bg-primary text-primary-foreground inline-flex h-12 items-center justify-center rounded-xl font-semibold"
+                >
+                  Historique
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onNewSession}
+                  className="bg-primary text-primary-foreground h-12 rounded-xl font-semibold"
+                >
+                  Nouvelle séance
+                </button>
+              )}
+            </div>
+            {!workoutId && (
+              <Link href="/historique" className="text-primary font-semibold underline">
+                Voir l&apos;historique
+              </Link>
+            )}
+          </section>
+        )}
+        {workout.items.length === 0 ? (
+          <div className="border-border text-muted-foreground flex flex-col items-center gap-2 rounded-2xl border border-dashed p-6 text-center">
+            <p className="font-heading text-foreground text-xl font-bold">Aucun exercice</p>
+            <p>Ajoute ton premier exercice avec « + Exercice » pour commencer la séance.</p>
+          </div>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {workout.items.map((item) =>
+              item.type === "exercise" ? (
+                <li key={item.id}>
+                  <ExerciseCard
+                    exercise={item}
+                    onChangeSet={(setId, patch) =>
+                      apply((w) => updateSet(w, item.id, setId, patch, isoNow()))
+                    }
+                    onSetMenu={(setId) => open({ kind: "set-menu", exerciseId: item.id, setId })}
+                    onDeleteSet={(setId) =>
+                      apply((w) => removeSet(w, item.id, setId, isoNow()), "Série supprimée")
+                    }
+                    onAddSet={() => apply((w) => addSet(w, item.id, uuid(), isoNow()))}
+                    onDuplicateLast={() => duplicateLast(item.id)}
+                    onMenu={() => open({ kind: "exercise-menu", exerciseId: item.id })}
+                  />
+                </li>
+              ) : (
+                <li key={item.id}>
+                  <RestRow
+                    rest={item}
+                    running={timer.runningId === item.id}
+                    remaining={timer.remaining}
+                    onToggle={() =>
+                      timer.runningId === item.id
+                        ? timer.stop()
+                        : timer.start(item.id, item.durationSec)
+                    }
+                    onEdit={() => open({ kind: "rest", restId: item.id })}
+                    onDelete={() => deleteRest(item.id)}
+                  />
+                </li>
+              ),
+            )}
+          </ul>
+        )}
+        <p className="text-muted-foreground text-center text-sm">
+          Glisse une série vers la gauche, ou touche son numéro, pour la supprimer. Touche « ⋯ » sur
+          un exercice pour le modifier. Une pause ne s&apos;insère qu&apos;entre deux exercices :
+          touche sa durée pour la changer.
+        </p>
+      </main>
+      <BottomBar
+        onAddExercise={openAddExercise}
+        onAddRest={() => open({ kind: "rest", restId: null })}
+        onMore={() => open({ kind: "more" })}
+      />
+      <UndoToast
+        undo={undoState}
+        onUndo={() => {
+          stopTimerIfRemoved(undoState?.snapshot ?? workout);
+          undo();
+        }}
+        onDismiss={dismissUndo}
+      />
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      <WorkoutSheet open={sheet !== null} onClose={() => setSheet(null)} returnFocus={returnFocus}>
+        {renderSheet()}
+      </WorkoutSheet>
+    </>
+  );
+}
+
+/** Coque affichée avant le premier rendu client : un titre et un repère principal dès le HTML. */
+export function WorkoutScreenFallback() {
+  return (
+    <>
+      <SessionHeaderPlaceholder title="Séance du jour" />
+      <main id="contenu" className="mx-auto w-full max-w-md flex-1 px-4 pb-10">
+        <p className="text-muted-foreground">Chargement…</p>
+      </main>
+    </>
+  );
+}
+
+function SessionHeaderPlaceholder({ title }: { title: string }) {
+  return (
+    <header className="bg-background px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
+      <div className="mx-auto w-full max-w-md">
+        <h1 className="font-heading text-2xl leading-none font-bold tracking-wide uppercase">
+          {title}
+        </h1>
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,215 @@
+import "fake-indexeddb/auto";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  addExercise,
+  createExercise,
+  createRest,
+  createSet,
+  createWorkout,
+  insertRestAfter,
+} from "@/domain/operations";
+import { toLocalDate } from "@/lib/format";
+import { a11yViolations } from "@/test/a11y";
+import {
+  DexieWorkoutRepository,
+  WorkoutDatabase,
+} from "@/lib/repositories/dexie-workout-repository";
+import { WorkoutScreen } from "./workout-screen";
+
+const holder = vi.hoisted(() => ({ repository: undefined as unknown }));
+vi.mock("@/lib/repositories/get-workout-repository", () => ({
+  getWorkoutRepository: () => holder.repository,
+}));
+
+const T = "2026-10-07T12:00:00.000Z";
+const databases: WorkoutDatabase[] = [];
+let repository: DexieWorkoutRepository;
+
+beforeEach(async () => {
+  const db = new WorkoutDatabase(crypto.randomUUID());
+  databases.push(db);
+  repository = new DexieWorkoutRepository(db);
+  holder.repository = repository;
+  window.scrollTo = vi.fn();
+
+  const exercise = (name: string) =>
+    createExercise({
+      id: crypto.randomUUID(),
+      now: T,
+      exercise: { name, equipment: "Barre" },
+      sets: [createSet(crypto.randomUUID()), createSet(crypto.randomUUID())],
+    });
+  const squat = exercise("Squat");
+  let result = addExercise(
+    createWorkout({ id: crypto.randomUUID(), date: toLocalDate(new Date()), now: T }),
+    squat,
+    T,
+  );
+  if (!result.ok) throw new Error("fixture");
+  result = addExercise(result.workout, exercise("Tirage"), T);
+  if (!result.ok) throw new Error("fixture");
+  result = insertRestAfter(
+    result.workout,
+    squat.id,
+    createRest({ id: crypto.randomUUID(), now: T, durationSec: 90 }),
+    T,
+  );
+  if (!result.ok) throw new Error("fixture");
+  await repository.save(result.workout);
+});
+afterEach(() => {
+  for (const db of databases.splice(0)) db.close();
+});
+
+async function renderLoaded() {
+  const view = render(<WorkoutScreen workoutId={null} />);
+  await screen.findByRole("heading", { name: "Squat" });
+  return { ...view, user: userEvent.setup() };
+}
+
+describe("WorkoutScreen (accessibilité)", () => {
+  it("n'a aucune violation détectable sans mise en page", async () => {
+    const { container } = await renderLoaded();
+    expect(await a11yViolations(container)).toEqual([]);
+  });
+
+  it("expose les repères : en-tête, contenu principal, navigation nommée, un seul h1", async () => {
+    await renderLoaded();
+    expect(screen.getByRole("banner")).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveAttribute("id", "contenu");
+    expect(screen.getByRole("navigation", { name: "Actions de la séance" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    // Les noms des boutons d'une série se distinguent d'un exercice à l'autre.
+    const names = screen
+      .getAllByRole("button", { name: /^Valider la série/ })
+      .map((b) => b.getAttribute("aria-label"));
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("garde l'ordre du DOM : en-tête, séance, barre d'actions, et aucun tabindex positif", async () => {
+    const { container } = await renderLoaded();
+    expect(
+      container.querySelectorAll("[tabindex]:not([tabindex='0']):not([tabindex='-1'])"),
+    ).toHaveLength(0);
+    const banner = screen.getByRole("banner");
+    const main = screen.getByRole("main");
+    const nav = screen.getByRole("navigation", { name: "Actions de la séance" });
+    expect(banner.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(main.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("règle un stepper et valide une série au clavier seul", async () => {
+    const { user } = await renderLoaded();
+    const plus = screen.getByRole("button", { name: "Répétitions, série 1 de Squat : plus" });
+    plus.focus();
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+    expect(screen.getByRole("group", { name: "Répétitions, série 1 de Squat" })).toHaveTextContent(
+      "10",
+    );
+
+    const check = screen.getByRole("button", { name: "Valider la série 1 de Squat" });
+    check.focus();
+    await user.keyboard("{Enter}");
+    expect(check).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("garde « Supprimer » hors du parcours clavier tant que la ligne n'est pas glissée", async () => {
+    await renderLoaded();
+    const hidden = screen
+      .getAllByText("Supprimer", { selector: "button span" })[0]
+      ?.closest("button");
+    expect(hidden).toHaveAttribute("aria-hidden", "true");
+    expect(hidden).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("glisse une ligne pour découvrir « Supprimer », qui devient atteignable", async () => {
+    await renderLoaded();
+    const row = screen
+      .getByRole("button", { name: "Actions de la série 1 de Squat" })
+      .closest("div[class*='touch-pan-y']") as HTMLElement;
+    fireEvent.pointerDown(row, { clientX: 300, pointerId: 1 });
+    fireEvent.pointerMove(row, { clientX: 180, pointerId: 1 });
+    fireEvent.pointerUp(row, { clientX: 180, pointerId: 1 });
+
+    const del = within(row).getByRole("button", { name: "Supprimer la série 1 de Squat" });
+    expect(del).toHaveAttribute("tabindex", "0");
+    expect(del).not.toHaveAttribute("aria-hidden");
+    fireEvent.click(del);
+    expect(
+      screen.queryByRole("button", { name: "Valider la série 2 de Squat" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("un petit mouvement ne découvre pas « Supprimer » (un appui reste un appui)", async () => {
+    await renderLoaded();
+    const row = screen
+      .getByRole("button", { name: "Actions de la série 1 de Squat" })
+      .closest("div[class*='touch-pan-y']") as HTMLElement;
+    fireEvent.pointerDown(row, { clientX: 300, pointerId: 1 });
+    fireEvent.pointerMove(row, { clientX: 295, pointerId: 1 });
+    fireEvent.pointerUp(row, { clientX: 295, pointerId: 1 });
+    expect(
+      within(row).getByText("Supprimer", { selector: "button span" }).closest("button"),
+    ).toHaveAttribute("aria-hidden", "true");
+  });
+});
+
+describe("WorkoutScreen : feuilles (modale, focus, clavier)", () => {
+  it("ouvre le menu d'un exercice, déplace le focus dedans et le rend à Échap", async () => {
+    const { user } = await renderLoaded();
+    const trigger = screen.getByRole("button", { name: "Actions de l'exercice Squat" });
+    await user.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "Squat" });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
+  });
+
+  it("rend le focus au bouton d'origine après un enchaînement recherche → création", async () => {
+    const { user } = await renderLoaded();
+    const add = screen.getByRole("button", { name: "+ Exercice" });
+    await user.click(add);
+    await user.type(await screen.findByLabelText("Nom de l'exercice"), "Curl");
+    await user.click(screen.getByRole("button", { name: /Créer « Curl »/ }));
+    await user.click(await screen.findByRole("button", { name: "Ajouter à la séance" }));
+
+    await screen.findByRole("heading", { name: "Curl" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(add).toHaveFocus();
+  });
+
+  it("n'a aucune violation avec une feuille de formulaire ouverte", async () => {
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "+ Repos" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await a11yViolations(dialog)).toEqual([]);
+  });
+
+  it("regroupe les choix par fieldset/legend et nomme les boutons de durée", async () => {
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Modifier l'exercice" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("group", { name: /Équipement/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("radio", { name: "Barre" })).toBeChecked();
+    expect(await a11yViolations(dialog)).toEqual([]);
+  });
+
+  it("annonce l'annulation possible dans une région d'état", async () => {
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Actions de la série 2 de Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Supprimer la série" }));
+    const status = screen
+      .getAllByRole("status")
+      .find((el) => el.textContent?.includes("Série supprimée"));
+    expect(status).toBeDefined();
+    expect(
+      within(status as HTMLElement).getByRole("button", { name: "Annuler" }),
+    ).toBeInTheDocument();
+  });
+});
