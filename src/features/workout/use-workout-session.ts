@@ -1,0 +1,181 @@
+"use client";
+
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { createWorkout, type OperationResult } from "@/domain/operations";
+import type { WorkoutIssue } from "@/domain/rules";
+import type { Workout } from "@/domain/workout";
+import { toLocalDate } from "@/lib/format";
+import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
+
+/** Un changement du domaine appliqué à la séance courante (voir `src/domain/operations.ts`). */
+export type Change = (workout: Workout) => OperationResult | Workout;
+
+export interface UndoState {
+  message: string;
+  /** Séance telle qu'elle était avant le changement annulable. */
+  snapshot: Workout;
+  /** Change à chaque changement annulable : sert de clé pour relancer le délai d'affichage. */
+  id: number;
+}
+
+export type SessionState =
+  | { status: "loading" }
+  | { status: "not-found" }
+  | { status: "error" }
+  | {
+      status: "ready";
+      workout: Workout;
+      /** 0 tant que la séance est telle qu'elle a été chargée ; +1 à chaque changement. */
+      version: number;
+      undo: UndoState | null;
+      /** Problèmes du dernier changement refusé par le domaine, `null` s'il a été accepté. */
+      rejected: WorkoutIssue[] | null;
+    };
+
+type Action =
+  | { type: "loaded"; workout: Workout }
+  | { type: "missing" }
+  | { type: "failed" }
+  | { type: "apply"; change: Change; undoMessage?: string; now: string }
+  | { type: "undo"; now: string }
+  | { type: "dismiss-undo" };
+
+function reducer(state: SessionState, action: Action): SessionState {
+  switch (action.type) {
+    case "loaded":
+      return {
+        status: "ready",
+        workout: action.workout,
+        version: 0,
+        undo: null,
+        rejected: null,
+      };
+    case "missing":
+      return { status: "not-found" };
+    case "failed":
+      return { status: "error" };
+    case "dismiss-undo":
+      return state.status === "ready" && state.undo ? { ...state, undo: null } : state;
+    case "apply": {
+      if (state.status !== "ready") return state;
+      const result = action.change(state.workout);
+      const outcome = "ok" in result ? result : { ok: true as const, workout: result };
+      if (!outcome.ok) return { ...state, rejected: outcome.issues };
+      return {
+        ...state,
+        workout: outcome.workout,
+        version: state.version + 1,
+        // Un changement plus récent invalide l'annulation précédente : restaurer l'ancien état
+        // écraserait ce changement.
+        undo: action.undoMessage
+          ? { message: action.undoMessage, snapshot: state.workout, id: (state.undo?.id ?? 0) + 1 }
+          : null,
+        rejected: null,
+      };
+    }
+    case "undo": {
+      if (state.status !== "ready" || !state.undo) return state;
+      return {
+        ...state,
+        // La restauration est une nouvelle écriture : `updatedAt` avance pour rester la plus
+        // récente aux yeux de la synchro (last-write-wins).
+        workout: { ...state.undo.snapshot, updatedAt: action.now },
+        version: state.version + 1,
+        undo: null,
+        rejected: null,
+      };
+    }
+  }
+}
+
+export interface LoadOptions {
+  repository: WorkoutRepository;
+  /** Séance à ouvrir ; sans identifiant, la séance du jour (reprise ou nouvelle). */
+  workoutId: string | null;
+  clock: () => Date;
+}
+
+/**
+ * Charge la séance demandée, ou la séance du jour : la plus récente de ce jour qui n'est pas
+ * terminée, sinon une séance neuve. Une séance neuve n'est enregistrée qu'à son premier
+ * changement, pour ne pas remplir l'historique de séances vides.
+ */
+export async function loadSession({
+  repository,
+  workoutId,
+  clock,
+}: LoadOptions): Promise<{ type: "loaded"; workout: Workout } | { type: "missing" }> {
+  if (workoutId) {
+    const workout = await repository.get(workoutId);
+    return workout ? { type: "loaded", workout } : { type: "missing" };
+  }
+  const now = clock();
+  const today = toLocalDate(now);
+  const running = (await repository.list())
+    .filter((workout) => workout.date === today && !workout.endedAt)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  return {
+    type: "loaded",
+    workout:
+      running ?? createWorkout({ id: crypto.randomUUID(), date: today, now: now.toISOString() }),
+  };
+}
+
+export interface UseWorkoutSessionOptions {
+  repository: WorkoutRepository;
+  workoutId: string | null;
+  /** Injectable pour les tests. */
+  clock?: () => Date;
+}
+
+const defaultClock = () => new Date();
+
+export function useWorkoutSession({
+  repository,
+  workoutId,
+  clock = defaultClock,
+}: UseWorkoutSessionOptions) {
+  const [state, dispatch] = useReducer(reducer, { status: "loading" } as SessionState);
+  const [saveError, setSaveError] = useState(false);
+  const savedVersion = useRef(0);
+  const writes = useRef<Promise<unknown>>(Promise.resolve());
+
+  useEffect(() => {
+    let cancelled = false;
+    loadSession({ repository, workoutId, clock }).then(
+      (action) => {
+        if (!cancelled) dispatch(action);
+      },
+      () => {
+        if (!cancelled) dispatch({ type: "failed" });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [repository, workoutId, clock]);
+
+  // Chaque version est écrite, à la suite de la précédente : l'ordre des écritures suit l'ordre
+  // des changements même si l'utilisateur enchaîne les appuis plus vite qu'IndexedDB ne répond.
+  useEffect(() => {
+    if (state.status !== "ready" || state.version === savedVersion.current) return;
+    savedVersion.current = state.version;
+    const workout = state.workout;
+    writes.current = writes.current
+      .then(() => repository.save(workout))
+      .then(
+        () => setSaveError(false),
+        () => setSaveError(true),
+      );
+  }, [state, repository]);
+
+  const apply = useCallback(
+    (change: Change, undoMessage?: string) =>
+      dispatch({ type: "apply", change, undoMessage, now: clock().toISOString() }),
+    [clock],
+  );
+  const undo = useCallback(() => dispatch({ type: "undo", now: clock().toISOString() }), [clock]);
+  const dismissUndo = useCallback(() => dispatch({ type: "dismiss-undo" }), []);
+
+  return { state, saveError, apply, undo, dismissUndo };
+}
