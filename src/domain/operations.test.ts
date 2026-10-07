@@ -1,0 +1,257 @@
+import { describe, expect, it } from "vitest";
+import {
+  addExercise,
+  addSet,
+  createExercise,
+  createRest,
+  createSet,
+  createWorkout,
+  DEFAULT_SET,
+  duplicateSet,
+  insertRestAfter,
+  moveItem,
+  removeExercise,
+  removeRest,
+  removeSet,
+  updateExerciseRef,
+  updateRestDuration,
+  updateSet,
+  type OperationResult,
+} from "./operations";
+import type { Workout, WorkoutItem } from "./workout";
+
+const T0 = "2026-10-07T12:00:00.000Z";
+const T1 = "2026-10-07T12:05:00.000Z";
+
+const ex = (id: string, setIds: string[] = []) =>
+  createExercise({
+    id,
+    now: T0,
+    exercise: { name: id },
+    sets: setIds.map((setId) => createSet(setId, { reps: 8, weight: 60 })),
+  });
+const rest = (id: string) => createRest({ id, now: T0, durationSec: 120 });
+
+function workoutOf(...items: WorkoutItem[]): Workout {
+  return { ...createWorkout({ id: "w", date: "2026-10-07", now: T0 }), items };
+}
+const ids = (workout: Workout) => workout.items.map((item) => item.id);
+function expectOk(result: OperationResult): Workout {
+  if (!result.ok) throw new Error(`échec inattendu : ${JSON.stringify(result.issues)}`);
+  return result.workout;
+}
+const issueCodes = (result: OperationResult) => (result.ok ? [] : result.issues.map((i) => i.code));
+
+describe("createWorkout", () => {
+  it("prépare la synchro : horodatages posés, deletedAt nul, aucun élément", () => {
+    expect(createWorkout({ id: "w", date: "2026-10-07", now: T0 })).toMatchObject({
+      id: "w",
+      createdAt: T0,
+      updatedAt: T0,
+      deletedAt: null,
+      items: [],
+    });
+  });
+});
+
+describe("addExercise", () => {
+  it("ajoute à la fin, met updatedAt à jour et laisse l'original intact", () => {
+    const before = workoutOf(ex("a"));
+    const after = expectOk(addExercise(before, ex("b"), T1));
+    expect(ids(after)).toEqual(["a", "b"]);
+    expect(after.updatedAt).toBe(T1);
+    expect(after.createdAt).toBe(T0);
+    expect(ids(before)).toEqual(["a"]);
+    expect(before.updatedAt).toBe(T0);
+  });
+});
+
+describe("insertRestAfter", () => {
+  it("insère une pause entre deux exercices", () => {
+    const result = insertRestAfter(workoutOf(ex("a"), ex("b")), "a", rest("r"), T1);
+    expect(ids(expectOk(result))).toEqual(["a", "r", "b"]);
+  });
+
+  it("refuse une pause après le dernier exercice", () => {
+    const result = insertRestAfter(workoutOf(ex("a"), ex("b")), "b", rest("r"), T1);
+    expect(issueCodes(result)).toEqual(["rest-last"]);
+  });
+
+  it("refuse une seconde pause au même endroit", () => {
+    const result = insertRestAfter(workoutOf(ex("a"), rest("r1"), ex("b")), "a", rest("r2"), T1);
+    expect(issueCodes(result)).toEqual(["rest-consecutive"]);
+  });
+
+  it("refuse un identifiant qui n'est pas un exercice", () => {
+    const base = workoutOf(ex("a"), rest("r1"), ex("b"));
+    expect(issueCodes(insertRestAfter(base, "r1", rest("r2"), T1))).toEqual(["item-not-found"]);
+    expect(issueCodes(insertRestAfter(base, "absent", rest("r2"), T1))).toEqual(["item-not-found"]);
+  });
+});
+
+describe("removeExercise", () => {
+  it("retire aussi la pause suivante", () => {
+    const result = removeExercise(workoutOf(ex("a"), rest("r"), ex("b")), "a", T1);
+    expect(ids(expectOk(result))).toEqual(["b"]);
+  });
+
+  it("retire la pause précédente quand l'exercice est le dernier", () => {
+    const result = removeExercise(workoutOf(ex("a"), rest("r"), ex("b")), "b", T1);
+    expect(ids(expectOk(result))).toEqual(["a"]);
+  });
+
+  it("garde l'autre pause quand l'exercice retiré est au milieu", () => {
+    const base = workoutOf(ex("a"), rest("r1"), ex("b"), rest("r2"), ex("c"));
+    expect(ids(expectOk(removeExercise(base, "b", T1)))).toEqual(["a", "r1", "c"]);
+  });
+
+  it("ne touche à aucune pause quand l'exercice n'en a pas de voisine", () => {
+    expect(ids(expectOk(removeExercise(workoutOf(ex("a"), ex("b")), "a", T1)))).toEqual(["b"]);
+  });
+
+  it("refuse un identifiant qui désigne une pause", () => {
+    const result = removeExercise(workoutOf(ex("a"), rest("r"), ex("b")), "r", T1);
+    expect(issueCodes(result)).toEqual(["item-not-found"]);
+  });
+});
+
+describe("removeRest et updateRestDuration", () => {
+  const base = workoutOf(ex("a"), rest("r"), ex("b"));
+
+  it("retire une pause", () => {
+    expect(ids(expectOk(removeRest(base, "r", T1)))).toEqual(["a", "b"]);
+  });
+
+  it("change la durée d'une pause", () => {
+    const after = expectOk(updateRestDuration(base, "r", 45, T1));
+    expect(after.items[1]).toMatchObject({ type: "rest", durationSec: 45, updatedAt: T1 });
+  });
+
+  it("refuse une durée invalide", () => {
+    expect(issueCodes(updateRestDuration(base, "r", 0, T1))).toEqual(["rest-duration"]);
+  });
+
+  it("refuse un identifiant qui n'est pas une pause", () => {
+    expect(issueCodes(removeRest(base, "a", T1))).toEqual(["item-not-found"]);
+    expect(issueCodes(updateRestDuration(base, "a", 30, T1))).toEqual(["item-not-found"]);
+  });
+});
+
+describe("moveItem", () => {
+  const base = workoutOf(ex("a"), rest("r"), ex("b"), ex("c"));
+
+  it("échange deux exercices en gardant la pause entre eux", () => {
+    expect(ids(expectOk(moveItem(base, "c", 2, T1)))).toEqual(["a", "r", "c", "b"]);
+  });
+
+  it("refuse de placer une pause en premier", () => {
+    expect(issueCodes(moveItem(base, "r", 0, T1))).toEqual(["rest-first"]);
+  });
+
+  it("refuse de laisser une pause en dernier", () => {
+    expect(issueCodes(moveItem(base, "r", 3, T1))).toEqual(["rest-last"]);
+  });
+
+  it("refuse un déplacement qui rend deux pauses consécutives", () => {
+    const two = workoutOf(ex("a"), rest("r1"), ex("b"), rest("r2"), ex("c"));
+    expect(issueCodes(moveItem(two, "b", 4, T1))).toEqual(["rest-consecutive"]);
+  });
+
+  it("refuse une position hors de la liste", () => {
+    expect(issueCodes(moveItem(base, "a", 9, T1))).toEqual(["item-not-found"]);
+    expect(issueCodes(moveItem(base, "absent", 0, T1))).toEqual(["item-not-found"]);
+  });
+});
+
+describe("updateExerciseRef", () => {
+  it("modifie le nom, l'équipement et la description", () => {
+    const after = expectOk(
+      updateExerciseRef(
+        workoutOf(ex("a")),
+        "a",
+        { name: "Squat", equipment: "Barre", description: "Dos droit" },
+        T1,
+      ),
+    );
+    expect(after.items[0]).toMatchObject({
+      exercise: { name: "Squat", equipment: "Barre", description: "Dos droit" },
+      updatedAt: T1,
+    });
+  });
+});
+
+describe("séries", () => {
+  const setsOf = (workout: Workout) => {
+    const item = workout.items[0];
+    if (item?.type !== "exercise") throw new Error("exercice attendu");
+    return item.sets;
+  };
+
+  it("addSet reprend les valeurs de la dernière série, non cochée", () => {
+    const base = workoutOf(
+      createExercise({
+        id: "a",
+        now: T0,
+        exercise: { name: "a" },
+        sets: [createSet("s1", { reps: 6, weight: 62.5, multiplier: 2, done: true })],
+      }),
+    );
+    const sets = setsOf(expectOk(addSet(base, "a", "s2", T1)));
+    expect(sets.map((s) => s.id)).toEqual(["s1", "s2"]);
+    expect(sets[1]).toEqual({
+      id: "s2",
+      reps: 6,
+      weight: 62.5,
+      unit: "kg",
+      multiplier: 2,
+      done: false,
+    });
+  });
+
+  it("addSet applique les valeurs par défaut sur un exercice vide", () => {
+    const sets = setsOf(expectOk(addSet(workoutOf(ex("a")), "a", "s1", T1)));
+    expect(sets).toEqual([{ id: "s1", ...DEFAULT_SET, done: false }]);
+  });
+
+  it("duplicateSet insère la copie juste après la source, non cochée", () => {
+    const base = workoutOf(
+      createExercise({
+        id: "a",
+        now: T0,
+        exercise: { name: "a" },
+        sets: [
+          createSet("s1", { reps: 8, weight: 60, done: true }),
+          createSet("s2", { reps: 5, weight: 70 }),
+        ],
+      }),
+    );
+    const sets = setsOf(expectOk(duplicateSet(base, "a", "s1", "copie", T1)));
+    expect(sets.map((s) => s.id)).toEqual(["s1", "copie", "s2"]);
+    expect(sets[1]).toMatchObject({ reps: 8, weight: 60, done: false });
+    expect(sets[0]?.done).toBe(true);
+  });
+
+  it("updateSet modifie une série", () => {
+    const base = workoutOf(ex("a", ["s1"]));
+    const sets = setsOf(expectOk(updateSet(base, "a", "s1", { reps: 10, done: true }, T1)));
+    expect(sets[0]).toMatchObject({ reps: 10, weight: 60, done: true });
+  });
+
+  it("updateSet refuse des valeurs invalides", () => {
+    const base = workoutOf(ex("a", ["s1"]));
+    expect(issueCodes(updateSet(base, "a", "s1", { reps: -2 }, T1))).toEqual(["set-invalid"]);
+  });
+
+  it("removeSet retire une série", () => {
+    const base = workoutOf(ex("a", ["s1", "s2"]));
+    expect(setsOf(expectOk(removeSet(base, "a", "s1", T1))).map((s) => s.id)).toEqual(["s2"]);
+  });
+
+  it("signale une série ou un exercice introuvable", () => {
+    const base = workoutOf(ex("a", ["s1"]), rest("r"), ex("b"));
+    expect(issueCodes(removeSet(base, "a", "absente", T1))).toEqual(["set-not-found"]);
+    expect(issueCodes(duplicateSet(base, "a", "absente", "x", T1))).toEqual(["set-not-found"]);
+    expect(issueCodes(updateSet(base, "a", "absente", { reps: 1 }, T1))).toEqual(["set-not-found"]);
+    expect(issueCodes(addSet(base, "r", "x", T1))).toEqual(["item-not-found"]);
+  });
+});

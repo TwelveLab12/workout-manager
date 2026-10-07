@@ -1,0 +1,54 @@
+// Modèle de la séance (ADR 0005). Types purs, sérialisables en JSON : aucune classe, aucune
+// dépendance au stockage ni à React.
+
+/** Date-heure ISO 8601 (`2026-10-07T14:32:44.000Z`). */
+export type IsoDateTime = string;
+
+/** Champs communs à toute entité synchronisable (ADR 0004). `id` est un UUID généré côté client. */
+export interface Syncable {
+  id: string;
+  createdAt: IsoDateTime;
+  updatedAt: IsoDateTime;
+  deletedAt: IsoDateTime | null;
+}
+
+export type WeightUnit = "kg" | "lb";
+
+export interface WorkoutSet {
+  id: string;
+  reps: number;
+  weight: number;
+  unit: WeightUnit;
+  /** ×2 : charge ou répétitions comptées pour deux (haltères, un bras puis l'autre). */
+  multiplier: 1 | 2;
+  done: boolean;
+}
+
+export interface ExerciseRef {
+  name: string;
+  equipment?: string;
+  description?: string;
+}
+
+export interface ExerciseItem extends Syncable {
+  type: "exercise";
+  exercise: ExerciseRef;
+  sets: WorkoutSet[];
+}
+
+export interface RestItem extends Syncable {
+  type: "rest";
+  durationSec: number;
+}
+
+/** Élément d'une séance. Les groupes (superset, dropset) s'ajouteront comme nouveau `type`. */
+export type WorkoutItem = ExerciseItem | RestItem;
+
+export interface Workout extends Syncable {
+  /** Jour de la séance, `YYYY-MM-DD`. */
+  date: string;
+  name?: string;
+  notes?: string;
+  /** Liste ordonnée. Un élément supprimé est retiré de la liste. */
+  items: WorkoutItem[];
+}
