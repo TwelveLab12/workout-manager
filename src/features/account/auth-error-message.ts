@@ -6,11 +6,18 @@ export function authErrorMessage(error: unknown): string {
     switch (error.code) {
       case "invalid-email":
         return "Cette adresse e-mail n'est pas acceptée. Vérifie-la et réessaie.";
+      case "cooldown":
+        return cooldownMessage(error.retryAfterSeconds ?? 60);
       case "rate-limited":
-        return "Trop de demandes pour le moment. Attends quelques minutes avant de redemander un lien.";
+        return "La limite d'envoi d'e-mails est atteinte. Réessaie plus tard, dans une heure au plus.";
       case "offline":
         return "Tu es hors ligne : cette étape demande du réseau. Tes séances restent utilisables.";
     }
   }
   return "Une erreur est survenue. Réessaie dans un instant.";
+}
+
+/** Un lien vient d'être demandé pour cette adresse : combien de temps attendre avant d'en redemander un. */
+export function cooldownMessage(seconds: number): string {
+  return `Un lien vient d'être demandé pour cette adresse. Attends encore ${seconds} s avant d'en demander un autre.`;
 }

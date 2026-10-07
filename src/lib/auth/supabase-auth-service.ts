@@ -19,6 +19,15 @@ function toAuthError(error: ProviderError): AuthError {
   if (error.name === "AuthRetryableFetchError" || /failed to fetch|network/i.test(error.message)) {
     return new AuthError("offline", error.message, { cause: error });
   }
+  // « For security purposes, you can only request this after 56 seconds » : délai par adresse, court,
+  // à ne pas confondre avec la limite d'envoi du projet (même code, sans durée dans le message).
+  const wait = /after (\d+) seconds?/i.exec(error.message);
+  if (wait?.[1] && (error.status === 429 || code.includes("rate_limit"))) {
+    return new AuthError("cooldown", error.message, {
+      cause: error,
+      retryAfterSeconds: Number(wait[1]),
+    });
+  }
   if (error.status === 429 || code.includes("rate_limit")) {
     return new AuthError("rate-limited", error.message, { cause: error });
   }

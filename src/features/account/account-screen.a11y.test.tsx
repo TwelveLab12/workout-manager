@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { a11yViolations } from "@/test/a11y";
 import { ALICE, createAccountFixture, workout } from "@/test/account-fixture";
 import { AccountProvider } from "./account-provider";
@@ -146,7 +146,13 @@ describe("AccountScreen : le focus suit le contenu", () => {
     await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
     await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
     const resend = await screen.findByRole("button", { name: "Renvoyer le lien" });
-    await user.click(resend);
+    // Le délai de 60 s par adresse est écoulé (seule l'horloge est simulée).
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 });
+    try {
+      await user.click(resend);
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(await screen.findByText(/Nouveau lien envoyé à alice@exemple.fr/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Renvoyer le lien" })).toBe(resend);
@@ -167,7 +173,7 @@ describe("AccountScreen : le focus suit le contenu", () => {
     auth!.failWith = "rate-limited";
     await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
     await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
-    await screen.findByText(/Trop de demandes/);
+    await screen.findByText(/limite d'envoi d'e-mails est atteinte/);
     const field = screen.getByLabelText("Adresse e-mail");
     await waitFor(() => expect(field).toHaveFocus());
     expect(field).toHaveValue("alice@exemple.fr");
