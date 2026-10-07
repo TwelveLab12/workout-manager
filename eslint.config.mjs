@@ -11,7 +11,7 @@ const eslintConfig = defineConfig([
     // plugin is already registered by eslint-config-next, so only settings and rules are added.
     // Next's `Link` renders an <a> and `Image` an <img>: map them so anchor/alt rules check them
     // like the native elements. Add the project's own wrappers here (e.g. ButtonLink: "a").
-    settings: { "jsx-a11y": { components: { Link: "a", Image: "img" } } },
+    settings: { "jsx-a11y": { components: { Link: "a", Image: "img", Label: "label" } } },
     rules: {
       ...jsxA11y.flatConfigs.strict.rules,
       // `strict` replaces eslint-config-next's `alt-text` override for `Image`: reapply it.
