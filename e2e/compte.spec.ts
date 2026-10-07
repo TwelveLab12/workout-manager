@@ -5,7 +5,7 @@ import { addExercise, openToday } from "./support";
 // (pas de NEXT_PUBLIC_SUPABASE_*) : l'application doit rester entièrement utilisable et le dire sur
 // la page du compte, sans proposer une connexion qui ne peut pas aboutir.
 test.skip(
-  Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL),
+  Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL),
   "ce test suppose un projet Supabase non configuré",
 );
 
