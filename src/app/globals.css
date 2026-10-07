@@ -7,9 +7,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-sans: var(--font-barlow), system-ui, sans-serif;
+  --font-heading: var(--font-barlow-condensed), "Arial Narrow", sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -27,6 +26,9 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-success-muted: var(--success-muted);
+  --color-success-foreground: var(--success-foreground);
+  --color-success: var(--success);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -49,26 +51,30 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  /* claude-kit a11y : 4.84:1 sur --muted (défaut shadcn 0.556 → 4.34:1, WCAG 1.4.3) */
-  --muted-foreground: oklch(0.53 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  /* claude-kit a11y : 4.73:1 sur --background (défaut shadcn 0.708 → 2.59:1, WCAG 1.4.11) */
-  --ring: oklch(0.556 0 0);
+  /* Palette de la maquette (docs/mockups/session.html) : encre bleutée et un seul accent cobalt ;
+     le vert ne signale que « série validée ». Contrastes vérifiés par design-tokens.a11y.test.ts. */
+  --background: #eef0f4;
+  --foreground: #141a26;
+  --card: #ffffff;
+  --card-foreground: #141a26;
+  --popover: #ffffff;
+  --popover-foreground: #141a26;
+  --primary: #1f4fe0;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f5f8;
+  --secondary-foreground: #141a26;
+  --muted: #f4f5f8;
+  --muted-foreground: #5b6578;
+  --accent: #e4ebff;
+  --accent-foreground: #1f4fe0;
+  --destructive: #c23a3a;
+  --border: #dfe2e9;
+  /* Bordure de champ : 3:1 minimum contre le fond (WCAG 1.4.11), d'où un gris plus soutenu. */
+  --input: #7a8397;
+  --ring: #1f4fe0;
+  --success: #1d7a4d;
+  --success-foreground: #ffffff;
+  --success-muted: #def3e7;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -86,24 +92,27 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --background: #0d1017;
+  --foreground: #eef1f7;
+  --card: #171b25;
+  --card-foreground: #eef1f7;
+  --popover: #171b25;
+  --popover-foreground: #eef1f7;
+  --primary: #6b8cff;
+  --primary-foreground: #0d1017;
+  --secondary: #1f2430;
+  --secondary-foreground: #eef1f7;
+  --muted: #1f2430;
+  --muted-foreground: #98a1b4;
+  --accent: #232d52;
+  --accent-foreground: #c4d2ff;
+  --destructive: #ff7b7b;
+  --border: #2a3040;
+  --input: #6c768c;
+  --ring: #6b8cff;
+  --success: #5fd397;
+  --success-foreground: #0d1017;
+  --success-muted: #17382a;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -128,5 +137,9 @@
   }
   html {
     @apply font-sans;
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
   }
 }
