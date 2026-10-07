@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   addExercise,
   addSet,
@@ -22,6 +22,7 @@ import {
 } from "@/domain/operations";
 import { restSlots } from "@/domain/rest-slots";
 import type { ExerciseItem, ExerciseRef, Workout } from "@/domain/workout";
+import { formatLongDate } from "@/lib/format";
 import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
 import { BottomBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
@@ -34,6 +35,7 @@ import { ExerciseForm } from "./sheets/exercise-form";
 import { RestForm } from "./sheets/rest-form";
 import { WorkoutSheet } from "./sheets/workout-sheet";
 import { UndoToast } from "./undo-toast";
+import { useAnnouncer } from "./use-announcer";
 import { useRestTimer } from "./use-rest-timer";
 import { useWorkoutSession } from "./use-workout-session";
 
@@ -84,12 +86,27 @@ function WorkoutSession({
   });
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [catalog, setCatalog] = useState<ExerciseRef[] | null>(null);
-  const [announcement, setAnnouncement] = useState("");
+  const { message: announcement, announce } = useAnnouncer();
   const returnFocus = useRef<HTMLElement | null>(null);
+  /** Repères (`data-focus`) où poser le focus après une suppression, du plus au moins précis. */
+  const pendingFocus = useRef<string[] | null>(null);
+  const undoFocus = useRef<string[]>([]);
   const timer = useRestTimer(() => {
-    setAnnouncement("Repos terminé");
+    announce("Repos terminé");
     navigator.vibrate?.([200, 100, 200]);
   });
+
+  const readyWorkout = state.status === "ready" ? state.workout : null;
+  const readyDate = readyWorkout?.date;
+  // Une séance passée a son propre titre de page (RGAA 8.6) ; la séance du jour garde celui du site.
+  useEffect(() => {
+    if (!workoutId || !readyDate) return;
+    const previous = document.title;
+    document.title = `Séance du ${formatLongDate(readyDate)} | Workout Manager`;
+    return () => {
+      document.title = previous;
+    };
+  }, [workoutId, readyDate]);
 
   const title = workoutId ? "Séance passée" : "Séance du jour";
 
@@ -133,6 +150,36 @@ function WorkoutSession({
     setSheet(next);
   }
 
+  const findFocusTarget = (selectors: string[]): HTMLElement | null => {
+    for (const selector of selectors) {
+      const element = document.querySelector<HTMLElement>(`[data-focus="${selector}"]`);
+      if (element && !(element instanceof HTMLButtonElement && element.disabled)) return element;
+    }
+    return null;
+  };
+
+  /**
+   * Après une suppression, l'élément qui avait le focus quitte la page : on le pose sur le voisin.
+   * Si une feuille est ouverte, c'est elle qui le fait en se refermant (voir `getReturnFocus`).
+   */
+  function moveFocusTo(requested: string[]) {
+    // « + Exercice » est toujours là : dernier recours quand plus aucun voisin n'existe.
+    const selectors = [...requested, "add-exercise"];
+    pendingFocus.current = selectors;
+    if (sheet === null) {
+      requestAnimationFrame(() => {
+        pendingFocus.current = null;
+        findFocusTarget(selectors)?.focus();
+      });
+    }
+  }
+
+  function getReturnFocus(): HTMLElement | null {
+    const selectors = pendingFocus.current;
+    pendingFocus.current = null;
+    return (selectors && findFocusTarget(selectors)) || returnFocus.current;
+  }
+
   function openAddExercise() {
     setCatalog(null);
     open({ kind: "add-exercise" });
@@ -164,11 +211,39 @@ function WorkoutSession({
   function deleteExercise(exerciseId: string) {
     const preview = removeExercise(workout, exerciseId, isoNow());
     if (preview.ok) stopTimerIfRemoved(preview.workout);
+    const others = workout.items.filter(
+      (item): item is ExerciseItem => item.type === "exercise" && item.id !== exerciseId,
+    );
+    const position = workout.items.findIndex((item) => item.id === exerciseId);
+    const next = others.find((item) => workout.items.indexOf(item) > position);
+    const neighbour = next ?? others.at(-1);
+    undoFocus.current = [`exercise:${exerciseId}`];
+    moveFocusTo(neighbour ? [`exercise:${neighbour.id}`] : []);
     apply((w) => removeExercise(w, exerciseId, isoNow()), "Exercice supprimé");
+  }
+
+  function deleteSet(exerciseId: string, setId: string) {
+    const sets = exerciseOf(exerciseId)?.sets ?? [];
+    const index = sets.findIndex((set) => set.id === setId);
+    const neighbour = sets[index + 1] ?? sets[index - 1];
+    undoFocus.current = [`set:${setId}`, `add-set:${exerciseId}`];
+    moveFocusTo([...(neighbour ? [`set:${neighbour.id}`] : []), `add-set:${exerciseId}`]);
+    apply((w) => removeSet(w, exerciseId, setId, isoNow()), "Série supprimée");
+  }
+
+  function undoLast() {
+    stopTimerIfRemoved(undoState?.snapshot ?? workout);
+    const restored = undoFocus.current;
+    undo();
+    moveFocusTo(restored);
   }
 
   function deleteRest(restId: string) {
     if (timer.runningId === restId) timer.stop();
+    const position = workout.items.findIndex((item) => item.id === restId);
+    const before = workout.items[position - 1];
+    undoFocus.current = [`rest:${restId}`];
+    moveFocusTo([...(before ? [`exercise:${before.id}`] : []), "add-rest"]);
     apply((w) => removeRest(w, restId, isoNow()), "Pause supprimée");
   }
 
@@ -247,7 +322,7 @@ function WorkoutSession({
                 destructive: true,
                 onSelect: () => {
                   setSheet(null);
-                  apply((w) => removeSet(w, exercise.id, sheet.setId, isoNow()), "Série supprimée");
+                  deleteSet(exercise.id, sheet.setId);
                 },
               },
             ]}
@@ -406,9 +481,7 @@ function WorkoutSession({
                       apply((w) => updateSet(w, item.id, setId, patch, isoNow()))
                     }
                     onSetMenu={(setId) => open({ kind: "set-menu", exerciseId: item.id, setId })}
-                    onDeleteSet={(setId) =>
-                      apply((w) => removeSet(w, item.id, setId, isoNow()), "Série supprimée")
-                    }
+                    onDeleteSet={(setId) => deleteSet(item.id, setId)}
                     onAddSet={() => apply((w) => addSet(w, item.id, uuid(), isoNow()))}
                     onDuplicateLast={() => duplicateLast(item.id)}
                     onMenu={() => open({ kind: "exercise-menu", exerciseId: item.id })}
@@ -444,18 +517,15 @@ function WorkoutSession({
         onAddRest={() => open({ kind: "rest", restId: null })}
         onMore={() => open({ kind: "more" })}
       />
-      <UndoToast
-        undo={undoState}
-        onUndo={() => {
-          stopTimerIfRemoved(undoState?.snapshot ?? workout);
-          undo();
-        }}
-        onDismiss={dismissUndo}
-      />
+      <UndoToast undo={undoState} onUndo={undoLast} onDismiss={dismissUndo} />
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      <WorkoutSheet open={sheet !== null} onClose={() => setSheet(null)} returnFocus={returnFocus}>
+      <WorkoutSheet
+        open={sheet !== null}
+        onClose={() => setSheet(null)}
+        getReturnFocus={getReturnFocus}
+      >
         {renderSheet()}
       </WorkoutSheet>
     </>

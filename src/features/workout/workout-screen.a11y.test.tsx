@@ -75,11 +75,12 @@ describe("WorkoutScreen (accessibilité)", () => {
     expect(await a11yViolations(container)).toEqual([]);
   });
 
-  it("expose les repères : en-tête, contenu principal, navigation nommée, un seul h1", async () => {
+  it("expose les repères : en-tête, contenu principal, région d'actions nommée, un seul h1", async () => {
     await renderLoaded();
     expect(screen.getByRole("banner")).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveAttribute("id", "contenu");
-    expect(screen.getByRole("navigation", { name: "Actions de la séance" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Actions de la séance" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     // Les noms des boutons d'une série se distinguent d'un exercice à l'autre.
     const names = screen
@@ -95,7 +96,7 @@ describe("WorkoutScreen (accessibilité)", () => {
     ).toHaveLength(0);
     const banner = screen.getByRole("banner");
     const main = screen.getByRole("main");
-    const nav = screen.getByRole("navigation", { name: "Actions de la séance" });
+    const nav = screen.getByRole("region", { name: "Actions de la séance" });
     expect(banner.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(main.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -121,8 +122,8 @@ describe("WorkoutScreen (accessibilité)", () => {
     const hidden = screen
       .getAllByText("Supprimer", { selector: "button span" })[0]
       ?.closest("button");
-    expect(hidden).toHaveAttribute("aria-hidden", "true");
-    expect(hidden).toHaveAttribute("tabindex", "-1");
+    // `inert` : ni focalisable, ni dans l'arbre d'accessibilité.
+    expect(hidden).toHaveAttribute("inert");
   });
 
   it("glisse une ligne pour découvrir « Supprimer », qui devient atteignable", async () => {
@@ -135,8 +136,7 @@ describe("WorkoutScreen (accessibilité)", () => {
     fireEvent.pointerUp(row, { clientX: 180, pointerId: 1 });
 
     const del = within(row).getByRole("button", { name: "Supprimer la série 1 de Squat" });
-    expect(del).toHaveAttribute("tabindex", "0");
-    expect(del).not.toHaveAttribute("aria-hidden");
+    expect(del).not.toHaveAttribute("inert");
     fireEvent.click(del);
     expect(
       screen.queryByRole("button", { name: "Valider la série 2 de Squat" }),
@@ -153,7 +153,7 @@ describe("WorkoutScreen (accessibilité)", () => {
     fireEvent.pointerUp(row, { clientX: 295, pointerId: 1 });
     expect(
       within(row).getByText("Supprimer", { selector: "button span" }).closest("button"),
-    ).toHaveAttribute("aria-hidden", "true");
+    ).toHaveAttribute("inert");
   });
 });
 
@@ -210,6 +210,88 @@ describe("WorkoutScreen : feuilles (modale, focus, clavier)", () => {
     expect(status).toBeDefined();
     expect(
       within(status as HTMLElement).getByRole("button", { name: "Annuler" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("WorkoutScreen : focus après une suppression (WCAG 2.4.3)", () => {
+  it("supprimer une série depuis son menu pose le focus sur la série voisine", async () => {
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Actions de la série 2 de Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Supprimer la série" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Actions de la série 1 de Squat" })).toHaveFocus(),
+    );
+  });
+
+  it("supprimer une série par glissement pose aussi le focus sur la voisine", async () => {
+    await renderLoaded();
+    const row = screen
+      .getByRole("button", { name: "Actions de la série 1 de Squat" })
+      .closest("div[class*='touch-pan-y']") as HTMLElement;
+    fireEvent.pointerDown(row, { clientX: 300, pointerId: 1 });
+    fireEvent.pointerMove(row, { clientX: 180, pointerId: 1 });
+    fireEvent.pointerUp(row, { clientX: 180, pointerId: 1 });
+    fireEvent.click(within(row).getByRole("button", { name: "Supprimer la série 1 de Squat" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Actions de la série 1 de Squat" })).toHaveFocus(),
+    );
+  });
+
+  it("supprimer un exercice pose le focus sur l'exercice voisin", async () => {
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Supprimer l'exercice" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Actions de l'exercice Tirage" })).toHaveFocus(),
+    );
+  });
+
+  it("supprimer le dernier exercice restant rend le focus à « + Exercice »", async () => {
+    const { user } = await renderLoaded();
+    for (const name of ["Squat", "Tirage"]) {
+      await user.click(screen.getByRole("button", { name: `Actions de l'exercice ${name}` }));
+      await user.click(await screen.findByRole("button", { name: "Supprimer l'exercice" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    }
+    await waitFor(() => expect(screen.getByRole("button", { name: "+ Exercice" })).toHaveFocus());
+  });
+
+  it("supprimer une pause pose le focus sur l'exercice qui la précède", async () => {
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Supprimer la pause" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Actions de l'exercice Squat" })).toHaveFocus(),
+    );
+  });
+
+  it("« Annuler » remet l'élément restauré sous le focus", async () => {
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Actions de la série 2 de Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Supprimer la série" }));
+    await user.click(await screen.findByRole("button", { name: "Annuler" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Actions de la série 2 de Squat" })).toHaveFocus(),
+    );
+  });
+
+  it("Ctrl+Z annule la dernière suppression, sans atteindre le bouton", async () => {
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Actions de la série 2 de Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Supprimer la série" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Valider la série 2 de Squat" }),
+      ).not.toBeInTheDocument(),
+    );
+
+    await user.keyboard("{Control>}z{/Control}");
+    expect(
+      await screen.findByRole("button", { name: "Valider la série 2 de Squat" }),
     ).toBeInTheDocument();
   });
 });

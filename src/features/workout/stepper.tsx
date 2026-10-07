@@ -29,9 +29,12 @@ export function Stepper({ label, value, onStep, className }: StepperProps) {
       >
         <span aria-hidden="true">−</span>
       </button>
-      <span className="text-center text-xl font-semibold tabular-nums max-[360px]:text-[0.95rem]">
+      <output
+        aria-live="polite"
+        className="text-center text-xl font-semibold tabular-nums max-[360px]:text-[0.95rem]"
+      >
         {value}
-      </span>
+      </output>
       <button
         type="button"
         className={button}

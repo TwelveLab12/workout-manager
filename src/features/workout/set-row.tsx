@@ -73,10 +73,9 @@ export function SetRow({ exerciseName, set, index, onChange, onMenu, onDelete }:
       <button
         type="button"
         onClick={onDelete}
-        // Hors de la vue et du parcours clavier tant que la ligne n'est pas glissée ; le menu du
-        // numéro de série reste l'accès au clavier et au lecteur d'écran.
-        tabIndex={open ? 0 : -1}
-        aria-hidden={open ? undefined : true}
+        // `inert` : hors de la vue, du parcours clavier et de l'arbre d'accessibilité tant que la
+        // ligne n'est pas glissée ; le menu du numéro de série reste l'accès clavier et lecteur d'écran.
+        inert={!open}
         className="bg-destructive text-destructive-foreground absolute inset-y-0 right-0 flex items-center justify-center rounded-[10px] text-sm font-semibold"
         style={{ width: REVEAL }}
       >
@@ -94,6 +93,7 @@ export function SetRow({ exerciseName, set, index, onChange, onMenu, onDelete }:
         <button
           type="button"
           onClick={onMenu}
+          data-focus={`set:${set.id}`}
           aria-label={`Actions de la ${where}`}
           className="font-heading text-muted-foreground hover:bg-secondary h-12 rounded-[10px] text-lg font-semibold"
         >

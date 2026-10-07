@@ -39,7 +39,8 @@ export function SessionHeader({
             {title}
           </h1>
           <p className="text-muted-foreground mt-0.5 text-sm tabular-nums">
-            {formatLongDate(date)} · {elapsed} · {doneSets} série{doneSets > 1 ? "s" : ""} validée
+            <time dateTime={date}>{formatLongDate(date)}</time> · {elapsed} · {doneSets} série
+            {doneSets > 1 ? "s" : ""} validée
             {doneSets > 1 ? "s" : ""}
           </p>
         </div>

@@ -368,7 +368,8 @@ describe("exercices et pauses", () => {
     await screen.findByRole("heading", { name: "Squat" });
     await user.click(screen.getByRole("button", { name: "Lancer la pause" }));
     expect(screen.getByRole("button", { name: "Stop la pause" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Modifier la durée de la pause/ })).toBeDisabled();
+    // En cours, le bouton de durée porte le temps restant visible et n'est pas modifiable.
+    expect(screen.getByText("2:00").closest("button")).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Stop la pause" }));
     expect(screen.getByRole("button", { name: "Lancer la pause" })).toBeInTheDocument();
   });

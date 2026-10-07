@@ -33,6 +33,7 @@ export function ExerciseCard({
         <div className="min-w-0">
           <h2 className="font-heading text-2xl leading-tight font-bold break-words">{name}</h2>
           {description && <p className="text-muted-foreground mt-0.5 text-sm">{description}</p>}
+          {doubled && <p className="sr-only">Répétitions comptées ×2</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {equipment && (
@@ -43,6 +44,7 @@ export function ExerciseCard({
           <button
             type="button"
             onClick={onMenu}
+            data-focus={`exercise:${exercise.id}`}
             aria-label={`Actions de l'exercice ${name}`}
             className="text-muted-foreground hover:bg-secondary grid size-11 place-items-center rounded-[10px] text-xl"
           >
@@ -94,6 +96,7 @@ export function ExerciseCard({
           variant="outline"
           className="border-input h-auto min-h-12 border-dashed py-2 font-semibold"
           onClick={onAddSet}
+          data-focus={`add-set:${exercise.id}`}
         >
           <span aria-hidden="true">+ </span>
           Série

@@ -88,7 +88,7 @@ describe("HistoryScreen", () => {
     const repository = repo();
     repository.list = () => Promise.reject(new Error("illisible"));
     render(<HistoryScreen repository={repository} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("n'ont pas pu être lues");
+    expect(await screen.findByText(/n'ont pas pu être lues/)).toBeInTheDocument();
   });
 
   it("affiche les séances importées sans recharger la page", async () => {

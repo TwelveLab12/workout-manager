@@ -3,8 +3,12 @@
 import { useEffect, useState } from "react";
 import type { UndoState } from "./use-workout-session";
 
-/** Durée d'affichage de « Annuler », volontairement longue : c'est le seul filet de sécurité. */
+/** Durée d'affichage de « Annuler » pour un utilisateur du pointeur ou du toucher. */
 const DISPLAY_MS = 8000;
+
+const isEditable = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 interface UndoToastProps {
   undo: UndoState | null;
@@ -15,17 +19,40 @@ interface UndoToastProps {
 /**
  * Remplace toute confirmation bloquante : l'action est faite tout de suite et reste annulable.
  * La région `status` est toujours dans la page, pour que le message soit annoncé à son apparition.
- * Le délai est suspendu tant que le focus ou le pointeur est sur « Annuler » (WCAG 2.2.1).
+ *
+ * Délai (WCAG 2.2.1) : le toast s'efface au bout de quelques secondes pour qui utilise le pointeur
+ * ou le toucher, et il est suspendu tant que le focus ou le pointeur est sur « Annuler ». Dès que
+ * le clavier est utilisé il ne s'efface plus : il reste jusqu'au prochain changement. Ctrl/⌘+Z
+ * annule depuis n'importe où, sans avoir à atteindre le bouton.
  */
 export function UndoToast({ undo, onUndo, onDismiss }: UndoToastProps) {
   const [paused, setPaused] = useState(false);
+  const [keyboard, setKeyboard] = useState(false);
   const id = undo?.id;
 
   useEffect(() => {
-    if (id === undefined || paused) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      setKeyboard(true);
+      const isUndoKey = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key === "z";
+      if (isUndoKey && undo && !isEditable(event.target)) {
+        event.preventDefault();
+        onUndo();
+      }
+    };
+    const onPointerDown = () => setKeyboard(false);
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+    };
+  }, [undo, onUndo]);
+
+  useEffect(() => {
+    if (id === undefined || paused || keyboard) return;
     const timer = setTimeout(onDismiss, DISPLAY_MS);
     return () => clearTimeout(timer);
-  }, [id, paused, onDismiss]);
+  }, [id, paused, keyboard, onDismiss]);
 
   return (
     <div
@@ -42,6 +69,7 @@ export function UndoToast({ undo, onUndo, onDismiss }: UndoToastProps) {
             onPointerLeave={() => setPaused(false)}
             onFocus={() => setPaused(true)}
             onBlur={() => setPaused(false)}
+            aria-keyshortcuts="Control+Z Meta+Z"
             className="bg-card text-primary h-11 rounded-lg px-3.5 font-bold"
           >
             Annuler

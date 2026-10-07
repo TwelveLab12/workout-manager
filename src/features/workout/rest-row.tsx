@@ -29,7 +29,11 @@ export function RestRow({ rest, running, remaining, onToggle, onEdit, onDelete }
           type="button"
           onClick={onEdit}
           disabled={running}
-          aria-label={`Modifier la durée de la pause, ${formatClock(rest.durationSec)}`}
+          // En cours, le nom accessible est le texte visible (le temps restant).
+          aria-label={
+            running ? undefined : `Modifier la durée de la pause, ${formatClock(rest.durationSec)}`
+          }
+          data-focus={`rest:${rest.id}`}
           className="enabled:hover:bg-secondary h-11 rounded-full px-2"
         >
           <b

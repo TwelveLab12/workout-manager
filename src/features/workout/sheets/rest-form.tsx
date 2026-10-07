@@ -118,8 +118,9 @@ export function RestForm({ mode, onSubmit, onAddExercise }: RestFormProps) {
                 type="button"
                 aria-pressed={seconds === preset}
                 onClick={() => setSeconds(preset)}
-                className="border-border bg-secondary aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground min-h-12 rounded-[10px] border px-3.5 aria-pressed:border-2 aria-pressed:font-semibold aria-pressed:before:content-['✓_']"
+                className="border-border bg-secondary aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground inline-flex min-h-12 items-center gap-1.5 rounded-[10px] border px-3.5 aria-pressed:border-2 aria-pressed:font-semibold"
               >
+                {seconds === preset && <span aria-hidden="true">✓</span>}
                 {formatClock(preset)}
               </button>
             ))}

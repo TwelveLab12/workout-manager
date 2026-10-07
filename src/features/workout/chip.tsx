@@ -31,11 +31,12 @@ export function Chip({ name, value, checked, onChange, disabled, block, children
       <span
         className={cn(
           "border-border bg-secondary peer-focus-visible:outline-ring inline-flex min-h-12 items-center gap-1.5 rounded-[10px] border px-3.5 text-base peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2",
-          "peer-checked:border-primary peer-checked:bg-accent peer-checked:text-accent-foreground peer-checked:border-2 peer-checked:font-semibold peer-checked:before:content-['✓']",
+          "peer-checked:border-primary peer-checked:bg-accent peer-checked:text-accent-foreground peer-checked:border-2 peer-checked:font-semibold",
           "peer-disabled:text-muted-foreground peer-disabled:border-dashed peer-disabled:bg-transparent",
           block && "w-full",
         )}
       >
+        {checked && <span aria-hidden="true">✓</span>}
         {children}
       </span>
     </label>

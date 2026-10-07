@@ -105,20 +105,27 @@ export function BackupActions({ repository, onImported }: BackupActionsProps) {
           if (file) void importFile(file);
         }}
       />
-      <div role={message?.kind === "error" ? "alert" : "status"} className="text-sm">
-        {message && (
-          <div className={message.kind === "error" ? "text-destructive" : "text-foreground"}>
-            <p className="font-semibold">{message.text}</p>
-            {message.details && (
-              <ul className="mt-1 list-disc pl-5">
-                {message.details.map((detail) => (
-                  <li key={detail}>{detail}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+      <div role="status" className="text-sm">
+        {message?.kind === "success" && <MessageBody message={message} />}
+      </div>
+      <div role="alert" className="text-sm">
+        {message?.kind === "error" && <MessageBody message={message} />}
       </div>
     </section>
+  );
+}
+
+function MessageBody({ message }: { message: Message }) {
+  return (
+    <div className={message.kind === "error" ? "text-destructive" : "text-foreground"}>
+      <p className="font-semibold">{message.text}</p>
+      {message.details && (
+        <ul className="mt-1 list-disc pl-5">
+          {message.details.map((detail) => (
+            <li key={detail}>{detail}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
