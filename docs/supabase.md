@@ -1,0 +1,102 @@
+# Supabase
+
+La synchro des séances (ADR [0007](adr/0007-synchro-supabase-differee.md) et
+[0010](adr/0010-supabase-jsonb-sans-orm.md)) s'appuie sur un projet Supabase. Tant que la
+migration n'est pas appliquée à un projet, l'application fonctionne comme avant, entièrement en
+local. Elle s'applique soit par l'intégration GitHub de Supabase, soit à la main (voir plus bas).
+
+## Ce qui est dans le dépôt
+
+- `supabase/migrations/` : le schéma (table `workouts`, contraintes, sécurité par ligne, déclencheur
+  « la plus récente gagne »). Chaque fichier est appliqué une fois, dans l'ordre. Ne jamais modifier
+  une migration déjà appliquée : en ajouter une nouvelle.
+- `supabase/config.toml` : configuration de la CLI Supabase.
+- `src/lib/supabase/workouts-schema.test.ts` : teste la migration sur un Postgres en mémoire
+  (PGlite), avec des rôles et `auth.uid()` simulés. Lancé par `pnpm test`, sans Docker ni compte.
+
+## Créer le projet
+
+1. Sur [supabase.com](https://supabase.com), créer un projet. **Région : Europe** (Paris de préférence
+   si elle est proposée), ce sont des données personnelles.
+2. Noter l'identifiant du projet (la « project ref », dans l'URL du tableau de bord).
+3. Mettre le mot de passe de la base dans un gestionnaire de mots de passe : il ne s'affiche plus
+   ensuite.
+
+### Réglages de sécurité à la création
+
+| Réglage                         | Valeur      | Pourquoi                                                                                                                                                                                                      |
+| ------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enable Data API                 | **coché**   | `supabase-js` passe par cette API : sans elle, l'application ne peut ni lire ni écrire.                                                                                                                       |
+| Automatically expose new tables | **décoché** | Aucune table n'est accessible tant que sa migration n'écrit pas ses droits. Les migrations du dépôt le font (`grant` / `revoke` explicites). Le fichier `supabase/config.toml` reproduit ce réglage en local. |
+| Enable automatic RLS            | **coché**   | Filet de sécurité : une table créée dans `public` sans sécurité par ligne se la voit activer, et une table sans politique refuse tout.                                                                        |
+
+## Appliquer la migration
+
+Il y a deux façons, à ne pas cumuler sans y penser.
+
+### Avec l'intégration GitHub de Supabase
+
+Dans le tableau de bord : Project Settings › Integrations › GitHub, relier le dépôt, **Working
+directory** à la racine du dépôt (le dossier qui contient `supabase/`). Avec l'option
+**Deploy to production** activée, tout envoi ou fusion sur la branche de production applique
+automatiquement les **nouvelles migrations** de `supabase/migrations` à la base : fusionner une pull
+request qui ajoute une migration la déploie. Sans cette option, rien n'est appliqué.
+
+Cette intégration n'applique que les migrations (et les fonctions edge et le stockage déclarés dans
+`config.toml`) : les autres réglages du fichier (API, authentification) sont ignorés, ils se règlent
+dans le tableau de bord.
+
+### À la main, avec la CLI
+
+Depuis la racine du dépôt (aucune installation : `pnpm dlx`) :
+
+```bash
+pnpm dlx supabase@latest login
+pnpm dlx supabase@latest link --project-ref <project-ref>
+pnpm dlx supabase@latest db push
+```
+
+`login` ouvre le navigateur ; `link` et `db push` demandent le mot de passe de la base, saisi dans
+le terminal. **Ne jamais coller ce mot de passe, ni la clé `service_role`, dans le dépôt, une issue
+ou une conversation.**
+
+Dans les deux cas, une migration déjà appliquée ne se modifie jamais : on en ajoute une nouvelle.
+
+## Variables d'environnement
+
+L'application n'a besoin que de deux valeurs, **publiques par conception** (la sécurité repose sur
+les politiques RLS, pas sur le secret de ces valeurs) :
+
+| Variable                        | Valeur                                                                     | Où la trouver                                                                                                                        |
+| ------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_SUPABASE_URL`      | URL du projet                                                              | Page d'accueil du projet, sous son nom (bouton **Copy**)                                                                             |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | clé **Publishable** (`sb_publishable_…`), ou clé `anon` de l'onglet Legacy | Tuile **API Keys** de la page d'accueil, ou Project Settings › **API Keys** (Supabase appelle « publishable » l'ancienne clé `anon`) |
+
+Le nom de la variable est celui de l'application ; seul le contenu vient de Supabase. L'interface du
+tableau de bord évolue : en cas de doute, chercher « API Keys ».
+
+**Ne jamais utiliser, ni copier ailleurs, la clé « Secret » (`sb_secret_…`) ou `service_role`** : elle
+contourne toute la sécurité par ligne et ne doit apparaître nulle part dans l'application, le
+dépôt, Vercel ou une conversation.
+
+### Dans Vercel
+
+Projet `workout-manager` › **Settings** › **Environment Variables** : ajouter les deux variables
+pour **Production** et **Preview**. Elles commencent par `NEXT_PUBLIC_`, donc elles sont intégrées
+au code **au moment du build** : après les avoir ajoutées ou modifiées, **redéployer** pour qu'elles
+prennent effet.
+
+### En local
+
+Les mettre dans un fichier `.env.local` à la racine du dépôt (ignoré par git), même noms, mêmes
+valeurs.
+
+L'application ne lit pas encore ces variables : elles servent à partir du repository distant (#32).
+
+## Vérifier
+
+- Page d'accueil du projet : **Last migration** doit afficher la migration appliquée
+  (`20261007190000`), et non « No migrations ».
+- Table Editor : la table `workouts` doit afficher « RLS enabled ».
+- Éditeur SQL : `select policyname, cmd from pg_policies where tablename = 'workouts';` doit
+  renvoyer quatre politiques (select, insert, update, delete).
