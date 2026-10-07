@@ -12,6 +12,7 @@ jobs:
     permissions:
       contents: read
       statuses: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
 
