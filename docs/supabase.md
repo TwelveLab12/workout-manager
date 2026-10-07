@@ -62,6 +62,27 @@ ou une conversation.**
 
 Dans les deux cas, une migration déjà appliquée ne se modifie jamais : on en ajoute une nouvelle.
 
+## Authentification (lien magique)
+
+La connexion se fait par un lien envoyé par e-mail (ADR [0013](adr/0013-compte-lien-magique.md)).
+Dans le tableau de bord : **Authentication › URL Configuration**.
+
+| Réglage           | Valeur                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| **Site URL**      | `https://workout.brunoschvartz.dev`                                                          |
+| **Redirect URLs** | `https://workout.brunoschvartz.dev/**` et, pour le développement, `http://localhost:3000/**` |
+
+Le lien reçu ramène sur `/compte` : si cette adresse n'est pas autorisée, Supabase refuse la
+redirection et la connexion échoue. Les aperçus de Vercel (une adresse par déploiement) ne sont
+autorisés que si on les ajoute à la liste.
+
+**Authentication › Sign In / Providers** : laisser **Email** activé. Les autres fournisseurs (Google)
+viennent avec leur propre ticket.
+
+Limites à connaître : Supabase limite le nombre d'e-mails envoyés (par heure, par adresse) ; l'expéditeur
+par défaut est partagé et peu fiable pour un usage régulier (un SMTP personnel se configure dans
+Authentication › SMTP Settings). Le message reçu est modifiable (Authentication › Email Templates).
+
 ## Variables d'environnement
 
 L'application n'a besoin que de deux valeurs, **publiques par conception** (la sécurité repose sur
@@ -91,8 +112,8 @@ prennent effet.
 Les mettre dans un fichier `.env.local` à la racine du dépôt (ignoré par git), même noms, mêmes
 valeurs.
 
-Sans ces deux variables, l'application reste entièrement locale : le client Supabase vaut `null` et
-aucune synchro n'est tentée, sans erreur.
+Sans ces deux variables, l'application reste entièrement locale : le client Supabase vaut `null`, la
+page `/compte` explique que la synchronisation est indisponible et aucune synchro n'est tentée, sans erreur.
 
 ## Types de la base
 
