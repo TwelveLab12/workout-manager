@@ -1,11 +1,11 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { PGlite, type Results } from "@electric-sql/pglite";
 
 // Un Postgres en mémoire (PGlite) équipé comme un projet Supabase : rôles, schéma `auth`,
 // `auth.uid()`, puis la vraie migration du dépôt. Sert à tester la base et la synchro contre le
 // contrat réel (sécurité par ligne, déclencheur « la plus récente gagne », horloge serveur).
 
-export const WORKOUTS_MIGRATION = "supabase/migrations/20261007190000_workouts.sql";
+export const MIGRATIONS_DIR = "supabase/migrations";
 
 export type Row = Record<string, unknown>;
 
@@ -31,7 +31,12 @@ export async function createSupabaseTestDatabase(): Promise<SupabaseTestDatabase
     grant execute on function auth.uid() to anon, authenticated;
     grant select on auth.users to authenticated;
   `);
-  await db.exec(readFileSync(WORKOUTS_MIGRATION, "utf8"));
+  // Toutes les migrations du dépôt, dans l'ordre où la CLI les applique.
+  for (const file of readdirSync(MIGRATIONS_DIR)
+    .filter((name) => name.endsWith(".sql"))
+    .sort()) {
+    await db.exec(readFileSync(`${MIGRATIONS_DIR}/${file}`, "utf8"));
+  }
 
   return {
     db,
