@@ -65,6 +65,10 @@
   * {
     box-sizing: border-box;
   }
+  /* Sans cette règle, `display: flex` de .sheet-wrap et .toast l'emporte sur l'attribut hidden. */
+  [hidden] {
+    display: none !important;
+  }
   body {
     background: var(--bg);
     color: var(--ink);
