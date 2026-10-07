@@ -292,6 +292,36 @@ test.describe("accessibilité des états de la séance", A11Y, () => {
     });
   }
 
+  test("les boutons des feuilles ne débordent pas à 320 px (WCAG 1.4.10)", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openToday(page);
+    await addExercise(page, "Squat");
+    await addExercise(page, "Tirage");
+
+    // Un libellé qui dépasse son bouton recouvre le voisin : on mesure chaque bouton de la feuille.
+    const clipped = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('[role="dialog"] button')]
+          .filter((button) => button.scrollWidth > button.clientWidth + 1)
+          .map((button) => button.textContent?.trim()),
+      );
+
+    await page.getByRole("button", { name: "+ Repos" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await freezeTransitions(page);
+    expect(await clipped(), "feuille « ajout d'une pause »").toEqual([]);
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "+ Exercice" }).click();
+    await page.getByRole("dialog").getByLabel("Nom de l'exercice").fill("Curl biceps");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /Créer « Curl biceps »/ })
+      .click();
+    await expect(page.getByRole("dialog").getByLabel(/Nom/)).toBeVisible();
+    expect(await clipped(), "formulaire « nouvel exercice »").toEqual([]);
+  });
+
   test("formulaire d'exercice avec erreur de saisie annoncée", async ({ page }) => {
     await openToday(page);
     await page.getByRole("button", { name: "+ Exercice" }).click();
