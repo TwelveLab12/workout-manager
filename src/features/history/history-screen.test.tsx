@@ -1,0 +1,116 @@
+import "fake-indexeddb/auto";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  addExercise,
+  createExercise,
+  createSet,
+  createWorkout,
+  finishWorkout,
+} from "@/domain/operations";
+import type { Workout } from "@/domain/workout";
+import { a11yViolations } from "@/test/a11y";
+import { exportBackup } from "@/lib/import-export/backup";
+import {
+  DexieWorkoutRepository,
+  WorkoutDatabase,
+} from "@/lib/repositories/dexie-workout-repository";
+import { HistoryScreen, historyEntries } from "./history-screen";
+
+const T = "2026-10-07T12:00:00.000Z";
+const databases: WorkoutDatabase[] = [];
+function repo() {
+  const db = new WorkoutDatabase(crypto.randomUUID());
+  databases.push(db);
+  return new DexieWorkoutRepository(db);
+}
+afterEach(() => {
+  for (const db of databases.splice(0)) db.close();
+});
+
+function workout(date: string, exercises: number, sets = 2, name?: string): Workout {
+  let current = createWorkout({ id: crypto.randomUUID(), date, now: T, name });
+  for (let i = 0; i < exercises; i++) {
+    const item = createExercise({
+      id: crypto.randomUUID(),
+      now: T,
+      exercise: { name: `Exercice ${i}` },
+      sets: Array.from({ length: sets }, () => createSet(crypto.randomUUID())),
+    });
+    const result = addExercise(current, item, T);
+    if (!result.ok) throw new Error("fixture");
+    current = result.workout;
+  }
+  return current;
+}
+
+describe("historyEntries", () => {
+  it("écarte les séances sans élément", () => {
+    expect(historyEntries([workout("2026-10-07", 0), workout("2026-10-06", 1)])).toHaveLength(1);
+  });
+});
+
+describe("HistoryScreen", () => {
+  it("liste les séances de la plus récente à la plus ancienne, avec leur résumé", async () => {
+    const repository = repo();
+    await repository.save(workout("2026-10-01", 1, 3));
+    await repository.save(workout("2026-10-07", 2, 2, "Haut du corps"));
+    render(<HistoryScreen repository={repository} />);
+
+    const items = await screen.findAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent("Haut du corps · 2 exercices · 4 séries");
+    expect(items[1]).toHaveTextContent("1 exercice · 3 séries");
+    expect(within(items[0] as HTMLElement).getByRole("link")).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/\?seance=/),
+    );
+  });
+
+  it("distingue une séance terminée d'une séance en cours", async () => {
+    const repository = repo();
+    await repository.save(finishWorkout(workout("2026-10-01", 1), T));
+    await repository.save(workout("2026-10-07", 1));
+    render(<HistoryScreen repository={repository} />);
+    const items = await screen.findAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("En cours");
+    expect(items[1]).toHaveTextContent("Terminée");
+  });
+
+  it("explique l'absence de séance au lieu d'afficher une liste vide", async () => {
+    render(<HistoryScreen repository={repo()} />);
+    expect(await screen.findByText(/Aucune séance enregistrée/)).toBeInTheDocument();
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+
+  it("signale une lecture impossible", async () => {
+    const repository = repo();
+    repository.list = () => Promise.reject(new Error("illisible"));
+    render(<HistoryScreen repository={repository} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("n'ont pas pu être lues");
+  });
+
+  it("affiche les séances importées sans recharger la page", async () => {
+    const repository = repo();
+    const { container } = render(<HistoryScreen repository={repository} />);
+    await screen.findByText(/Aucune séance enregistrée/);
+
+    const file = new File([exportBackup([workout("2026-10-07", 1)], T)], "s.json", {
+      type: "application/json",
+    });
+    await userEvent.upload(container.querySelector('input[type="file"]') as HTMLInputElement, file);
+
+    expect(await screen.findAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("a un titre, un repère principal et aucune violation détectable", async () => {
+    const repository = repo();
+    await repository.save(workout("2026-10-07", 1));
+    const { container } = render(<HistoryScreen repository={repository} />);
+    await screen.findAllByRole("listitem");
+    expect(screen.getByRole("heading", { level: 1, name: "Historique" })).toBeInTheDocument();
+    expect(screen.getByRole("main")).toBeInTheDocument();
+    expect(await a11yViolations(container)).toEqual([]);
+  });
+});
