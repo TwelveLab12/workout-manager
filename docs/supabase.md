@@ -91,7 +91,18 @@ prennent effet.
 Les mettre dans un fichier `.env.local` à la racine du dépôt (ignoré par git), même noms, mêmes
 valeurs.
 
-L'application ne lit pas encore ces variables : elles servent à partir du repository distant (#32).
+Sans ces deux variables, l'application reste entièrement locale : le client Supabase vaut `null` et
+aucune synchro n'est tentée, sans erreur.
+
+## Types de la base
+
+`src/lib/supabase/database.types.ts` est écrit à la main d'après la migration, dans la forme que
+produit la CLI. Une fois le projet lié (`link`), le régénérer et faire relire le diff :
+
+```bash
+pnpm dlx supabase@latest gen types typescript --linked > src/lib/supabase/database.types.ts
+pnpm exec prettier --write src/lib/supabase/database.types.ts
+```
 
 ## Vérifier
 
