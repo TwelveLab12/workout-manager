@@ -26,6 +26,8 @@ export interface SyncController {
   subscribe(listener: () => void): () => void;
   /** Demande une passe : regroupée avec les demandes proches, jamais en parallèle d'une autre. */
   requestSync(): void;
+  /** Lance une passe tout de suite (bouton « Synchroniser maintenant »), sans attendre le regroupement. */
+  syncNow(): void;
   /** À brancher sur les événements `online` / `offline` du navigateur. */
   setOnline(online: boolean): void;
   /** Arrête tout : plus de passe, plus de reprise (déconnexion, fermeture). */
@@ -106,6 +108,14 @@ export function createSyncController({
       }
       if (!online) return;
       schedule(debounceMs);
+    },
+    syncNow() {
+      if (stopped) return;
+      if (running) {
+        again = true;
+        return;
+      }
+      if (online) schedule(0);
     },
     setOnline(next) {
       if (stopped || next === online) return;

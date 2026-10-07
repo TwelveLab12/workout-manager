@@ -113,6 +113,33 @@ describe("échec et reprise", () => {
   });
 });
 
+describe("synchronisation immédiate", () => {
+  it("lance une passe tout de suite, sans attendre le regroupement", async () => {
+    const { controller, run } = setup();
+    controller.syncNow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("ne tente rien hors ligne et ne double pas une passe en cours", async () => {
+    const offline = setup({ online: false });
+    offline.controller.syncNow();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(offline.run).not.toHaveBeenCalled();
+
+    let release: () => void = () => undefined;
+    const { controller, run } = setup({
+      run: () => new Promise<void>((resolve) => (release = resolve)),
+    });
+    controller.syncNow();
+    await vi.advanceTimersByTimeAsync(0);
+    controller.syncNow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(run).toHaveBeenCalledTimes(1);
+    release();
+  });
+});
+
 describe("réseau", () => {
   it("ne tente rien hors ligne", async () => {
     const { controller, run } = setup({ online: false });
