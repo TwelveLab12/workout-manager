@@ -91,7 +91,8 @@
     background: none;
   }
   button:focus-visible,
-  input:focus-visible {
+  input:focus-visible,
+  textarea:focus-visible {
     outline: 3px solid var(--accent);
     outline-offset: 2px;
   }
@@ -497,6 +498,225 @@
     background: none;
     border: 1px solid var(--line);
   }
+
+  /* Formulaires dans la feuille : édition d'exercice, + Exercice, + Repos */
+  .sheet.tall {
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+  .sheet form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .sheet .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sheet label,
+  .sheet legend {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--ink-2);
+    padding: 0;
+  }
+  .sheet label small,
+  .sheet legend small {
+    font-weight: 500;
+  }
+  .sheet fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sheet input[type="text"],
+  .sheet input[type="search"],
+  .sheet textarea {
+    width: 100%;
+    min-height: var(--tap);
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--ink-2);
+    background: var(--surface);
+    color: var(--ink);
+    font: 1rem/1.3 var(--font-body);
+  }
+  .sheet textarea {
+    resize: vertical;
+  }
+  .sheet input[aria-invalid="true"] {
+    border-color: var(--danger);
+    border-width: 2px;
+  }
+  textarea:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .err {
+    margin: 0;
+    color: var(--danger);
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .err:empty {
+    display: none;
+  }
+  .hint {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 0.85rem;
+  }
+  .sheet .btn-primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    text-align: center;
+    font-size: 1.05rem;
+  }
+  .sheet .btn-primary:disabled {
+    opacity: 0.5;
+  }
+
+  /* Choix par pastilles : vrais boutons radio, case cochée repérée par ✓ et non par la couleur seule */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .chip {
+    position: relative;
+    display: inline-flex;
+  }
+  .chip input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+  .chip span {
+    min-height: var(--tap);
+    padding-inline: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    font-weight: 500;
+  }
+  .chip input:checked + span {
+    border: 2px solid var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .chip input:checked + span::before {
+    content: "✓";
+  }
+  .chip input:focus-visible + span {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .chip input:disabled + span {
+    border-style: dashed;
+    background: none;
+    color: var(--ink-2);
+  }
+  .chip.block {
+    display: flex;
+  }
+  .chip.block span {
+    width: 100%;
+  }
+  .sheet .chips button {
+    text-align: center;
+    padding-inline: 14px;
+    min-height: var(--tap);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .sheet .chips button[aria-pressed="true"] {
+    border: 2px solid var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .sheet .chips button[aria-pressed="true"]::before {
+    content: "✓ ";
+  }
+
+  /* Durée de pause : stepper ±15 s */
+  .dur {
+    display: grid;
+    grid-template-columns: 3.5rem 1fr 3.5rem;
+    align-items: center;
+    background: var(--surface-2);
+    border-radius: 12px;
+    height: 3.75rem;
+  }
+  .sheet .dur button {
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+    text-align: center;
+    background: none;
+    font-size: 1.5rem;
+    color: var(--ink-2);
+  }
+  .dur output {
+    text-align: center;
+    font: 700 2rem var(--font-display);
+    letter-spacing: 0.02em;
+  }
+
+  /* Suggestions d'exercices */
+  .sugg {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sheet .sugg button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .sheet .sugg button.create {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+  .sugg-name {
+    display: flex;
+    flex-direction: column;
+  }
+  .sugg-name small {
+    color: var(--ink-2);
+    font-weight: 500;
+  }
+  .sheet .sheet-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .sheet .sheet-actions .cancel {
+    order: -1;
+  }
+  .rest-pill .t {
+    min-height: 2.5rem;
+    padding-inline: 8px;
+    border-radius: 999px;
+  }
+  .rest-pill .t:hover:not(:disabled) {
+    background: var(--surface-2);
+  }
   @media (prefers-reduced-motion: reduce) {
     .set {
       transition: none;
@@ -514,15 +734,16 @@
   </header>
   <div class="app" id="items" style="max-width: none"></div>
   <p class="note">
-    Glisse une série vers la gauche, ou touche son numéro, pour la supprimer. Une pause ne s'insère
-    qu'entre deux exercices.
+    Glisse une série vers la gauche, ou touche son numéro, pour la supprimer. Touche « ⋯ » sur un
+    exercice pour le modifier. Une pause ne s'insère qu'entre deux exercices : touche sa durée pour
+    la changer.
   </p>
 </div>
 
 <nav class="bar" aria-label="Actions de la séance">
   <div class="bar-in">
-    <button class="add" type="button">+ Exercice</button>
-    <button class="alt" type="button">+ Repos</button>
+    <button class="add" type="button" data-bar="add-ex">+ Exercice</button>
+    <button class="alt" type="button" data-bar="add-rest">+ Repos</button>
     <button class="alt" type="button" aria-label="Plus d'actions">⋯</button>
   </div>
 </nav>
@@ -582,6 +803,58 @@
         return i.id === exId;
       })[0];
     }
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    }
+    function norm(s) {
+      return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+    }
+    function scrollToEnd() {
+      var smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: document.body.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    }
+
+    /* Exercices déjà saisis (le plus récent d'abord) : alimentent la recherche de « + Exercice » */
+    var EQUIPMENT = [
+      "Barre",
+      "Haltère",
+      "Poulie",
+      "Machine",
+      "Poids du corps",
+      "Kettlebell",
+      "Élastique",
+    ];
+    var history = [
+      { name: "Squat", tag: "Barre", desc: "Dos droit, sous la parallèle" },
+      { name: "Soulevé de terre", tag: "Barre", desc: "" },
+      { name: "Développé incliné", tag: "Haltère", desc: "Banc à 30°" },
+      { name: "Tractions", tag: "Poids du corps", desc: "Prise pronation" },
+      { name: "Presse à cuisses", tag: "Machine", desc: "" },
+      { name: "Curl biceps", tag: "Haltère", desc: "" },
+      { name: "Dips", tag: "Poids du corps", desc: "" },
+      { name: "Rowing barre", tag: "Barre", desc: "Buste à 45°" },
+    ];
+    function catalog() {
+      var seen = {},
+        out = [];
+      items
+        .filter(function (i) {
+          return i.type === "ex";
+        })
+        .map(function (i) {
+          return { name: i.name, tag: i.tag, desc: i.desc };
+        })
+        .concat(history)
+        .forEach(function (e) {
+          if (!seen[norm(e.name)]) {
+            seen[norm(e.name)] = true;
+            out.push(e);
+          }
+        });
+      return out;
+    }
 
     /* Rendu */
     function stepper(k, v, u) {
@@ -634,15 +907,14 @@
         ex.id +
         '">' +
         '<div class="card-head"><div><h2>' +
-        ex.name +
-        "</h2><p>" +
-        ex.desc +
-        "</p></div>" +
-        '<div class="head-r"><span class="tag">' +
-        ex.tag +
-        "</span>" +
+        esc(ex.name) +
+        "</h2>" +
+        (ex.desc ? "<p>" + esc(ex.desc) + "</p>" : "") +
+        "</div>" +
+        '<div class="head-r">' +
+        (ex.tag ? '<span class="tag">' + esc(ex.tag) + "</span>" : "") +
         '<button class="icon-btn" type="button" data-act="menu-ex" aria-label="Actions de l\'exercice ' +
-        ex.name +
+        esc(ex.name) +
         '">⋯</button></div></div>' +
         '<div class="sets"><div class="cols" aria-hidden="true"><span>#</span><span>Reps' +
         (ex.mult ? " ×2" : "") +
@@ -661,9 +933,13 @@
         '" data-rest="' +
         r.id +
         '"><div class="rest-pill"><span>Repos</span>' +
-        '<b class="num">' +
+        '<button class="t" type="button" data-act="edit-rest" aria-label="Modifier la durée de la pause, ' +
+        clock(r.sec) +
+        '"' +
+        (running ? " disabled" : "") +
+        '><b class="num">' +
         clock(running ? run.left : r.sec) +
-        "</b>" +
+        "</b></button>" +
         '<button class="go" type="button" data-act="rest-go">' +
         (running ? "Stop" : "Lancer") +
         "</button>" +
@@ -748,8 +1024,16 @@
     var sheetWrap = document.getElementById("sheetWrap"),
       sheet = document.getElementById("sheet"),
       lastFocus = null;
+    function showSheet(html, tall) {
+      if (sheetWrap.hidden) lastFocus = document.activeElement;
+      sheet.className = "sheet" + (tall ? " tall" : "");
+      sheet.innerHTML = html;
+      sheet.onclick = sheet.oninput = sheet.onsubmit = null;
+      sheetWrap.hidden = false;
+      document.body.style.overflow = "hidden";
+    }
     function openSheet(title, actions) {
-      lastFocus = document.activeElement;
+      showSheet("");
       sheet.innerHTML =
         '<h3 id="sheetTitle">' +
         title +
@@ -768,7 +1052,6 @@
           })
           .join("") +
         '<button type="button" class="cancel" data-n="x">Fermer</button>';
-      sheetWrap.hidden = false;
       sheet.querySelector("button").focus();
       sheet.onclick = function (e) {
         var b = e.target.closest("button");
@@ -779,14 +1062,332 @@
     }
     function closeSheet() {
       sheetWrap.hidden = true;
+      document.body.style.overflow = "";
       if (lastFocus && lastFocus.focus) lastFocus.focus();
     }
     sheetWrap.addEventListener("click", function (e) {
       if (e.target === sheetWrap) closeSheet();
     });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && !sheetWrap.hidden) closeSheet();
+      if (sheetWrap.hidden) return;
+      if (e.key === "Escape") closeSheet();
+      if (e.key !== "Tab") return;
+      // Modale : le focus ne sort pas de la feuille (un radio ne compte que s'il est coché).
+      var f = [].slice
+        .call(sheet.querySelectorAll("button:not(:disabled), input, textarea"))
+        .filter(function (n) {
+          return n.type !== "radio" || n.checked;
+        });
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) {
+        e.preventDefault();
+        f[f.length - 1].focus();
+      } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) {
+        e.preventDefault();
+        f[0].focus();
+      }
     });
+
+    /* Formulaire d'exercice : sert à modifier un exercice et à en créer un nouveau */
+    function openExerciseForm(o) {
+      var ex = o.ex,
+        options = [""].concat(EQUIPMENT);
+      if (ex.tag && options.indexOf(ex.tag) < 0) options.push(ex.tag);
+      showSheet(
+        '<h3 id="sheetTitle">' +
+          o.title +
+          '</h3><form id="exForm" novalidate>' +
+          '<div class="field"><label for="f-name">Nom <small>(obligatoire)</small></label>' +
+          '<input id="f-name" type="text" maxlength="60" autocomplete="off" aria-describedby="nameErr" value="' +
+          esc(ex.name) +
+          '" />' +
+          '<p class="err" id="nameErr" role="alert"></p></div>' +
+          '<fieldset><legend>Équipement <small>(facultatif)</small></legend><div class="chips">' +
+          options
+            .map(function (opt) {
+              return (
+                '<label class="chip"><input type="radio" name="tag" value="' +
+                esc(opt) +
+                '"' +
+                (opt === (ex.tag || "") ? " checked" : "") +
+                " /><span>" +
+                (opt ? esc(opt) : "Aucun") +
+                "</span></label>"
+              );
+            })
+            .join("") +
+          "</div></fieldset>" +
+          '<div class="field"><label for="f-desc">Description <small>(facultatif)</small></label>' +
+          '<textarea id="f-desc" rows="2" maxlength="120">' +
+          esc(ex.desc || "") +
+          "</textarea></div>" +
+          '<div class="sheet-actions"><button type="button" class="cancel" data-close>Annuler</button>' +
+          '<button type="submit" class="btn-primary">' +
+          o.submit +
+          "</button></div></form>",
+        true,
+      );
+      var name = sheet.querySelector("#f-name");
+      sheet.onclick = function (e) {
+        if (e.target.closest("[data-close]")) closeSheet();
+      };
+      sheet.onsubmit = function (e) {
+        e.preventDefault();
+        var v = name.value.trim();
+        if (!v) {
+          name.setAttribute("aria-invalid", "true");
+          sheet.querySelector("#nameErr").textContent = "Donne un nom à l'exercice.";
+          name.focus();
+          return;
+        }
+        var tag = sheet.querySelector('input[name="tag"]:checked');
+        closeSheet();
+        o.onSubmit({
+          name: v,
+          tag: tag ? tag.value : "",
+          desc: sheet.querySelector("#f-desc").value.trim(),
+        });
+      };
+      name.focus();
+      name.select();
+    }
+    function editExercise(exId) {
+      var ex = find(exId);
+      openExerciseForm({
+        title: "Modifier l'exercice",
+        submit: "Enregistrer",
+        ex: ex,
+        onSubmit: function (d) {
+          remember("Exercice modifié");
+          ex.name = d.name;
+          ex.tag = d.tag;
+          ex.desc = d.desc;
+          render();
+          var back = root.querySelector('[data-ex="' + exId + '"] [data-act="menu-ex"]');
+          if (back) back.focus();
+        },
+      });
+    }
+
+    /* + Exercice : recherche parmi les exercices déjà saisis, sinon création */
+    function pushExercise(d) {
+      remember("Exercice ajouté");
+      items.push({
+        type: "ex",
+        id: id(),
+        name: d.name,
+        desc: d.desc,
+        tag: d.tag,
+        mult: false,
+        sets: [{ id: id(), reps: 8, kg: 20, done: false }],
+      });
+      render();
+      scrollToEnd();
+    }
+    function openAddExercise(initial) {
+      showSheet(
+        '<h3 id="sheetTitle">Ajouter un exercice</h3>' +
+          '<div class="field"><label for="q">Nom de l\'exercice</label>' +
+          '<input id="q" type="search" autocomplete="off" enterkeyhint="go" placeholder="Ex. Squat" /></div>' +
+          '<p class="hint" id="count" role="status"></p><ul class="sugg" id="sugg"></ul>' +
+          '<button type="button" class="cancel" data-close>Fermer</button>',
+        true,
+      );
+      var q = sheet.querySelector("#q"),
+        list = sheet.querySelector("#sugg"),
+        count = sheet.querySelector("#count"),
+        shown = [];
+      q.value = initial || "";
+      function paint() {
+        var term = norm(q.value),
+          all = catalog(),
+          exact = false;
+        shown = term
+          ? all.filter(function (e) {
+              if (norm(e.name) === term) exact = true;
+              return norm(e.name).indexOf(term) >= 0;
+            })
+          : all.slice(0, 6);
+        shown = shown.slice(0, 8);
+        count.textContent = !term
+          ? "Récents"
+          : shown.length
+            ? shown.length + (shown.length > 1 ? " exercices trouvés" : " exercice trouvé")
+            : "Aucun exercice trouvé";
+        list.innerHTML =
+          shown
+            .map(function (e, n) {
+              return (
+                '<li><button type="button" data-pick="' +
+                n +
+                '"><span class="sugg-name">' +
+                esc(e.name) +
+                (e.desc ? "<small>" + esc(e.desc) + "</small>" : "") +
+                "</span>" +
+                (e.tag ? '<span class="tag">' + esc(e.tag) + "</span>" : "") +
+                "</button></li>"
+              );
+            })
+            .join("") +
+          (term && !exact
+            ? '<li><button type="button" class="create" data-create>+ Créer « ' +
+              esc(q.value.trim()) +
+              " »</button></li>"
+            : "");
+      }
+      sheet.oninput = paint;
+      sheet.onclick = function (e) {
+        if (e.target.closest("[data-close]")) return closeSheet();
+        var pick = e.target.closest("[data-pick]");
+        if (pick) {
+          closeSheet();
+          pushExercise(shown[+pick.dataset.pick]);
+        } else if (e.target.closest("[data-create]")) {
+          var typed = q.value.trim();
+          openExerciseForm({
+            title: "Nouvel exercice",
+            submit: "Ajouter à la séance",
+            ex: { name: typed, tag: "", desc: "" },
+            onSubmit: pushExercise,
+          });
+        }
+      };
+      q.onkeydown = function (e) {
+        // Entrée : prend la correspondance exacte ou unique, sinon propose de créer.
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        var term = norm(q.value);
+        if (!term) return;
+        var at = shown.findIndex(function (s) {
+          return norm(s.name) === term;
+        });
+        if (at < 0 && shown.length === 1) at = 0;
+        var target =
+          at >= 0
+            ? list.querySelector('[data-pick="' + at + '"]')
+            : list.querySelector("[data-create]");
+        if (target) target.click();
+      };
+      paint();
+      q.focus();
+    }
+
+    /* + Repos : durée, et entre quels exercices (seulement là où une pause est valide) */
+    function restGaps() {
+      var exs = items.filter(function (i) {
+        return i.type === "ex";
+      });
+      var out = [];
+      for (var k = 0; k < exs.length - 1; k++) {
+        var at = items.indexOf(exs[k]);
+        out.push({
+          after: exs[k].id,
+          label: exs[k].name + " → " + exs[k + 1].name,
+          taken: items[at + 1].type === "rest",
+        });
+      }
+      return out;
+    }
+    function openRestPanel(restId) {
+      var editing = restId ? find(restId) : null,
+        sec = editing ? editing.sec : 120,
+        gaps = editing ? [] : restGaps(),
+        free = gaps.filter(function (g) {
+          return !g.taken;
+        });
+      if (!editing && !free.length) {
+        showSheet(
+          '<h3 id="sheetTitle">Ajouter une pause</h3>' +
+            '<p class="empty">' +
+            (gaps.length
+              ? "Chaque enchaînement d'exercices a déjà sa pause."
+              : "Une pause se place entre deux exercices. Ajoute d'abord un deuxième exercice.") +
+            "</p>" +
+            (gaps.length
+              ? ""
+              : '<button type="button" data-add-ex>+ Ajouter un exercice</button>') +
+            '<button type="button" class="cancel" data-close>Fermer</button>',
+        );
+        sheet.onclick = function (e) {
+          if (e.target.closest("[data-add-ex]")) openAddExercise();
+          else if (e.target.closest("[data-close]")) closeSheet();
+        };
+        sheet.querySelector("button").focus();
+        return;
+      }
+      var presets = [30, 60, 90, 120, 180];
+      showSheet(
+        '<h3 id="sheetTitle">' +
+          (editing ? "Modifier la pause" : "Ajouter une pause") +
+          '</h3><form id="restForm">' +
+          '<fieldset><legend>Durée</legend><div class="dur">' +
+          '<button type="button" data-d="-15" aria-label="Retirer 15 secondes">−</button>' +
+          '<output class="num" id="durVal" aria-live="polite"></output>' +
+          '<button type="button" data-d="15" aria-label="Ajouter 15 secondes">+</button></div>' +
+          '<div class="chips" role="group" aria-label="Durées usuelles">' +
+          presets
+            .map(function (p) {
+              return '<button type="button" data-set="' + p + '">' + clock(p) + "</button>";
+            })
+            .join("") +
+          "</div></fieldset>" +
+          (editing
+            ? ""
+            : '<fieldset><legend>Placer la pause entre</legend><div class="field">' +
+              gaps
+                .map(function (g) {
+                  return (
+                    '<label class="chip block"><input type="radio" name="gap" value="' +
+                    g.after +
+                    '"' +
+                    (g === free[0] ? " checked" : "") +
+                    (g.taken ? " disabled" : "") +
+                    " /><span>" +
+                    esc(g.label) +
+                    (g.taken ? " (pause déjà présente)" : "") +
+                    "</span></label>"
+                  );
+                })
+                .join("") +
+              "</div></fieldset>") +
+          '<div class="sheet-actions"><button type="button" class="cancel" data-close>Annuler</button>' +
+          '<button type="submit" class="btn-primary">' +
+          (editing ? "Enregistrer" : "Ajouter la pause") +
+          "</button></div></form>",
+        true,
+      );
+      var val = sheet.querySelector("#durVal");
+      function paint() {
+        val.textContent = clock(sec);
+        [].forEach.call(sheet.querySelectorAll("[data-set]"), function (b) {
+          b.setAttribute("aria-pressed", String(+b.dataset.set === sec));
+        });
+      }
+      sheet.onclick = function (e) {
+        if (e.target.closest("[data-close]")) return closeSheet();
+        var d = e.target.closest("[data-d]"),
+          p = e.target.closest("[data-set]");
+        if (d) sec = Math.min(600, Math.max(15, sec + +d.dataset.d));
+        if (p) sec = +p.dataset.set;
+        if (d || p) paint();
+      };
+      sheet.onsubmit = function (e) {
+        e.preventDefault();
+        var gap = sheet.querySelector('input[name="gap"]:checked');
+        closeSheet();
+        remember(editing ? "Pause modifiée" : "Pause ajoutée");
+        if (editing) editing.sec = sec;
+        else {
+          var at = items.findIndex(function (i) {
+            return i.id === +gap.value;
+          });
+          items.splice(at + 1, 0, { type: "rest", id: id(), sec: sec });
+        }
+        render();
+      };
+      paint();
+      sheet.querySelector(".dur button").focus();
+    }
 
     /* Chrono de pause */
     function stop() {
@@ -883,6 +1484,12 @@
         var xe = find(exId);
         openSheet(xe.name, [
           {
+            label: "✎ Modifier l'exercice",
+            run: function () {
+              editExercise(exId);
+            },
+          },
+          {
             label: "🗑 Supprimer l'exercice",
             danger: true,
             run: function () {
@@ -892,6 +1499,13 @@
         ]);
       } else if (act === "rest-go") toggleRest(+e.target.closest("[data-rest]").dataset.rest);
       else if (act === "del-rest") delRest(+e.target.closest("[data-rest]").dataset.rest);
+      else if (act === "edit-rest") openRestPanel(+e.target.closest("[data-rest]").dataset.rest);
+    });
+    document.querySelector(".bar").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-bar]");
+      if (!b) return;
+      if (b.dataset.bar === "add-ex") openAddExercise();
+      else openRestPanel(null);
     });
 
     /* Glisser vers la gauche pour révéler « Supprimer » */
