@@ -49,5 +49,7 @@ celui qui existe déjà. La synchro travaille séance par séance : deux apparei
 séance hors ligne se départagent sur l'horloge de l'appareil, et la plus ancienne modification est
 perdue (compromis déjà accepté par l'ADR 0007) ; une horloge très fausse peut donc écraser à tort.
 Les requêtes dans le contenu d'une séance (par exercice, par poids) passeront par des opérateurs
-JSONB et leurs index, moins confortables que des colonnes. La migration doit être appliquée par
-quelqu'un qui détient les accès au projet Supabase ; rien n'est appliqué automatiquement.
+JSONB et leurs index, moins confortables que des colonnes. Une migration s'applique soit à la main par
+quelqu'un qui détient les accès au projet, soit automatiquement à la fusion sur la branche de
+production si l'intégration GitHub de Supabase est configurée avec « Deploy to production » : dans ce
+cas, fusionner une pull request qui contient une migration la déploie (voir `docs/supabase.md`).
