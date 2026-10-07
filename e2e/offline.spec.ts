@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { waitForValidatedSetStored } from "./support";
 
 // Le service worker n'est enregistré que sur le build de production (désactivé en développement,
 // où il masquerait les changements). En local : `pnpm build && CI=1 pnpm test:e2e`.
@@ -9,35 +10,6 @@ async function waitForServiceWorker(page: Page) {
   await page.waitForFunction(() => navigator.serviceWorker?.controller !== null, undefined, {
     timeout: 30_000,
   });
-}
-
-/** Attend qu'une série validée soit réellement écrite dans IndexedDB (l'écriture suit l'appui). */
-async function waitForValidatedSetStored(page: Page) {
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          new Promise<boolean>((resolve) => {
-            const open = indexedDB.open("workout-manager");
-            open.onsuccess = () => {
-              const db = open.result;
-              const all = db.transaction("workouts").objectStore("workouts").getAll();
-              all.onsuccess = () => {
-                db.close();
-                resolve(
-                  (all.result as { items: { type: string; sets?: { done: boolean }[] }[] }[]).some(
-                    (workout) =>
-                      workout.items.some(
-                        (item) => item.type === "exercise" && item.sets?.some((set) => set.done),
-                      ),
-                  ),
-                );
-              };
-            };
-          }),
-      ),
-    )
-    .toBe(true);
 }
 
 test.describe("PWA installable", () => {
