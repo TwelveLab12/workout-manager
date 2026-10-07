@@ -8,12 +8,14 @@ d'ajouter ou d'évaluer une nouvelle dépendance, et à tenir à jour dans la m�
 - **@base-ui/react** : Primitives UI headless Base UI (accessibilité, clavier, focus) sous les composants shadcn de `src/components/ui/`.
 - **class-variance-authority** : Variantes de composants UI typées.
 - **cn** : Utilitaire `cn()` de `src/lib/utils.ts` (clsx + tailwind-merge) pour composer les classes Tailwind.
+- **dexie** : Accès à IndexedDB, stockage local des séances derrière `WorkoutRepository` (ADR 0004).
 - **lucide-react** : Icônes.
 - **next** : Framework (App Router, rendu serveur/statique, routing fichier).
 - **react** : Bibliothèque UI.
 - **react-dom** : Rendu DOM de React.
 - **shadcn** : CLI et utilitaires runtime du code généré dans `src/components/ui/`.
 - **tw-animate-css** : Animations Tailwind utilitaires, dépendance du thème shadcn.
+- **zod** : Validation des sauvegardes JSON importées (`src/lib/import-export/backup.ts`), entrée non fiable.
 
 ## `devDependencies`
 
@@ -34,6 +36,7 @@ d'ajouter ou d'évaluer une nouvelle dépendance, et à tenir à jour dans la m�
 - **eslint** : Lint, flat config native.
 - **eslint-config-next** : Règles `next/core-web-vitals` + `next/typescript`.
 - **eslint-plugin-jsx-a11y** : Règles d'accessibilité JSX (config strict), voir `.claude/kit/a11y.md`.
+- **fake-indexeddb** : IndexedDB simulé en mémoire pour tester `DexieWorkoutRepository` sous Vitest.
 - **husky** : Hooks git (`pre-commit`).
 - **jsdom** : Environnement DOM pour Vitest.
 - **lint-staged** : Lance Prettier/ESLint sur les seuls fichiers stagés.
