@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typegen": "next typegen",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p tsconfig.sw.json",
     "lint:ci": "eslint . --max-warnings=0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -35,6 +35,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "^1.63.0",
+    "@serwist/turbopack": "^9.5.13",
     "@tailwindcss/postcss": "^4",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
@@ -47,6 +48,7 @@
     "@vitest/coverage-v8": "^5.0.3",
     "axe-core": "^4.14.0",
     "babel-plugin-react-compiler": "1.0.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.8",
     "eslint-plugin-jsx-a11y": "^6.10.2",
@@ -56,6 +58,7 @@
     "lint-staged": "^17.6.0",
     "prettier": "^3.9.9",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "serwist": "^9.5.13",
     "tailwindcss": "^4",
     "typescript": "^6",
     "vitest": "^5.0.3"

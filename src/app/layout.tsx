@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { SerwistProvider } from "@serwist/turbopack/react";
 import { Barlow, Barlow_Condensed } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
@@ -28,6 +29,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  applicationName: "Workout Manager",
+  appleWebApp: { capable: true, title: "Workout", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
   title: { default: "Workout Manager", template: "%s | Workout Manager" },
   description: "Suivi d'entraînements, utilisable hors ligne.",
 };
@@ -49,7 +53,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Aller au contenu principal
         </a>
-        {children}
+        {/* Pas de service worker en développement : il masquerait les changements. */}
+        <SerwistProvider
+          swUrl="/serwist/sw.js"
+          disable={process.env.NODE_ENV === "development"}
+          // Par défaut, Serwist recharge la page quand le réseau revient. Avec un réseau de salle de
+          // sport qui va et vient, cela effacerait une saisie en cours (feuille ouverte, série en cours).
+          reloadOnOnline={false}
+        >
+          {children}
+        </SerwistProvider>
       </body>
     </html>
   );
