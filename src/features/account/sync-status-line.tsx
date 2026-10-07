@@ -1,0 +1,40 @@
+"use client";
+
+import Link from "next/link";
+import { useAccount } from "./account-provider";
+import { describeSync } from "./sync-label";
+
+const TONE_CLASS = {
+  ok: "text-success",
+  busy: "text-muted-foreground",
+  warn: "text-foreground",
+  error: "text-destructive",
+} as const;
+
+/**
+ * L'état de la synchro dans l'en-tête de la séance, lien vers la page du compte. Rien tant qu'on n'est
+ * pas connecté (le compte est facultatif) ; un appel à agir quand l'accord pour le premier envoi
+ * est attendu, sinon la synchro ne démarrerait jamais.
+ */
+export function SyncStatusLine() {
+  const { state } = useAccount();
+  const link =
+    "inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold underline-offset-2 hover:underline";
+
+  if (state.status === "consent") {
+    return (
+      <Link href="/compte" className={`${link} text-foreground`}>
+        <span aria-hidden="true">⚠</span>
+        Synchro à confirmer
+      </Link>
+    );
+  }
+  if (state.status !== "signed-in") return null;
+  const label = describeSync(state.sync);
+  return (
+    <Link href="/compte" className={`${link} ${TONE_CLASS[label.tone]}`}>
+      <span aria-hidden="true">{label.glyph}</span>
+      {label.short}
+    </Link>
+  );
+}
