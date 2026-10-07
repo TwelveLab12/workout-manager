@@ -4,11 +4,20 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { authErrorMessage } from "./auth-error-message";
+import { AuthError } from "@/lib/auth/auth-service";
+import { authErrorMessage, cooldownMessage, COOLDOWN_PREFIX } from "./auth-error-message";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Phase = "form" | "sending" | "sent";
+
+/** Délai que Supabase impose entre deux liens pour une même adresse. */
+const COOLDOWN_SECONDS = 60;
+
+/** Secondes restantes avant `until` (0 si le délai est passé). */
+function remainingSeconds(until: number, now: number): number {
+  return Math.max(0, Math.ceil((until - now) / 1000));
+}
 
 /**
  * Connexion par lien magique : on saisit son adresse, on reçoit un lien, on l'ouvre sur cet appareil.
@@ -22,6 +31,9 @@ export function SignInForm({ onSend }: { onSend: (email: string) => Promise<void
   const [sentCount, setSentCount] = useState(0);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState("");
+  // Dernière adresse pour laquelle un lien a été demandé, et l'instant où l'on pourra en redemander un.
+  const [cooldown, setCooldown] = useState<{ address: string; until: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const input = useRef<HTMLInputElement>(null);
   const sentNote = useRef<HTMLParagraphElement>(null);
   const focusAfter = useRef<"input" | "sent" | null>(null);
@@ -33,6 +45,27 @@ export function SignInForm({ onSend }: { onSend: (email: string) => Promise<void
     focusAfter.current = null;
   }, [phase]);
 
+  // Un tick par seconde seulement tant qu'un délai court ; il n'est pas annoncé (voir `aria-describedby`).
+  const cooling = cooldown !== null && remainingSeconds(cooldown.until, now) > 0;
+  useEffect(() => {
+    if (!cooling) return;
+    const timer = setInterval(() => {
+      const at = Date.now();
+      setNow(at);
+      // Le délai est écoulé : le message qui demandait d'attendre ne doit pas rester affiché.
+      if (cooldown && remainingSeconds(cooldown.until, at) === 0) {
+        setError((message) => (message.startsWith(COOLDOWN_PREFIX) ? "" : message));
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooling, cooldown]);
+
+  function startCooldown(address: string, seconds: number) {
+    const at = Date.now();
+    setNow(at);
+    setCooldown({ address, until: at + seconds * 1000 });
+  }
+
   async function send(address: string, resend: boolean) {
     if (phase === "sending" || resending) return;
     setError("");
@@ -41,16 +74,29 @@ export function SignInForm({ onSend }: { onSend: (email: string) => Promise<void
       input.current?.focus();
       return;
     }
+    // Même adresse pendant le délai : inutile d'interroger le serveur, il refuserait.
+    const same = cooldown?.address === address.trim().toLowerCase();
+    const wait = cooldown && same ? remainingSeconds(cooldown.until, Date.now()) : 0;
+    if (wait > 0) {
+      setNow(Date.now());
+      setError(cooldownMessage(wait));
+      if (!resend) input.current?.focus();
+      return;
+    }
     if (resend) setResending(true);
     else setPhase("sending");
     try {
       await onSend(address);
+      startCooldown(address.trim().toLowerCase(), COOLDOWN_SECONDS);
       setSentTo(address.trim());
       setSentCount((count) => count + 1);
       if (!resend) focusAfter.current = "sent";
       setPhase("sent");
     } catch (failure) {
       setError(authErrorMessage(failure));
+      if (failure instanceof AuthError && failure.code === "cooldown") {
+        startCooldown(address.trim().toLowerCase(), failure.retryAfterSeconds ?? COOLDOWN_SECONDS);
+      }
       if (!resend) {
         focusAfter.current = "input";
         setPhase("form");
@@ -127,7 +173,8 @@ export function SignInForm({ onSend }: { onSend: (email: string) => Promise<void
           <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
             <Button
               variant="outline"
-              aria-disabled={resending}
+              aria-disabled={resending || cooling}
+              aria-describedby="account-resend-wait"
               className="h-auto min-h-12 py-2 text-base whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50"
               onClick={() => void send(sentTo, true)}
             >
@@ -145,6 +192,12 @@ export function SignInForm({ onSend }: { onSend: (email: string) => Promise<void
               Autre adresse
             </Button>
           </div>
+          {/* Décompte visible, relié au bouton mais non annoncé à chaque seconde (pas de région live). */}
+          <p id="account-resend-wait" className="text-muted-foreground text-sm">
+            {cooling && cooldown
+              ? `Nouveau lien possible dans ${remainingSeconds(cooldown.until, now)} s.`
+              : ""}
+          </p>
           <p role="alert" className="text-destructive text-sm font-semibold">
             {error}
           </p>

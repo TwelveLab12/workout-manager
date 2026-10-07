@@ -72,16 +72,33 @@ Dans le tableau de bord : **Authentication › URL Configuration**.
 | **Site URL**      | `https://workout.brunoschvartz.dev`                                                          |
 | **Redirect URLs** | `https://workout.brunoschvartz.dev/**` et, pour le développement, `http://localhost:3000/**` |
 
-Le lien reçu ramène sur `/compte` : si cette adresse n'est pas autorisée, Supabase refuse la
-redirection et la connexion échoue. Les aperçus de Vercel (une adresse par déploiement) ne sont
-autorisés que si on les ajoute à la liste.
+Le lien reçu ramène sur `/compte`. Si l'adresse d'origine n'est pas dans **Redirect URLs**, Supabase ne
+refuse pas : il se rabat sur la **Site URL**. Un lien qui ouvre `localhost:3000` (ou un autre domaine
+que celui attendu) veut donc dire « Redirect URLs » incomplète ou Site URL mal réglée.
+
+Les aperçus de Vercel ont une adresse par déploiement : ajouter le motif
+`https://*-<équipe>.vercel.app/**` (ici `https://*-bs-ch-vartz.vercel.app/**`) pour pouvoir s'y connecter.
 
 **Authentication › Sign In / Providers** : laisser **Email** activé. Les autres fournisseurs (Google)
 viennent avec leur propre ticket.
 
-Limites à connaître : Supabase limite le nombre d'e-mails envoyés (par heure, par adresse) ; l'expéditeur
-par défaut est partagé et peu fiable pour un usage régulier (un SMTP personnel se configure dans
-Authentication › SMTP Settings). Le message reçu est modifiable (Authentication › Email Templates).
+### Limites d'envoi des liens
+
+Trois limites distinctes donnent des refus qui se ressemblent :
+
+| Limite                  | Valeur (à vérifier dans Authentication › Rate Limits)           | Message de l'application                                        |
+| ----------------------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
+| Délai par adresse       | 1 lien par minute pour une même adresse                         | « Un lien vient d'être demandé… Attends encore N s » (décompte) |
+| E-mails du projet       | 2 par heure avec l'expéditeur par défaut, 30 avec un SMTP perso | « La limite d'envoi d'e-mails est atteinte… »                   |
+| Requêtes par adresse IP | 30 par tranche de 5 minutes                                     | « La limite d'envoi d'e-mails est atteinte… »                   |
+
+L'expéditeur par défaut ne sert qu'à essayer : il n'envoie qu'aux membres de l'équipe du projet et
+plafonne le projet entier. Pour un usage régulier, configurer un SMTP personnel (Authentication ›
+SMTP Settings, suivi dans #41). Le message reçu est modifiable (Authentication › Email Templates).
+
+**Ne pas contourner la limite avec un alias** (`nom+1@exemple.fr`) : c'est une autre adresse pour
+Supabase, donc un **autre compte**, vide, sans les séances du premier. Un compte créé ainsi par erreur se
+supprime dans Authentication › Users.
 
 ## Variables d'environnement
 

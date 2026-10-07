@@ -149,6 +149,16 @@ export function AccountScreen() {
                 <span aria-hidden="true">{label.glyph}</span>
                 <span>{label.long}</span>
               </p>
+              {current.sync.status === "error" && (
+                <details className="text-sm">
+                  <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+                    Détail technique
+                  </summary>
+                  <p lang="en" className="text-muted-foreground mt-2 break-words">
+                    {technicalDetail(current.sync.error)}
+                  </p>
+                </details>
+              )}
               <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
                 <Button
                   variant="outline"
@@ -219,4 +229,13 @@ export function AccountScreen() {
       }
     }
   }
+}
+
+/** Le message de l'erreur de synchro, pour qu'un échec puisse se diagnostiquer (ex. table absente). */
+function technicalDetail(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "object" && error !== null && "message" in error) {
+    return String((error as { message: unknown }).message);
+  }
+  return typeof error === "string" && error ? error : "Aucun détail fourni par le service.";
 }

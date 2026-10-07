@@ -65,6 +65,8 @@ describe("SupabaseAuthService : connexion", () => {
   it.each([
     [{ message: "x", status: 429 }, "rate-limited"],
     [{ message: "x", code: "over_email_send_rate_limit" }, "rate-limited"],
+    [{ message: "email rate limit exceeded", code: "over_email_send_rate_limit" }, "rate-limited"],
+    [{ message: "x", code: "over_request_rate_limit", status: 429 }, "rate-limited"],
     [{ message: "x", code: "email_address_invalid" }, "invalid-email"],
     [{ message: "Email address is invalid" }, "invalid-email"],
     [{ message: "x", name: "AuthRetryableFetchError" }, "offline"],
@@ -74,6 +76,25 @@ describe("SupabaseAuthService : connexion", () => {
     const thrown = await failure(error).catch((e: unknown) => e);
     expect(thrown).toBeInstanceOf(AuthError);
     expect((thrown as AuthError).code).toBe(code);
+  });
+});
+
+describe("SupabaseAuthService : délai par adresse", () => {
+  it("lit la durée à attendre dans le message du fournisseur", async () => {
+    const thrown = await fakeClient({
+      signInWithOtp: vi.fn().mockResolvedValue({
+        data: {},
+        error: {
+          message: "For security purposes, you can only request this after 56 seconds.",
+          code: "over_email_send_rate_limit",
+          status: 429,
+        },
+      }),
+    })
+      .service.signInWithEmail("x@y.fr")
+      .catch((e: unknown) => e);
+    expect((thrown as AuthError).code).toBe("cooldown");
+    expect((thrown as AuthError).retryAfterSeconds).toBe(56);
   });
 });
 

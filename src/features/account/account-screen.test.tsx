@@ -79,7 +79,42 @@ describe("connexion par lien magique", () => {
     expect(auth?.calls).toEqual(["signInWithEmail:alice@exemple.fr"]);
     expect(screen.queryByLabelText("Adresse e-mail")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Renvoyer le lien" }));
+    // Supabase refuse un second lien pour la même adresse dans la minute : on ne l'envoie pas, on le dit.
+    const resend = screen.getByRole("button", { name: "Renvoyer le lien" });
+    expect(resend).toHaveAttribute("aria-disabled", "true");
+    expect(resend).toHaveAccessibleDescription(/Nouveau lien possible dans (59|60) s/);
+    await user.click(resend);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Attends encore (59|60) s/);
+    expect(auth?.calls).toHaveLength(1);
+  });
+
+  it("annonce le délai par adresse avec la durée donnée, et n'interroge plus le serveur pour la même adresse", async () => {
+    const { user, auth } = await renderAccount();
+    auth!.failWith = "cooldown";
+    auth!.retryAfterSeconds = 42;
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
+    await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
+    expect(
+      await screen.findByText(
+        /Un lien vient d'être demandé pour cette adresse. Attends encore 42 s/,
+      ),
+    ).toBeInTheDocument();
+    expect(auth?.calls).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
+    expect(await screen.findByText(/Attends encore (41|42) s/)).toBeInTheDocument();
+    expect(auth?.calls).toHaveLength(1);
+  });
+
+  it("une autre adresse n'est pas retenue par le délai", async () => {
+    const { user, auth } = await renderAccount();
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
+    await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
+    await user.click(await screen.findByRole("button", { name: "Autre adresse" }));
+    const field = await screen.findByLabelText("Adresse e-mail");
+    await user.clear(field);
+    await user.type(field, "bob@exemple.fr");
+    await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
     await waitFor(() => expect(auth?.calls).toHaveLength(2));
   });
 
@@ -92,7 +127,8 @@ describe("connexion par lien magique", () => {
   });
 
   it.each([
-    ["rate-limited", /Trop de demandes/],
+    ["rate-limited", /limite d'envoi d'e-mails est atteinte/],
+    ["cooldown", /Un lien vient d'être demandé/],
     ["offline", /Tu es hors ligne : cette étape/],
     ["invalid-email", /n'est pas acceptée/],
     ["unknown", /Une erreur est survenue/],
@@ -244,6 +280,25 @@ describe("annonces de la synchro", () => {
     expect(
       await screen.findByText("Synchronisation rétablie.", { selector: "p.sr-only" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("échec de synchro", () => {
+  it("donne le détail technique de l'erreur, replié par défaut", async () => {
+    const { user, remote } = await renderAccount({ user: ALICE });
+    await screen.findByText(/À jour/);
+    remote.failWith = new Error('relation "public.workouts" does not exist');
+    await user.click(screen.getByRole("button", { name: "Synchroniser maintenant" }));
+    const summary = await screen.findByText("Détail technique");
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    await user.click(summary);
+    expect(screen.getByText(/relation "public.workouts" does not exist/)).toBeInTheDocument();
+  });
+
+  it("n'affiche pas de détail quand tout va bien", async () => {
+    await renderAccount({ user: ALICE });
+    await screen.findByText(/À jour/);
+    expect(screen.queryByText("Détail technique")).not.toBeInTheDocument();
   });
 });
 

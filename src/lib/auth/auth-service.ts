@@ -14,7 +14,9 @@ export interface AuthSession {
 export type AuthErrorCode =
   /** L'adresse saisie n'est pas acceptée. */
   | "invalid-email"
-  /** Trop de demandes : le fournisseur limite l'envoi de liens. */
+  /** Un lien vient d'être demandé pour cette adresse : le fournisseur impose un délai (`retryAfterSeconds`). */
+  | "cooldown"
+  /** Limite d'envoi d'e-mails atteinte pour le projet ou pour l'IP : à réessayer bien plus tard. */
   | "rate-limited"
   /** Pas de réseau, ou le fournisseur est injoignable. */
   | "offline"
@@ -22,11 +24,18 @@ export type AuthErrorCode =
 
 export class AuthError extends Error {
   readonly code: AuthErrorCode;
+  /** Pour `cooldown` : secondes à attendre avant de redemander un lien. */
+  readonly retryAfterSeconds: number | undefined;
 
-  constructor(code: AuthErrorCode, message: string, options?: { cause?: unknown }) {
+  constructor(
+    code: AuthErrorCode,
+    message: string,
+    options?: { cause?: unknown; retryAfterSeconds?: number },
+  ) {
     super(message, options);
     this.name = "AuthError";
     this.code = code;
+    this.retryAfterSeconds = options?.retryAfterSeconds;
   }
 }
 

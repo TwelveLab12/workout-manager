@@ -11,6 +11,7 @@ export class FakeAuthService implements AuthService {
   session: AuthSession | null;
   readonly calls: string[] = [];
   failWith: AuthErrorCode | null = null;
+  retryAfterSeconds: number | undefined;
   private readonly listeners = new Set<(session: AuthSession | null) => void>();
 
   constructor(user: AuthUser | null = null) {
@@ -24,7 +25,10 @@ export class FakeAuthService implements AuthService {
   }
 
   private maybeFail() {
-    if (this.failWith) throw new AuthError(this.failWith, `échec simulé : ${this.failWith}`);
+    if (this.failWith)
+      throw new AuthError(this.failWith, `échec simulé : ${this.failWith}`, {
+        retryAfterSeconds: this.retryAfterSeconds,
+      });
   }
 
   getSession() {
