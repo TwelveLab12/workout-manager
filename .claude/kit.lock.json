@@ -19,7 +19,8 @@
   "vars": {
     "owner": "TwelveLab12",
     "run": "pnpm",
-    "uiBase": "base"
+    "uiBase": "base",
+    "boardNumber": "3"
   },
   "updatedAt": "2026-10-07"
 }
