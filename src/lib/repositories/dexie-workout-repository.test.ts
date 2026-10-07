@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import Dexie from "dexie";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   addExercise,
@@ -289,5 +290,28 @@ describe("DexieWorkoutRepository : séances supprimées pour la synchro", () => 
     expect(all.map((w) => w.id).sort()).toEqual([kept.id, gone.id].sort());
     expect(all.find((w) => w.id === gone.id)?.deletedAt).toBe(T1);
     expect((await repository.list()).map((w) => w.id)).toEqual([kept.id]);
+  });
+});
+
+describe("WorkoutDatabase : montée de version", () => {
+  it("garde les séances d'une base créée en version 1 et ajoute les tables de synchro", async () => {
+    const name = crypto.randomUUID();
+    // La base telle que les versions précédentes de l'application l'ont laissée sur l'appareil.
+    const legacy = new Dexie(name);
+    legacy.version(1).stores({ workouts: "id, date, updatedAt" });
+    const stored = workout({ name: "Écrite en version 1" });
+    await legacy.table("workouts").put(stored);
+    legacy.close();
+
+    const db = new WorkoutDatabase(name);
+    databases.push(db);
+    const repository = new DexieWorkoutRepository(db);
+    expect(await repository.get(stored.id)).toEqual(stored);
+    expect(db.verno).toBe(2);
+    await db.syncState.put({ userId: "u", workoutId: stored.id, remoteUpdatedAt: T0 });
+    expect(await db.syncState.count()).toBe(1);
+    // Les séances restent lisibles et modifiables après la montée de version.
+    await repository.save({ ...stored, name: "Modifiée en version 2", updatedAt: T1 });
+    expect((await repository.get(stored.id))?.name).toBe("Modifiée en version 2");
   });
 });
