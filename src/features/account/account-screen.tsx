@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConsentPrompt } from "./consent-prompt";
 import { DeleteAccountSheet } from "./delete-account-sheet";
@@ -22,6 +22,19 @@ export function AccountScreen() {
   const { state, store } = useAccount();
   const [notice, setNotice] = useState("");
   const [deleting, setDeleting] = useState(false);
+  // Une action de l'utilisateur change le contenu de la page : le focus va au titre de la nouvelle section
+  // (l'élément qui l'avait vient de disparaître).
+  const moveFocus = useRef(false);
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    const heading = document.querySelector<HTMLElement>("[data-account-focus]");
+    if (heading) {
+      heading.focus();
+      moveFocus.current = false;
+    }
+  }, [state.status]);
+  // Le message de fin d'action ne concerne que l'écran de connexion qui suit.
+  const visibleNotice = state.status === "signed-out" ? notice : "";
 
   return (
     <>
@@ -34,11 +47,12 @@ export function AccountScreen() {
           Séance du jour
         </Link>
       </header>
-      <main id="contenu" className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 pb-10">
-        <div role="status" className="font-semibold empty:hidden">
-          {notice}
+      <main id="contenu" className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-10">
+        {/* Toujours présente : une région d'état qui apparaît en même temps que son texte est annoncée de façon peu fiable. */}
+        <div role="status" className="font-semibold not-empty:mb-6">
+          {visibleNotice}
         </div>
-        {renderState(state)}
+        <div className="flex flex-col gap-6">{renderState(state)}</div>
       </main>
     </>
   );
@@ -46,7 +60,11 @@ export function AccountScreen() {
   function renderState(current: AccountState) {
     switch (current.status) {
       case "loading":
-        return <p className="text-muted-foreground">Chargement du compte…</p>;
+        return (
+          <p role="status" className="text-muted-foreground">
+            Chargement du compte…
+          </p>
+        );
 
       case "unavailable":
         return (
@@ -72,7 +90,12 @@ export function AccountScreen() {
         return (
           <section aria-labelledby="account-title" className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <h2 id="account-title" className="font-heading text-xl font-bold">
+              <h2
+                id="account-title"
+                tabIndex={-1}
+                data-account-focus
+                className="font-heading text-xl font-bold outline-offset-4"
+              >
                 Retrouve tes séances sur tous tes appareils
               </h2>
               <p>
@@ -90,45 +113,68 @@ export function AccountScreen() {
             user={current.user}
             localCount={current.localCount}
             otherAccount={current.otherAccount}
-            onChoose={(choice) => store!.chooseConsent(choice)}
-            onSignOut={() => store!.signOut()}
+            onChoose={(choice) => {
+              moveFocus.current = true;
+              return store!.chooseConsent(choice);
+            }}
+            onSignOut={() => {
+              moveFocus.current = true;
+              return store!.signOut();
+            }}
           />
         );
 
       case "signed-in": {
         const label = describeSync(current.sync);
+        const syncBusy = current.sync.status === "syncing" || current.sync.status === "offline";
         return (
           <>
             <section aria-labelledby="account-title" className="flex flex-col gap-3">
-              <h2 id="account-title" className="font-heading text-xl font-bold">
+              <h2
+                id="account-title"
+                tabIndex={-1}
+                data-account-focus
+                className="font-heading text-xl font-bold outline-offset-4"
+              >
                 Connecté
               </h2>
               <p>
                 Compte : <strong>{current.user.email ?? "sans adresse e-mail"}</strong>
               </p>
-              <p className={`flex items-start gap-2 font-semibold ${TONE_CLASS[label.tone]}`}>
+              {/* Région d'état : on lit ici le résultat d'un « Synchroniser maintenant » (le fournisseur se tait sur cette page). */}
+              <p
+                aria-live="polite"
+                className={`flex items-start gap-2 font-semibold ${TONE_CLASS[label.tone]}`}
+              >
                 <span aria-hidden="true">{label.glyph}</span>
                 <span>{label.long}</span>
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
                 <Button
                   variant="outline"
-                  className="h-12 text-base"
-                  disabled={current.sync.status === "syncing" || current.sync.status === "offline"}
-                  onClick={() => store!.syncNow()}
+                  // aria-disabled et non disabled : le bouton garde le focus pendant la passe.
+                  aria-disabled={syncBusy}
+                  className="h-auto min-h-12 py-2 text-base whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                  onClick={() => {
+                    if (!syncBusy) store!.syncNow();
+                  }}
                 >
                   Synchroniser maintenant
                 </Button>
                 <Button
                   variant="outline"
-                  className="h-12 text-base"
-                  onClick={() =>
+                  className="h-auto min-h-12 py-2 text-base whitespace-normal"
+                  onClick={() => {
+                    moveFocus.current = true;
                     void store!
                       .signOut()
                       .then(() =>
                         setNotice("Tu es déconnecté. Tes séances restent sur cet appareil."),
                       )
-                  }
+                      .catch(() => {
+                        moveFocus.current = false;
+                      });
+                  }}
                 >
                   Me déconnecter
                 </Button>
@@ -146,8 +192,9 @@ export function AccountScreen() {
                 conservées.
               </p>
               <Button
+                id="delete-account-trigger"
                 variant="outline"
-                className="border-destructive text-destructive h-12 text-base font-semibold"
+                className="border-destructive text-destructive h-auto min-h-12 py-2 text-base font-semibold whitespace-normal"
                 onClick={() => setDeleting(true)}
               >
                 Supprimer mon compte
@@ -157,7 +204,13 @@ export function AccountScreen() {
               open={deleting}
               onOpenChange={setDeleting}
               onConfirm={async () => {
-                await store!.deleteAccount();
+                moveFocus.current = true;
+                try {
+                  await store!.deleteAccount();
+                } catch (error) {
+                  moveFocus.current = false;
+                  throw error;
+                }
                 setNotice("Compte supprimé. Les séances de cet appareil sont conservées.");
               }}
             />

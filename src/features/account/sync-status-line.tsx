@@ -25,6 +25,7 @@ export function SyncStatusLine() {
     return (
       <Link href="/compte" className={`${link} text-foreground`}>
         <span aria-hidden="true">⚠</span>
+        <span className="sr-only">Compte : </span>
         Synchro à confirmer
       </Link>
     );
@@ -34,6 +35,7 @@ export function SyncStatusLine() {
   return (
     <Link href="/compte" className={`${link} ${TONE_CLASS[label.tone]}`}>
       <span aria-hidden="true">{label.glyph}</span>
+      <span className="sr-only">Compte : </span>
       {label.short}
     </Link>
   );

@@ -46,9 +46,11 @@ describe("AccountScreen (accessibilité)", () => {
     const { container, user } = await renderAccount();
     await user.type(await screen.findByLabelText("Adresse e-mail"), "x");
     await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
-    const alert = await screen.findByRole("alert");
+    const error = await screen.findByText(/Saisis une adresse e-mail valide/);
     const field = screen.getByLabelText("Adresse e-mail");
-    expect(field.getAttribute("aria-describedby")).toContain(alert.id);
+    expect(error.id).toBe("account-email-error");
+    expect(field.getAttribute("aria-describedby")).toContain(error.id);
+    expect(field).toHaveFocus();
     expect(await a11yViolations(container)).toEqual([]);
   });
 
@@ -61,12 +63,12 @@ describe("AccountScreen (accessibilité)", () => {
     expect(await a11yViolations(container)).toEqual([]);
   });
 
-  it("accord pour le premier envoi : aucune violation, la note sur l'autre compte est un repère « note »", async () => {
+  it("accord pour le premier envoi : aucune violation, l'avertissement sur l'autre compte est lu", async () => {
     const { container, user, auth } = await renderAccount({ user: ALICE, seed: [workout("a")] });
     await user.click(await screen.findByRole("button", { name: /Envoyer ma séance/ }));
     await screen.findByRole("heading", { level: 2, name: "Connecté" });
     auth?.emit({ id: "22222222-2222-4222-8222-222222222222", email: "bob@exemple.fr" });
-    expect(await screen.findByRole("note")).toBeInTheDocument();
+    expect(await screen.findByText(/Attention : cet appareil a déjà servi/)).toBeInTheDocument();
     expect(await a11yViolations(container)).toEqual([]);
   });
 
@@ -127,5 +129,123 @@ describe("AccountScreen : clavier et focus", () => {
     const dialog = await screen.findByRole("dialog");
     const buttons = within(dialog).getAllByRole("button");
     expect(buttons.map((b) => b.textContent)).toEqual(["Annuler", "Supprimer définitivement"]);
+  });
+});
+
+describe("AccountScreen : le focus suit le contenu", () => {
+  it("après l'envoi du lien, le focus va à la confirmation (le formulaire a disparu)", async () => {
+    const { user } = await renderAccount();
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
+    await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
+    const confirmation = await screen.findByText(/Lien envoyé à alice@exemple.fr/);
+    await waitFor(() => expect(confirmation).toHaveFocus());
+  });
+
+  it("« Renvoyer le lien » garde le focus sur le bouton et annonce le nouvel envoi", async () => {
+    const { user, auth } = await renderAccount();
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
+    await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
+    const resend = await screen.findByRole("button", { name: "Renvoyer le lien" });
+    await user.click(resend);
+
+    expect(await screen.findByText(/Nouveau lien envoyé à alice@exemple.fr/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Renvoyer le lien" })).toBe(resend);
+    expect(resend).toHaveFocus();
+    expect(auth?.calls).toHaveLength(2);
+  });
+
+  it("« Autre adresse » remet le focus dans le champ", async () => {
+    const { user } = await renderAccount();
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
+    await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
+    await user.click(await screen.findByRole("button", { name: "Autre adresse" }));
+    await waitFor(() => expect(screen.getByLabelText("Adresse e-mail")).toHaveFocus());
+  });
+
+  it("après une erreur d'envoi, le focus revient dans le champ, adresse conservée", async () => {
+    const { user, auth } = await renderAccount();
+    auth!.failWith = "rate-limited";
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
+    await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
+    await screen.findByText(/Trop de demandes/);
+    const field = screen.getByLabelText("Adresse e-mail");
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(field).toHaveValue("alice@exemple.fr");
+  });
+
+  it("le bouton d'envoi n'est jamais désactivé pour de bon : il garde le focus (aria-disabled)", async () => {
+    await renderAccount();
+    await screen.findByLabelText("Adresse e-mail");
+    expect(
+      screen.getByRole("button", { name: "Recevoir un lien de connexion" }),
+    ).not.toBeDisabled();
+  });
+
+  it("se déconnecter envoie le focus au titre de l'écran de connexion", async () => {
+    const { user } = await renderAccount({ user: ALICE });
+    await screen.findByText(/À jour/);
+    await user.click(screen.getByRole("button", { name: "Me déconnecter" }));
+    const heading = await screen.findByRole("heading", { level: 2, name: /Retrouve tes séances/ });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it("répondre à l'accord envoie le focus au titre « Connecté »", async () => {
+    const { user } = await renderAccount({ user: ALICE, seed: [workout("a")] });
+    await user.click(await screen.findByRole("button", { name: /Envoyer ma séance/ }));
+    const heading = await screen.findByRole("heading", { level: 2, name: "Connecté" });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it("se déconnecter depuis l'accord envoie aussi le focus au titre de connexion", async () => {
+    const { user } = await renderAccount({ user: ALICE, seed: [workout("a")] });
+    await user.click(await screen.findByRole("button", { name: "Me déconnecter" }));
+    const heading = await screen.findByRole("heading", { level: 2, name: /Retrouve tes séances/ });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it("annuler la suppression rend le focus au bouton qui l'a ouverte", async () => {
+    const { user } = await renderAccount({ user: ALICE });
+    await screen.findByText(/À jour/);
+    const trigger = screen.getByRole("button", { name: "Supprimer mon compte" });
+    await user.click(trigger);
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Annuler" }),
+    );
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("la suppression réussie envoie le focus au titre de l'écran de connexion (le bouton n'existe plus)", async () => {
+    const { user } = await renderAccount({ user: ALICE });
+    await screen.findByText(/À jour/);
+    await user.click(screen.getByRole("button", { name: "Supprimer mon compte" }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Supprimer définitivement",
+      }),
+    );
+    const heading = await screen.findByRole("heading", { level: 2, name: /Retrouve tes séances/ });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(await screen.findByText(/Compte supprimé/)).toBeInTheDocument();
+  });
+
+  it("« Synchroniser maintenant » garde le focus pendant la passe, et l'état se lit dans une région live", async () => {
+    const { user } = await renderAccount({ user: ALICE });
+    await screen.findByText(/À jour/);
+    const button = screen.getByRole("button", { name: "Synchroniser maintenant" });
+    await user.click(button);
+    expect(button).toHaveFocus();
+    expect(button).not.toBeDisabled();
+    const line = screen.getByText(/À jour|Synchronisation en cours|En attente/).closest("p");
+    expect(line).toHaveAttribute("aria-live", "polite");
+  });
+
+  it("un message de fin d'action n'est montré que sur l'écran de connexion qui suit", async () => {
+    const { user, auth } = await renderAccount({ user: ALICE });
+    await screen.findByText(/À jour/);
+    await user.click(screen.getByRole("button", { name: "Me déconnecter" }));
+    expect(await screen.findByText(/Tu es déconnecté/)).toBeInTheDocument();
+    auth?.emit(ALICE);
+    await screen.findByRole("heading", { level: 2, name: "Connecté" });
+    expect(screen.queryByText(/Tu es déconnecté/)).not.toBeInTheDocument();
   });
 });

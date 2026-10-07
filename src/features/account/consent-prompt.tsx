@@ -28,6 +28,7 @@ export function ConsentPrompt({
   const plural = localCount > 1;
 
   async function run(action: () => Promise<void>) {
+    if (busy) return;
     setBusy(true);
     try {
       await action();
@@ -46,36 +47,38 @@ export function ConsentPrompt({
         {localCount} séance{plural ? "s" : ""}.
       </p>
       {otherAccount && (
-        <p role="note" className="border-border bg-card rounded-xl border p-3 font-semibold">
-          Cet appareil a déjà servi avec un autre compte : si tu les envoies, ces séances
+        <p className="border-border bg-card rounded-xl border p-3 font-semibold">
+          Attention : cet appareil a déjà servi avec un autre compte. Si tu les envoies, ces séances
           s&apos;ajouteront à celles de ce compte-ci.
         </p>
       )}
       <div className="flex flex-col gap-2">
         <Button
-          disabled={busy}
-          className="bg-primary text-primary-foreground h-auto min-h-12 py-2 text-base font-semibold whitespace-normal"
+          aria-disabled={busy}
+          aria-describedby="consent-help"
+          className="bg-primary text-primary-foreground h-auto min-h-12 py-2 text-base font-semibold whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50"
           onClick={() => void run(() => onChoose("send"))}
         >
           Envoyer {plural ? `mes ${localCount} séances` : "ma séance"} vers ce compte
         </Button>
         <Button
           variant="outline"
-          disabled={busy}
-          className="h-auto min-h-12 py-2 text-base font-semibold whitespace-normal"
+          aria-disabled={busy}
+          aria-describedby="consent-help"
+          className="h-auto min-h-12 py-2 text-base font-semibold whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50"
           onClick={() => void run(() => onChoose("keep"))}
         >
           Les garder sur cet appareil seulement
         </Button>
-        <p className="text-muted-foreground text-sm">
+        <p id="consent-help" className="text-muted-foreground text-sm">
           Si tu les gardes ici, elles ne sont envoyées que si tu les modifies ensuite. Les nouvelles
           séances sont toujours synchronisées.
         </p>
       </div>
       <Button
         variant="ghost"
-        disabled={busy}
-        className="h-12 self-start text-base underline"
+        aria-disabled={busy}
+        className="h-12 self-start text-base underline aria-disabled:pointer-events-none aria-disabled:opacity-50"
         onClick={() => void run(onSignOut)}
       >
         Me déconnecter

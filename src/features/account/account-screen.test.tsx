@@ -63,7 +63,8 @@ describe("connexion par lien magique", () => {
     await user.type(field, "pas-une-adresse");
     await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Saisis une adresse e-mail valide");
+    expect(await screen.findByText(/Saisis une adresse e-mail valide/)).toBeInTheDocument();
+    expect(field.getAttribute("aria-describedby")).toContain("account-email-error");
     expect(field).toHaveAttribute("aria-invalid", "true");
     expect(field).toHaveFocus();
     expect(auth?.calls).toEqual([]);
@@ -92,7 +93,7 @@ describe("connexion par lien magique", () => {
 
   it.each([
     ["rate-limited", /Trop de demandes/],
-    ["offline", /hors ligne/],
+    ["offline", /Tu es hors ligne : cette étape/],
     ["invalid-email", /n'est pas acceptée/],
     ["unknown", /Une erreur est survenue/],
   ] as const)("dit ce qui s'est passé quand le service répond « %s »", async (code, message) => {
@@ -100,7 +101,7 @@ describe("connexion par lien magique", () => {
     auth!.failWith = code;
     await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
     await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.getByLabelText("Adresse e-mail")).toHaveValue("alice@exemple.fr");
   });
 
@@ -145,7 +146,9 @@ describe("premier envoi : l'accord", () => {
     await screen.findByRole("heading", { level: 2, name: "Connecté" });
 
     auth?.emit({ id: "22222222-2222-4222-8222-222222222222", email: "bob@exemple.fr" });
-    expect(await screen.findByRole("note")).toHaveTextContent("a déjà servi avec un autre compte");
+    expect(
+      await screen.findByText(/cet appareil a déjà servi avec un autre compte/),
+    ).toBeInTheDocument();
   });
 
   it("permet de se déconnecter sans répondre", async () => {
@@ -212,7 +215,7 @@ describe("suppression du compte", () => {
     await user.click(within(dialog).getByRole("button", { name: "Supprimer définitivement" }));
     expect(await screen.findByLabelText("Adresse e-mail")).toBeInTheDocument();
     expect(auth?.calls).toContain("deleteAccount");
-    expect(screen.getByText(/Compte supprimé/)).toBeInTheDocument();
+    expect(await screen.findByText(/Compte supprimé/)).toBeInTheDocument();
   });
 
   it("une suppression qui échoue le dit, garde la feuille ouverte et le compte en place", async () => {

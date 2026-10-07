@@ -66,6 +66,8 @@ export function AccountProvider({
     const before = previous.current;
     previous.current = key;
     if (key === before) return;
+    // Sur la page du compte, l'état de la synchro est lu dans la page même : on ne l'annonce pas deux fois.
+    if (window.location.pathname === "/compte") return;
     if (key === "in:error")
       announce("La synchronisation a échoué. Nouvelle tentative automatique.");
     else if (key === "in:offline")
