@@ -1,0 +1,219 @@
+import "fake-indexeddb/auto";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  addExercise,
+  createExercise,
+  createRest,
+  createSet,
+  createWorkout,
+  insertRestAfter,
+} from "@/domain/operations";
+import type { Workout } from "@/domain/workout";
+import { DexieWorkoutRepository, WorkoutDatabase } from "./dexie-workout-repository";
+import { InvalidWorkoutError } from "./workout-repository";
+
+const T0 = "2026-10-07T12:00:00.000Z";
+const T1 = "2026-10-07T12:05:00.000Z";
+const T2 = "2026-10-07T12:10:00.000Z";
+
+const databases: WorkoutDatabase[] = [];
+function setup(name: string = crypto.randomUUID()) {
+  const db = new WorkoutDatabase(name);
+  databases.push(db);
+  return { db, repository: new DexieWorkoutRepository(db), name };
+}
+afterEach(() => {
+  for (const db of databases.splice(0)) db.close();
+});
+
+function workout(overrides: Partial<Workout> = {}): Workout {
+  return {
+    ...createWorkout({ id: crypto.randomUUID(), date: "2026-10-07", now: T0 }),
+    ...overrides,
+  };
+}
+
+function fullWorkout(): Workout {
+  const squat = createExercise({
+    id: crypto.randomUUID(),
+    now: T0,
+    exercise: { name: "Squat", equipment: "Barre" },
+    sets: [createSet(crypto.randomUUID(), { reps: 5, weight: 100, multiplier: 2 })],
+  });
+  const row = createExercise({ id: crypto.randomUUID(), now: T0, exercise: { name: "Tirage" } });
+  let result = addExercise(workout(), squat, T0);
+  if (!result.ok) throw new Error("fixture");
+  result = addExercise(result.workout, row, T0);
+  if (!result.ok) throw new Error("fixture");
+  result = insertRestAfter(
+    result.workout,
+    squat.id,
+    createRest({ id: crypto.randomUUID(), now: T0, durationSec: 90 }),
+    T0,
+  );
+  if (!result.ok) throw new Error("fixture");
+  return result.workout;
+}
+
+describe("DexieWorkoutRepository : lecture et écriture", () => {
+  it("restitue à l'identique une séance enregistrée, éléments et séries compris", async () => {
+    const { repository } = setup();
+    const saved = fullWorkout();
+    await repository.save(saved);
+    expect(await repository.get(saved.id)).toEqual(saved);
+  });
+
+  it("renvoie undefined pour une séance inconnue", async () => {
+    const { repository } = setup();
+    expect(await repository.get(crypto.randomUUID())).toBeUndefined();
+  });
+
+  it("remplace la séance quand on l'enregistre une seconde fois", async () => {
+    const { repository } = setup();
+    const original = workout({ name: "Avant" });
+    await repository.save(original);
+    await repository.save({ ...original, name: "Après", updatedAt: T1 });
+    expect((await repository.get(original.id))?.name).toBe("Après");
+    expect(await repository.list()).toHaveLength(1);
+  });
+
+  it("garde les données quand le repository est recréé sur la même base (rechargement)", async () => {
+    const first = setup();
+    const saved = fullWorkout();
+    await first.repository.save(saved);
+    first.db.close();
+
+    const reopened = setup(first.name);
+    expect(await reopened.repository.get(saved.id)).toEqual(saved);
+  });
+});
+
+describe("DexieWorkoutRepository : list", () => {
+  it("trie de la date la plus récente à la plus ancienne, puis par création", async () => {
+    const { repository } = setup();
+    const old = workout({ date: "2026-10-01" });
+    const morning = workout({ date: "2026-10-07", createdAt: "2026-10-07T07:00:00.000Z" });
+    const evening = workout({ date: "2026-10-07", createdAt: "2026-10-07T19:00:00.000Z" });
+    for (const w of [old, morning, evening]) await repository.save(w);
+    expect((await repository.list()).map((w) => w.id)).toEqual([evening.id, morning.id, old.id]);
+  });
+
+  it("est vide sur une base neuve", async () => {
+    expect(await setup().repository.list()).toEqual([]);
+  });
+});
+
+describe("DexieWorkoutRepository : delete", () => {
+  it("masque la séance mais la garde, marquée supprimée, pour la synchro", async () => {
+    const { repository, db } = setup();
+    const saved = workout();
+    await repository.save(saved);
+    await repository.delete(saved.id, T1);
+
+    expect(await repository.get(saved.id)).toBeUndefined();
+    expect(await repository.list()).toEqual([]);
+    expect(await db.workouts.get(saved.id)).toMatchObject({ deletedAt: T1, updatedAt: T1 });
+  });
+
+  it("ne fait rien pour une séance inconnue", async () => {
+    const { repository, db } = setup();
+    await repository.delete(crypto.randomUUID(), T1);
+    expect(await db.workouts.count()).toBe(0);
+  });
+
+  it("ne modifie pas la date de suppression d'une séance déjà supprimée", async () => {
+    const { repository, db } = setup();
+    const saved = workout();
+    await repository.save(saved);
+    await repository.delete(saved.id, T1);
+    await repository.delete(saved.id, T2);
+    expect(await db.workouts.get(saved.id)).toMatchObject({ deletedAt: T1, updatedAt: T1 });
+  });
+});
+
+describe("DexieWorkoutRepository : séance invalide", () => {
+  const withRestFirst = () =>
+    workout({
+      items: [
+        createRest({ id: crypto.randomUUID(), now: T0, durationSec: 60 }),
+        createExercise({ id: crypto.randomUUID(), now: T0, exercise: { name: "Squat" } }),
+      ],
+    });
+
+  it("refuse d'enregistrer une pause en premier et n'écrit rien", async () => {
+    const { repository, db } = setup();
+    const invalid = withRestFirst();
+    const failure = await repository.save(invalid).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(InvalidWorkoutError);
+    expect((failure as InvalidWorkoutError).issues.map((i) => i.code)).toEqual(["rest-first"]);
+    expect(await db.workouts.count()).toBe(0);
+  });
+
+  it("refuse aussi via saveIfNewer", async () => {
+    const { repository, db } = setup();
+    await expect(repository.saveIfNewer(withRestFirst())).rejects.toBeInstanceOf(
+      InvalidWorkoutError,
+    );
+    expect(await db.workouts.count()).toBe(0);
+  });
+});
+
+describe("DexieWorkoutRepository : saveIfNewer", () => {
+  it("ajoute une séance inconnue", async () => {
+    const { repository } = setup();
+    const incoming = workout();
+    expect(await repository.saveIfNewer(incoming)).toBe("added");
+    expect(await repository.get(incoming.id)).toEqual(incoming);
+  });
+
+  it("remplace une séance plus ancienne", async () => {
+    const { repository } = setup();
+    const stored = workout({ name: "Ancienne" });
+    await repository.save(stored);
+    expect(await repository.saveIfNewer({ ...stored, name: "Récente", updatedAt: T1 })).toBe(
+      "updated",
+    );
+    expect((await repository.get(stored.id))?.name).toBe("Récente");
+  });
+
+  it("garde la séance stockée quand l'entrante est plus ancienne ou égale", async () => {
+    const { repository } = setup();
+    const stored = workout({ name: "Stockée", updatedAt: T1 });
+    await repository.save(stored);
+    expect(await repository.saveIfNewer({ ...stored, name: "Vieille", updatedAt: T0 })).toBe(
+      "skipped",
+    );
+    expect(await repository.saveIfNewer({ ...stored, name: "Égale" })).toBe("skipped");
+    expect((await repository.get(stored.id))?.name).toBe("Stockée");
+  });
+
+  it("compare les instants même si les précisions diffèrent", async () => {
+    const { repository } = setup();
+    const stored = workout({ updatedAt: "2026-10-07T12:00:00.500Z" });
+    await repository.save(stored);
+    // 12:00:00Z est antérieur à 12:00:00.500Z, bien que « Z » se trie après « . » en texte.
+    expect(await repository.saveIfNewer({ ...stored, updatedAt: "2026-10-07T12:00:00Z" })).toBe(
+      "skipped",
+    );
+  });
+
+  it("ressuscite une séance supprimée quand l'entrante est plus récente que la suppression", async () => {
+    const { repository } = setup();
+    const stored = workout();
+    await repository.save(stored);
+    await repository.delete(stored.id, T1);
+    expect(await repository.saveIfNewer({ ...stored, name: "Revenue", updatedAt: T2 })).toBe(
+      "updated",
+    );
+    expect((await repository.get(stored.id))?.name).toBe("Revenue");
+  });
+
+  it("n'écrase pas une suppression plus récente que l'entrante", async () => {
+    const { repository } = setup();
+    const stored = workout();
+    await repository.save(stored);
+    await repository.delete(stored.id, T2);
+    expect(await repository.saveIfNewer({ ...stored, updatedAt: T1 })).toBe("skipped");
+    expect(await repository.get(stored.id)).toBeUndefined();
+  });
+});
