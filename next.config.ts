@@ -1,3 +1,4 @@
+import { withSerwist } from "@serwist/turbopack";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -5,4 +6,5 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
 };
 
-export default nextConfig;
+// Service worker hors ligne (ADR 0009) : compilé au build et servi par `src/app/serwist/[path]`.
+export default withSerwist(nextConfig);
