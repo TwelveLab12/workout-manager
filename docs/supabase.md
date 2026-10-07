@@ -62,37 +62,63 @@ ou une conversation.**
 
 Dans les deux cas, une migration déjà appliquée ne se modifie jamais : on en ajoute une nouvelle.
 
+## Authentification (lien magique)
+
+La connexion se fait par un lien envoyé par e-mail (ADR [0013](adr/0013-compte-lien-magique.md)).
+Dans le tableau de bord : **Authentication › URL Configuration**.
+
+| Réglage           | Valeur                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| **Site URL**      | `https://workout.brunoschvartz.dev`                                                          |
+| **Redirect URLs** | `https://workout.brunoschvartz.dev/**` et, pour le développement, `http://localhost:3000/**` |
+
+Le lien reçu ramène sur `/compte` : si cette adresse n'est pas autorisée, Supabase refuse la
+redirection et la connexion échoue. Les aperçus de Vercel (une adresse par déploiement) ne sont
+autorisés que si on les ajoute à la liste.
+
+**Authentication › Sign In / Providers** : laisser **Email** activé. Les autres fournisseurs (Google)
+viennent avec leur propre ticket.
+
+Limites à connaître : Supabase limite le nombre d'e-mails envoyés (par heure, par adresse) ; l'expéditeur
+par défaut est partagé et peu fiable pour un usage régulier (un SMTP personnel se configure dans
+Authentication › SMTP Settings). Le message reçu est modifiable (Authentication › Email Templates).
+
 ## Variables d'environnement
 
 L'application n'a besoin que de deux valeurs, **publiques par conception** (la sécurité repose sur
 les politiques RLS, pas sur le secret de ces valeurs) :
 
-| Variable                        | Valeur                                                                     | Où la trouver                                                                                                                        |
-| ------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_SUPABASE_URL`      | URL du projet                                                              | Page d'accueil du projet, sous son nom (bouton **Copy**)                                                                             |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | clé **Publishable** (`sb_publishable_…`), ou clé `anon` de l'onglet Legacy | Tuile **API Keys** de la page d'accueil, ou Project Settings › **API Keys** (Supabase appelle « publishable » l'ancienne clé `anon`) |
+| Valeur           | Noms acceptés                                          | Où la trouver                                                                                                                        |
+| ---------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| URL du projet    | `SUPABASE_URL` ou `NEXT_PUBLIC_SUPABASE_URL`           | Page d'accueil du projet, sous son nom (bouton **Copy**)                                                                             |
+| Clé **publique** | `SUPABASE_ANON_KEY` ou `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Tuile **API Keys** de la page d'accueil, ou Project Settings › **API Keys** : clé **Publishable** (`sb_publishable_…`) ou clé `anon` |
 
-Le nom de la variable est celui de l'application ; seul le contenu vient de Supabase. L'interface du
-tableau de bord évolue : en cas de doute, chercher « API Keys ».
+**Pourquoi deux noms.** Next n'envoie au navigateur que les variables préfixées `NEXT_PUBLIC_`, et
+Vercel affiche un avertissement sur ce préfixe quand le nom contient « KEY » (prudence par défaut : un
+secret ainsi nommé serait exposé). Ici la clé est publique, mais pour ne pas avoir à passer outre
+l'avertissement, `next.config.ts` accepte les noms **sans préfixe** et les expose lui-même sous les noms
+que lit le code (`src/lib/supabase/public-env.ts`). Les deux écritures marchent ; si les deux existent,
+celle avec préfixe l'emporte. **Seules ces deux valeurs sont exposées**, jamais une autre variable.
 
-**Ne jamais utiliser, ni copier ailleurs, la clé « Secret » (`sb_secret_…`) ou `service_role`** : elle
-contourne toute la sécurité par ligne et ne doit apparaître nulle part dans l'application, le
-dépôt, Vercel ou une conversation.
+**Ne jamais mettre dans ces variables, ni nulle part dans l'application, le dépôt, Vercel ou une
+conversation, la clé « Secret » (`sb_secret_…`) ou `service_role`** : elle contourne toute la sécurité par
+ligne.
 
 ### Dans Vercel
 
-Projet `workout-manager` › **Settings** › **Environment Variables** : ajouter les deux variables
-pour **Production** et **Preview**. Elles commencent par `NEXT_PUBLIC_`, donc elles sont intégrées
-au code **au moment du build** : après les avoir ajoutées ou modifiées, **redéployer** pour qu'elles
-prennent effet.
+Projet `workout-manager` › **Settings** › **Environment Variables** : ajouter les deux variables pour
+**Production** et, si on veut tester la synchro sur les aperçus de pull request, **Preview**. Elles sont
+intégrées au code **au moment du build** : après les avoir ajoutées ou modifiées, **redéployer** pour
+qu'elles prennent effet. Une variable marquée « sensitive » reste utilisable au build.
 
 ### En local
 
-Les mettre dans un fichier `.env.local` à la racine du dépôt (ignoré par git), même noms, mêmes
+Les mettre dans un fichier `.env.local` à la racine du dépôt (ignoré par git), mêmes noms, mêmes
 valeurs.
 
-Sans ces deux variables, l'application reste entièrement locale : le client Supabase vaut `null` et
-aucune synchro n'est tentée, sans erreur.
+Sans ces deux variables, l'application reste entièrement locale : le client Supabase vaut `null`, la
+page `/compte` explique que la synchronisation est indisponible et aucune synchro n'est tentée, sans
+erreur.
 
 ## Types de la base
 

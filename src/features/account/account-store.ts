@@ -1,0 +1,211 @@
+import type { AuthService, AuthSession, AuthUser } from "@/lib/auth/auth-service";
+import type {
+  DexieWorkoutRepository,
+  WorkoutDatabase,
+} from "@/lib/repositories/dexie-workout-repository";
+import { checkConsent, forgetAccount, grantConsent, type SyncConsent } from "@/lib/sync/consent";
+import type { RemoteWorkoutStore } from "@/lib/sync/remote";
+import {
+  startSync,
+  type StartSyncOptions,
+  type SyncEnvironment,
+  type SyncRuntime,
+} from "@/lib/sync/start-sync";
+import type { SyncState } from "@/lib/sync/sync-controller";
+
+export type AccountState =
+  /** Le projet n'est pas configuré : l'application reste entièrement locale. */
+  | { status: "unavailable" }
+  | { status: "loading" }
+  | { status: "signed-out" }
+  /** Connecté, mais l'appareil contient des séances : rien ne part avant l'accord. */
+  | { status: "consent"; user: AuthUser; localCount: number; otherAccount: boolean }
+  | { status: "signed-in"; user: AuthUser; sync: SyncState };
+
+export interface AccountStoreDeps {
+  /** `null` quand le projet n'est pas configuré. */
+  auth: AuthService | null;
+  db: WorkoutDatabase;
+  repository: DexieWorkoutRepository;
+  makeRemote: () => RemoteWorkoutStore;
+  env: SyncEnvironment;
+  controller?: StartSyncOptions["controller"];
+}
+
+const SERVER_STATE: AccountState = { status: "loading" };
+
+/**
+ * L'état du compte et de la synchro, hors de React (testable seul) : suit la session, demande l'accord
+ * avant un premier envoi, met la synchro en marche à la connexion et l'arrête à la déconnexion.
+ * Sans `auth` (projet non configuré), il ne fait rien et l'état reste « indisponible ».
+ */
+export class AccountStore {
+  private readonly deps: AccountStoreDeps;
+  private state: AccountState;
+  private readonly listeners = new Set<() => void>();
+  private runtime: SyncRuntime | null = null;
+  private stopRuntimeSubscription: (() => void) | null = null;
+  private currentUserId: string | null = null;
+  /** Invalide une résolution de session en cours quand une plus récente arrive. */
+  private generation = 0;
+
+  constructor(deps: AccountStoreDeps) {
+    this.deps = deps;
+    this.state = deps.auth ? { status: "loading" } : { status: "unavailable" };
+  }
+
+  getState = (): AccountState => this.state;
+  getServerState = (): AccountState => SERVER_STATE;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  private setState(next: AccountState) {
+    this.state = next;
+    for (const listener of this.listeners) listener();
+  }
+
+  /** Commence à suivre la session. Rend la fonction qui arrête tout (démontage). */
+  start = (): (() => void) => {
+    const { auth } = this.deps;
+    if (!auth) return () => undefined;
+    let stopped = false;
+    const stopListening = auth.onChange((session) => {
+      if (!stopped) void this.apply(session);
+    });
+    auth.getSession().then(
+      (session) => {
+        if (!stopped) void this.apply(session);
+      },
+      () => {
+        if (!stopped) void this.apply(null);
+      },
+    );
+    return () => {
+      stopped = true;
+      stopListening();
+      this.stopRuntime();
+    };
+  };
+
+  private async apply(session: AuthSession | null) {
+    const generation = ++this.generation;
+    if (!session) {
+      this.currentUserId = null;
+      this.stopRuntime();
+      this.setState({ status: "signed-out" });
+      return;
+    }
+    const { user } = session;
+    // Un jeton renouvelé pour le même compte ne relance rien.
+    if (
+      this.currentUserId === user.id &&
+      (this.state.status === "signed-in" || this.state.status === "consent")
+    ) {
+      return;
+    }
+    this.currentUserId = user.id;
+    this.stopRuntime();
+
+    const check = await checkConsent(this.deps.db, user.id);
+    if (generation !== this.generation) return;
+    if (check.status === "needed") {
+      this.setState({
+        status: "consent",
+        user,
+        localCount: check.localCount,
+        otherAccount: check.otherAccount,
+      });
+      return;
+    }
+    this.startRuntime(user);
+  }
+
+  private startRuntime(user: AuthUser) {
+    const { db, repository, makeRemote, env, controller } = this.deps;
+    const runtime = startSync({
+      userId: user.id,
+      db,
+      repository,
+      remote: makeRemote(),
+      env,
+      controller,
+    });
+    this.runtime = runtime;
+    const publish = () =>
+      this.setState({ status: "signed-in", user, sync: runtime.controller.getState() });
+    this.stopRuntimeSubscription = runtime.controller.subscribe(publish);
+    publish();
+  }
+
+  private stopRuntime() {
+    this.stopRuntimeSubscription?.();
+    this.runtime?.stop();
+    this.runtime = null;
+    this.stopRuntimeSubscription = null;
+  }
+
+  // --- Actions de l'utilisateur ----------------------------------------------------------------
+
+  /** Envoie un lien de connexion. Rien ne change tant que le lien n'est pas ouvert. */
+  signInWithEmail = async (email: string): Promise<void> => {
+    await this.requireAuth().signInWithEmail(email.trim());
+  };
+
+  /** Répond à la question « envoyer les séances de cet appareil ? » puis met la synchro en marche. */
+  chooseConsent = async (choice: SyncConsent): Promise<void> => {
+    if (this.state.status !== "consent") return;
+    const { user } = this.state;
+    await grantConsent(this.deps.db, user.id, choice);
+    if (this.currentUserId !== user.id) return;
+    this.startRuntime(user);
+  };
+
+  /** Passe tout de suite, sans attendre. */
+  syncNow = (): void => {
+    this.runtime?.controller.syncNow();
+  };
+
+  signOut = async (): Promise<void> => {
+    const resume = this.pauseSync();
+    try {
+      await this.requireAuth().signOut();
+    } catch (error) {
+      resume();
+      throw error;
+    }
+    await this.apply(null);
+  };
+
+  /** Supprime le compte et ses données en ligne ; les séances de l'appareil sont conservées. */
+  deleteAccount = async (): Promise<void> => {
+    const userId = this.currentUserId;
+    const resume = this.pauseSync();
+    try {
+      await this.requireAuth().deleteAccount();
+    } catch (error) {
+      // Toujours connecté : la synchro reprend, rien n'a été supprimé.
+      resume();
+      throw error;
+    }
+    if (userId) await forgetAccount(this.deps.db, userId);
+    await this.apply(null);
+  };
+
+  /** Arrête la synchro le temps d'une action ; la fonction rendue la remet en marche si l'action échoue. */
+  private pauseSync(): () => void {
+    const state = this.state;
+    this.stopRuntime();
+    return () => {
+      if (state.status === "signed-in" && this.currentUserId === state.user.id)
+        this.startRuntime(state.user);
+    };
+  }
+
+  private requireAuth(): AuthService {
+    if (!this.deps.auth) throw new Error("L'authentification n'est pas configurée.");
+    return this.deps.auth;
+  }
+}

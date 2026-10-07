@@ -1,0 +1,272 @@
+import "fake-indexeddb/auto";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it } from "vitest";
+import { ALICE, createAccountFixture, workout } from "@/test/account-fixture";
+import { AccountProvider } from "./account-provider";
+import { AccountScreen } from "./account-screen";
+import { SyncStatusLine } from "./sync-status-line";
+
+const closers: Array<() => void> = [];
+afterEach(() => {
+  for (const close of closers.splice(0)) close();
+});
+
+async function renderAccount(
+  options: Parameters<typeof createAccountFixture>[0] = {},
+  ui = <AccountScreen />,
+) {
+  const fixture = createAccountFixture(options);
+  closers.push(fixture.close);
+  await fixture.seed();
+  const user = userEvent.setup();
+  render(<AccountProvider store={fixture.store}>{ui}</AccountProvider>);
+  return { ...fixture, user };
+}
+
+describe("sans projet configuré", () => {
+  it("explique que l'application reste locale, sans proposer de connexion", async () => {
+    await renderAccount({ auth: null });
+    expect(screen.getByRole("heading", { level: 1, name: "Compte" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Synchronisation indisponible" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Adresse e-mail")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /sauvegarde de l'historique/ })).toHaveAttribute(
+      "href",
+      "/historique#sauvegarde-titre",
+    );
+  });
+
+  it("fonctionne sans fournisseur (rendu isolé)", () => {
+    render(<AccountScreen />);
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Synchronisation indisponible" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("connexion par lien magique", () => {
+  it("propose la connexion, présente le compte comme facultatif, et rien d'autre", async () => {
+    await renderAccount();
+    expect(await screen.findByLabelText("Adresse e-mail")).toBeInTheDocument();
+    expect(screen.getByText(/Le compte est facultatif/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Recevoir un lien de connexion" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /déconnecter/i })).not.toBeInTheDocument();
+  });
+
+  it("refuse une adresse invalide, le dit, remet le focus sur le champ et n'envoie rien", async () => {
+    const { user, auth } = await renderAccount();
+    const field = await screen.findByLabelText("Adresse e-mail");
+    await user.type(field, "pas-une-adresse");
+    await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
+
+    expect(await screen.findByText(/Saisis une adresse e-mail valide/)).toBeInTheDocument();
+    expect(field.getAttribute("aria-describedby")).toContain("account-email-error");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveFocus();
+    expect(auth?.calls).toEqual([]);
+  });
+
+  it("envoie le lien, confirme à quelle adresse, et propose de le renvoyer", async () => {
+    const { user, auth } = await renderAccount();
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
+    await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
+
+    expect(await screen.findByText(/Lien envoyé à alice@exemple.fr/)).toBeInTheDocument();
+    expect(auth?.calls).toEqual(["signInWithEmail:alice@exemple.fr"]);
+    expect(screen.queryByLabelText("Adresse e-mail")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Renvoyer le lien" }));
+    await waitFor(() => expect(auth?.calls).toHaveLength(2));
+  });
+
+  it("permet de changer d'adresse après l'envoi", async () => {
+    const { user } = await renderAccount();
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
+    await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
+    await user.click(await screen.findByRole("button", { name: "Autre adresse" }));
+    expect(await screen.findByLabelText("Adresse e-mail")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["rate-limited", /Trop de demandes/],
+    ["offline", /Tu es hors ligne : cette étape/],
+    ["invalid-email", /n'est pas acceptée/],
+    ["unknown", /Une erreur est survenue/],
+  ] as const)("dit ce qui s'est passé quand le service répond « %s »", async (code, message) => {
+    const { user, auth } = await renderAccount();
+    auth!.failWith = code;
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
+    await user.click(screen.getByRole("button", { name: "Recevoir un lien de connexion" }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByLabelText("Adresse e-mail")).toHaveValue("alice@exemple.fr");
+  });
+
+  it("passe à l'écran connecté quand le lien reçu par e-mail est ouvert", async () => {
+    const { auth } = await renderAccount();
+    await screen.findByLabelText("Adresse e-mail");
+    auth?.emit(ALICE);
+    expect(await screen.findByRole("heading", { level: 2, name: "Connecté" })).toBeInTheDocument();
+  });
+});
+
+describe("premier envoi : l'accord", () => {
+  it("demande avant d'envoyer, et n'envoie qu'après la réponse", async () => {
+    const { user, remote } = await renderAccount({
+      user: ALICE,
+      seed: [workout("a"), workout("b")],
+    });
+    expect(
+      await screen.findByRole("heading", { name: "Que faire des séances de cet appareil ?" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/contient déjà\s+2 séances/)).toBeInTheDocument();
+    expect(remote.pushes).toBe(0);
+
+    await user.click(screen.getByRole("button", { name: /Envoyer mes 2 séances vers ce compte/ }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Connecté" })).toBeInTheDocument();
+    await waitFor(() => expect(remote.rows.size).toBe(2));
+  });
+
+  it("« garder sur cet appareil » connecte sans rien envoyer", async () => {
+    const { user, remote } = await renderAccount({ user: ALICE, seed: [workout("a")] });
+    await user.click(
+      await screen.findByRole("button", { name: "Les garder sur cet appareil seulement" }),
+    );
+    expect(await screen.findByRole("heading", { level: 2, name: "Connecté" })).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(remote.rows.size).toBe(0);
+  });
+
+  it("signale un appareil déjà relié à un autre compte", async () => {
+    const { user, auth } = await renderAccount({ user: ALICE, seed: [workout("a")] });
+    await user.click(await screen.findByRole("button", { name: /Envoyer ma séance/ }));
+    await screen.findByRole("heading", { level: 2, name: "Connecté" });
+
+    auth?.emit({ id: "22222222-2222-4222-8222-222222222222", email: "bob@exemple.fr" });
+    expect(
+      await screen.findByText(/cet appareil a déjà servi avec un autre compte/),
+    ).toBeInTheDocument();
+  });
+
+  it("permet de se déconnecter sans répondre", async () => {
+    const { user, auth } = await renderAccount({ user: ALICE, seed: [workout("a")] });
+    await user.click(await screen.findByRole("button", { name: "Me déconnecter" }));
+    expect(auth?.calls).toContain("signOut");
+    expect(await screen.findByLabelText("Adresse e-mail")).toBeInTheDocument();
+  });
+});
+
+describe("connecté", () => {
+  it("montre le compte, l'état de la synchro et les actions", async () => {
+    await renderAccount({ user: ALICE });
+    expect(await screen.findByRole("heading", { level: 2, name: "Connecté" })).toBeInTheDocument();
+    expect(screen.getByText("alice@exemple.fr")).toBeInTheDocument();
+    expect(
+      await screen.findByText(/À jour, dernière synchronisation à \d{2}:\d{2}/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Synchroniser maintenant" })).toBeEnabled();
+  });
+
+  it("« Synchroniser maintenant » envoie ce qui est en retard", async () => {
+    const { user, remote, db } = await renderAccount({ user: ALICE });
+    await screen.findByText(/À jour/);
+    await db.workouts.put(workout("z"));
+    await user.click(screen.getByRole("button", { name: "Synchroniser maintenant" }));
+    await waitFor(() => expect(remote.rows.has("z")).toBe(true));
+  });
+
+  it("se déconnecter ramène à la connexion, avec un message, et garde les séances", async () => {
+    const { user, repository } = await renderAccount({ user: ALICE });
+    await screen.findByText(/À jour/);
+    await user.click(screen.getByRole("button", { name: "Me déconnecter" }));
+    expect(await screen.findByLabelText("Adresse e-mail")).toBeInTheDocument();
+    expect(screen.getByText(/Tu es déconnecté/)).toBeInTheDocument();
+    expect(await repository.list()).toEqual([]);
+  });
+});
+
+describe("suppression du compte", () => {
+  async function openSheet() {
+    const context = await renderAccount({ user: ALICE });
+    await screen.findByText(/À jour/);
+    await context.user.click(screen.getByRole("button", { name: "Supprimer mon compte" }));
+    const dialog = await screen.findByRole("dialog", { name: "Supprimer le compte ?" });
+    return { ...context, dialog };
+  }
+
+  it("demande confirmation en expliquant ce qui est supprimé et ce qui est gardé", async () => {
+    const { dialog } = await openSheet();
+    expect(dialog).toHaveTextContent("définitivement");
+    expect(dialog).toHaveTextContent("ne sont pas touchées");
+  });
+
+  it("annuler ne supprime rien", async () => {
+    const { user, auth, dialog } = await openSheet();
+    await user.click(within(dialog).getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(auth?.calls).not.toContain("deleteAccount");
+  });
+
+  it("confirmer supprime le compte, ramène à la connexion et le dit", async () => {
+    const { user, auth, dialog } = await openSheet();
+    await user.click(within(dialog).getByRole("button", { name: "Supprimer définitivement" }));
+    expect(await screen.findByLabelText("Adresse e-mail")).toBeInTheDocument();
+    expect(auth?.calls).toContain("deleteAccount");
+    expect(await screen.findByText(/Compte supprimé/)).toBeInTheDocument();
+  });
+
+  it("une suppression qui échoue le dit, garde la feuille ouverte et le compte en place", async () => {
+    const { user, auth, dialog } = await openSheet();
+    auth!.failWith = "offline";
+    await user.click(within(dialog).getByRole("button", { name: "Supprimer définitivement" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/hors ligne/);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Adresse e-mail")).not.toBeInTheDocument();
+  });
+});
+
+describe("annonces de la synchro", () => {
+  it("annonce le passage hors ligne puis le rétablissement, une seule fois chacun", async () => {
+    const { setOnline } = await renderAccount({ user: ALICE });
+    await screen.findByText(/À jour/);
+
+    setOnline(false);
+    expect(
+      await screen.findByText("Hors ligne : tes séances seront envoyées au retour du réseau.", {
+        selector: "p.sr-only",
+      }),
+    ).toBeInTheDocument();
+
+    setOnline(true);
+    expect(
+      await screen.findByText("Synchronisation rétablie.", { selector: "p.sr-only" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("SyncStatusLine (en-tête de la séance)", () => {
+  it("n'affiche rien hors connexion : le compte est facultatif", async () => {
+    await renderAccount({}, <SyncStatusLine />);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("renvoie vers le compte avec l'état de la synchro, en texte", async () => {
+    await renderAccount({ user: ALICE }, <SyncStatusLine />);
+    const link = await screen.findByRole("link", {
+      name: /Synchronisé|En attente|Synchronisation…/,
+    });
+    expect(link).toHaveAttribute("href", "/compte");
+  });
+
+  it("appelle à agir quand l'accord pour le premier envoi est attendu", async () => {
+    await renderAccount({ user: ALICE, seed: [workout("a")] }, <SyncStatusLine />);
+    expect(await screen.findByRole("link", { name: /Synchro à confirmer/ })).toHaveAttribute(
+      "href",
+      "/compte",
+    );
+  });
+});

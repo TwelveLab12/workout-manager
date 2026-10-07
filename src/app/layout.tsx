@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { SerwistProvider } from "@serwist/turbopack/react";
+import { AccountProvider } from "@/features/account/account-provider";
 import { Barlow, Barlow_Condensed } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
@@ -61,7 +62,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           // sport qui va et vient, cela effacerait une saisie en cours (feuille ouverte, série en cours).
           reloadOnOnline={false}
         >
-          {children}
+          <AccountProvider>{children}</AccountProvider>
         </SerwistProvider>
       </body>
     </html>

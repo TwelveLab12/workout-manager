@@ -219,7 +219,7 @@ test("exporte les séances puis les importe dans un autre navigateur", async ({
   await other.goto("/historique");
   await expect(other.getByText(/Aucune séance enregistrée/)).toBeVisible();
   await other.locator('input[type="file"]').setInputFiles(file);
-  await expect(other.getByRole("status")).toContainText("1 ajoutée");
+  await expect(other.getByRole("status").filter({ hasText: "1 ajoutée" })).toBeVisible();
   await expect(historyEntries(other)).toHaveCount(1);
   await historyEntries(other).first().getByRole("link").click();
   await expect(other.getByRole("heading", { level: 2, name: "Squat" })).toBeVisible();
@@ -231,7 +231,7 @@ test("exporte les séances puis les importe dans un autre navigateur", async ({
   // Rejouer le même fichier ne change rien ; un fichier invalide est refusé sans rien écrire.
   await other.goto("/historique");
   await other.locator('input[type="file"]').setInputFiles(file);
-  await expect(other.getByRole("status")).toContainText("0 ajoutée");
+  await expect(other.getByRole("status").filter({ hasText: "0 ajoutée" })).toBeVisible();
   await other.locator('input[type="file"]').setInputFiles({
     name: "faux.json",
     mimeType: "application/json",
@@ -291,6 +291,36 @@ test.describe("accessibilité des états de la séance", A11Y, () => {
       await expect(page.getByRole("dialog")).toBeHidden();
     });
   }
+
+  test("les boutons des feuilles ne débordent pas à 320 px (WCAG 1.4.10)", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openToday(page);
+    await addExercise(page, "Squat");
+    await addExercise(page, "Tirage");
+
+    // Un libellé qui dépasse son bouton recouvre le voisin : on mesure chaque bouton de la feuille.
+    const clipped = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('[role="dialog"] button')]
+          .filter((button) => button.scrollWidth > button.clientWidth + 1)
+          .map((button) => button.textContent?.trim()),
+      );
+
+    await page.getByRole("button", { name: "+ Repos" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await freezeTransitions(page);
+    expect(await clipped(), "feuille « ajout d'une pause »").toEqual([]);
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "+ Exercice" }).click();
+    await page.getByRole("dialog").getByLabel("Nom de l'exercice").fill("Curl biceps");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /Créer « Curl biceps »/ })
+      .click();
+    await expect(page.getByRole("dialog").getByLabel(/Nom/)).toBeVisible();
+    expect(await clipped(), "formulaire « nouvel exercice »").toEqual([]);
+  });
 
   test("formulaire d'exercice avec erreur de saisie annoncée", async ({ page }) => {
     await openToday(page);

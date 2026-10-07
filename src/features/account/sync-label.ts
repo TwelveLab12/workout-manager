@@ -1,0 +1,57 @@
+import type { SyncState } from "@/lib/sync/sync-controller";
+
+export type SyncTone = "ok" | "busy" | "warn" | "error";
+
+export interface SyncLabel {
+  /** Pour l'en-tête de la séance, où la place manque. */
+  short: string;
+  /** Pour la page du compte. */
+  long: string;
+  tone: SyncTone;
+  /** Pictogramme décoratif : l'état se lit toujours dans le texte, jamais à la couleur seule. */
+  glyph: string;
+}
+
+const time = (date: Date) =>
+  new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(date);
+
+/** Ce que l'on dit de la synchro, dans les mots de l'utilisateur. */
+export function describeSync(sync: SyncState): SyncLabel {
+  switch (sync.status) {
+    case "syncing":
+      return {
+        short: "Synchronisation…",
+        long: "Synchronisation en cours…",
+        tone: "busy",
+        glyph: "⟳",
+      };
+    case "offline":
+      return {
+        short: "Hors ligne",
+        long: "Hors ligne : tes séances seront envoyées au retour du réseau.",
+        tone: "warn",
+        glyph: "⏸",
+      };
+    case "error":
+      return {
+        short: "Synchro en échec",
+        long: "La synchronisation a échoué. Nouvelle tentative automatique.",
+        tone: "error",
+        glyph: "⚠",
+      };
+    case "idle":
+      return sync.lastSyncedAt
+        ? {
+            short: "Synchronisé",
+            long: `À jour, dernière synchronisation à ${time(sync.lastSyncedAt)}.`,
+            tone: "ok",
+            glyph: "✓",
+          }
+        : {
+            short: "En attente",
+            long: "En attente de la première synchronisation.",
+            tone: "busy",
+            glyph: "⟳",
+          };
+  }
+}
