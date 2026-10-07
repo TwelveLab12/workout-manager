@@ -1,13 +1,11 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
-import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createSupabaseTestDatabase, type SupabaseTestDatabase } from "@/test/supabase-database";
 
 // Teste la migration `supabase/migrations/*_workouts.sql` sur un vrai Postgres (PGlite), avec les
 // rôles et `auth.uid()` que Supabase fournit en production : le contrôle d'accès ne se vérifie pas
 // en lisant du SQL. Chaque requête d'un « compte » passe par SET ROLE authenticated, comme PostgREST.
 
-const MIGRATION = "supabase/migrations/20261007190000_workouts.sql";
 const ALICE = "11111111-1111-4111-8111-111111111111";
 const BOB = "22222222-2222-4222-8222-222222222222";
 const W1 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -16,24 +14,13 @@ const T0 = "2026-10-07T12:00:00.000Z";
 const T1 = "2026-10-07T12:05:00.000Z";
 const T2 = "2026-10-07T12:10:00.000Z";
 
-let db: PGlite;
+let server: SupabaseTestDatabase;
+let db: SupabaseTestDatabase["db"];
+const as: SupabaseTestDatabase["as"] = (...args) => server.as(...args);
 
 beforeAll(async () => {
-  db = new PGlite();
-  // Ce que Supabase fournit avant toute migration : rôles, schéma `auth`, `auth.uid()`.
-  await db.exec(`
-    create role anon nologin;
-    create role authenticated nologin;
-    create schema auth;
-    create table auth.users (id uuid primary key);
-    create function auth.uid() returns uuid language sql stable as $$
-      select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
-    $$;
-    grant usage on schema public, auth to anon, authenticated;
-    grant execute on function auth.uid() to anon, authenticated;
-    grant select on auth.users to authenticated;
-  `);
-  await db.exec(readFileSync(MIGRATION, "utf8"));
+  server = await createSupabaseTestDatabase();
+  db = server.db;
 });
 
 afterAll(async () => {
@@ -41,20 +28,8 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await db.exec("truncate public.workouts; truncate auth.users cascade;");
-  await db.exec(`insert into auth.users (id) values ('${ALICE}'), ('${BOB}');`);
+  await server.reset([ALICE, BOB]);
 });
-
-type Row = Record<string, unknown>;
-
-/** Une requête faite par un compte connecté (`sub` = son identifiant) ou, sans `sub`, un visiteur. */
-async function as<T extends Row = Row>(sub: string | null, sql: string, params: unknown[] = []) {
-  return db.transaction(async (tx) => {
-    await tx.exec(`set local role ${sub ? "authenticated" : "anon"}`);
-    if (sub) await tx.query("select set_config('request.jwt.claim.sub', $1, true)", [sub]);
-    return tx.query<T>(sql, params);
-  });
-}
 
 /** Une séance comme l'enverrait l'application : colonnes et document concordent. */
 function workout(
