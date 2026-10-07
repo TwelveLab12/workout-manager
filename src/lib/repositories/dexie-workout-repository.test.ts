@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import Dexie from "dexie";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   addExercise,
@@ -215,5 +216,102 @@ describe("DexieWorkoutRepository : saveIfNewer", () => {
     await repository.delete(stored.id, T2);
     expect(await repository.saveIfNewer({ ...stored, updatedAt: T1 })).toBe("skipped");
     expect(await repository.get(stored.id)).toBeUndefined();
+  });
+});
+
+describe("DexieWorkoutRepository : abonnement aux écritures", () => {
+  const counter = (repository: DexieWorkoutRepository) => {
+    let count = 0;
+    const unsubscribe = repository.subscribe(() => (count += 1));
+    return { count: () => count, unsubscribe };
+  };
+
+  it("prévient après un enregistrement et après une suppression", async () => {
+    const { repository } = setup();
+    const events = counter(repository);
+    const saved = workout();
+    await repository.save(saved);
+    expect(events.count()).toBe(1);
+    await repository.delete(saved.id, T1);
+    expect(events.count()).toBe(2);
+  });
+
+  it("prévient quand une séance importée ou reçue est écrite, pas quand elle est ignorée", async () => {
+    const { repository } = setup();
+    const events = counter(repository);
+    const stored = workout({ updatedAt: T1 });
+    await repository.saveIfNewer(stored);
+    expect(events.count()).toBe(1);
+    await repository.saveIfNewer({ ...stored, updatedAt: T0 });
+    expect(events.count()).toBe(1);
+    await repository.saveIfNewer({ ...stored, updatedAt: T2 });
+    expect(events.count()).toBe(2);
+  });
+
+  it("ne prévient pas pour la suppression d'une séance inconnue ou déjà supprimée", async () => {
+    const { repository } = setup();
+    const saved = workout();
+    await repository.save(saved);
+    await repository.delete(saved.id, T1);
+    const events = counter(repository);
+    await repository.delete(saved.id, T2);
+    await repository.delete(crypto.randomUUID(), T2);
+    expect(events.count()).toBe(0);
+  });
+
+  it("ne prévient pas quand une séance invalide est refusée", async () => {
+    const { repository } = setup();
+    const events = counter(repository);
+    const invalid = workout({
+      items: [createRest({ id: crypto.randomUUID(), now: T0, durationSec: 60 })],
+    });
+    await expect(repository.save(invalid)).rejects.toBeInstanceOf(InvalidWorkoutError);
+    expect(events.count()).toBe(0);
+  });
+
+  it("cesse de prévenir après désabonnement", async () => {
+    const { repository } = setup();
+    const events = counter(repository);
+    events.unsubscribe();
+    await repository.save(workout());
+    expect(events.count()).toBe(0);
+  });
+});
+
+describe("DexieWorkoutRepository : séances supprimées pour la synchro", () => {
+  it("les rend toutes, supprimées comprises, avec leur date de suppression", async () => {
+    const { repository } = setup();
+    const kept = workout();
+    const gone = workout();
+    await repository.save(kept);
+    await repository.save(gone);
+    await repository.delete(gone.id, T1);
+    const all = await repository.listAllIncludingDeleted();
+    expect(all.map((w) => w.id).sort()).toEqual([kept.id, gone.id].sort());
+    expect(all.find((w) => w.id === gone.id)?.deletedAt).toBe(T1);
+    expect((await repository.list()).map((w) => w.id)).toEqual([kept.id]);
+  });
+});
+
+describe("WorkoutDatabase : montée de version", () => {
+  it("garde les séances d'une base créée en version 1 et ajoute les tables de synchro", async () => {
+    const name = crypto.randomUUID();
+    // La base telle que les versions précédentes de l'application l'ont laissée sur l'appareil.
+    const legacy = new Dexie(name);
+    legacy.version(1).stores({ workouts: "id, date, updatedAt" });
+    const stored = workout({ name: "Écrite en version 1" });
+    await legacy.table("workouts").put(stored);
+    legacy.close();
+
+    const db = new WorkoutDatabase(name);
+    databases.push(db);
+    const repository = new DexieWorkoutRepository(db);
+    expect(await repository.get(stored.id)).toEqual(stored);
+    expect(db.verno).toBe(2);
+    await db.syncState.put({ userId: "u", workoutId: stored.id, remoteUpdatedAt: T0 });
+    expect(await db.syncState.count()).toBe(1);
+    // Les séances restent lisibles et modifiables après la montée de version.
+    await repository.save({ ...stored, name: "Modifiée en version 2", updatedAt: T1 });
+    expect((await repository.get(stored.id))?.name).toBe("Modifiée en version 2");
   });
 });

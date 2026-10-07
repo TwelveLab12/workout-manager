@@ -58,6 +58,30 @@ const backupSchema = z.object({
   workouts: z.array(z.unknown()),
 });
 
+export type ParseWorkoutResult = { ok: true; workout: Workout } | { ok: false; errors: string[] };
+
+/**
+ * Valide un document de séance reçu d'ailleurs (fichier, serveur) : même forme, mêmes règles du
+ * domaine. Le serveur n'est pas plus fiable qu'un fichier : un document qui ne passe pas est écarté.
+ */
+export function parseWorkoutDocument(raw: unknown): ParseWorkoutResult {
+  const parsed = workoutSchema.safeParse(raw);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      errors: parsed.error.issues.map((issue) => `${formatPath(issue.path)} : ${issue.message}`),
+    };
+  }
+  const issues = validateItems(parsed.data.items);
+  if (issues.length > 0) {
+    return {
+      ok: false,
+      errors: issues.map((issue) => `${ISSUE_MESSAGES[issue.code]} (élément ${issue.itemId})`),
+    };
+  }
+  return { ok: true, workout: parsed.data };
+}
+
 export function exportBackup(workouts: Workout[], now: IsoDateTime): string {
   return JSON.stringify(
     { app: BACKUP_APP, schemaVersion: BACKUP_SCHEMA_VERSION, exportedAt: now, workouts },

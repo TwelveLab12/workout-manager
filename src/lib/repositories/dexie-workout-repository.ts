@@ -1,4 +1,4 @@
-import Dexie, { type EntityTable } from "dexie";
+import Dexie, { type EntityTable, type Table } from "dexie";
 import { validateItems } from "@/domain/rules";
 import type { IsoDateTime, Workout } from "@/domain/workout";
 import {
@@ -9,15 +9,37 @@ import {
 
 export const DEFAULT_DATABASE_NAME = "workout-manager";
 
+/** Ce que le serveur sait d'une séance, pour un compte : sert à repérer ce qu'il reste à envoyer. */
+export interface SyncStateRow {
+  userId: string;
+  workoutId: string;
+  /** `updatedAt` de la version que le serveur détient (reçue ou envoyée). */
+  remoteUpdatedAt: string;
+}
+
+/** Valeurs de la synchro propres à un compte (curseur de lecture). */
+export interface SyncMetaRow {
+  key: string;
+  value: string;
+}
+
 export class WorkoutDatabase extends Dexie {
   // `declare` : un champ de classe émis (ES2022) écraserait la table que Dexie pose lui-même.
   declare workouts: EntityTable<Workout, "id">;
+  declare syncState: Table<SyncStateRow, [string, string]>;
+  declare syncMeta: EntityTable<SyncMetaRow, "key">;
 
   constructor(name: string = DEFAULT_DATABASE_NAME) {
     super(name);
     // Les éléments et les séries vivent dans le document de la séance : seuls les champs
     // interrogés sont indexés. Un changement de forme passe par une nouvelle `version(n)`.
     this.version(1).stores({ workouts: "id, date, updatedAt" });
+    // Version 2 : état de la synchro (ADR 0012), séparé des séances pour ne pas toucher à leur format.
+    this.version(2).stores({
+      workouts: "id, date, updatedAt",
+      syncState: "[userId+workoutId], userId",
+      syncMeta: "key",
+    });
   }
 }
 
@@ -28,9 +50,28 @@ function assertValid(workout: Workout): void {
 
 export class DexieWorkoutRepository implements WorkoutRepository {
   private readonly db: WorkoutDatabase;
+  private readonly listeners = new Set<() => void>();
 
   constructor(db: WorkoutDatabase = new WorkoutDatabase()) {
     this.db = db;
+  }
+
+  /**
+   * Prévient après chaque écriture réellement faite (enregistrement, suppression, import, séance
+   * reçue du serveur) : la synchro s'en sert pour savoir qu'il y a peut-être quelque chose à envoyer.
+   */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) listener();
+  }
+
+  /** Toutes les séances, y compris les supprimées : la synchro doit aussi envoyer les suppressions. */
+  async listAllIncludingDeleted(): Promise<Workout[]> {
+    return this.db.workouts.toArray();
   }
 
   async get(id: string): Promise<Workout | undefined> {
@@ -52,19 +93,23 @@ export class DexieWorkoutRepository implements WorkoutRepository {
   async save(workout: Workout): Promise<void> {
     assertValid(workout);
     await this.db.workouts.put(workout);
+    this.notify();
   }
 
   async delete(id: string, now: IsoDateTime): Promise<void> {
+    let deleted = false;
     await this.db.transaction("rw", this.db.workouts, async () => {
       const workout = await this.db.workouts.get(id);
       if (!workout || workout.deletedAt !== null) return;
       await this.db.workouts.put({ ...workout, deletedAt: now, updatedAt: now });
+      deleted = true;
     });
+    if (deleted) this.notify();
   }
 
   async saveIfNewer(workout: Workout): Promise<SaveIfNewerOutcome> {
     assertValid(workout);
-    return this.db.transaction("rw", this.db.workouts, async () => {
+    const outcome = await this.db.transaction("rw", this.db.workouts, async () => {
       const existing = await this.db.workouts.get(workout.id);
       if (!existing) {
         await this.db.workouts.put(workout);
@@ -75,5 +120,7 @@ export class DexieWorkoutRepository implements WorkoutRepository {
       await this.db.workouts.put(workout);
       return "updated";
     });
+    if (outcome !== "skipped") this.notify();
+    return outcome;
   }
 }
