@@ -27,7 +27,17 @@ export function createWorkout(input: {
   notes?: string;
 }): Workout {
   const { id, date, now, name, notes } = input;
-  return { id, date, name, notes, items: [], createdAt: now, updatedAt: now, deletedAt: null };
+  return {
+    id,
+    date,
+    name,
+    notes,
+    endedAt: null,
+    items: [],
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  };
 }
 
 export function createExercise(input: {
@@ -236,6 +246,19 @@ export function updateSet(
   });
 }
 
+/** Applique le multiplicateur à toutes les séries de l'exercice (le ×2 se règle par exercice). */
+export function setExerciseMultiplier(
+  workout: Workout,
+  exerciseId: string,
+  multiplier: 1 | 2,
+  now: IsoDateTime,
+): OperationResult {
+  return updateExercise(workout, exerciseId, now, (item) => ({
+    ...item,
+    sets: item.sets.map((set) => ({ ...set, multiplier })),
+  }));
+}
+
 export function removeSet(
   workout: Workout,
   exerciseId: string,
@@ -248,4 +271,18 @@ export function removeSet(
     }
     return { ...item, sets: item.sets.filter((set) => set.id !== setId) };
   });
+}
+
+// --- Fin de séance ---------------------------------------------------------------------------
+
+/** Marque la séance comme terminée. Sans effet si elle l'est déjà. */
+export function finishWorkout(workout: Workout, now: IsoDateTime): Workout {
+  if (workout.endedAt) return workout;
+  return { ...workout, endedAt: now, updatedAt: now };
+}
+
+/** Reprend une séance terminée. */
+export function reopenWorkout(workout: Workout, now: IsoDateTime): Workout {
+  if (!workout.endedAt) return workout;
+  return { ...workout, endedAt: null, updatedAt: now };
 }

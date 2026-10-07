@@ -60,6 +60,11 @@ describe("exportBackup / parseBackup", () => {
     expect(result).toEqual({ ok: true, workouts });
   });
 
+  it("conserve l'instant de fin d'une séance terminée", () => {
+    const finished = { ...sampleWorkout(), endedAt: T1 };
+    expect(parseBackup(exportBackup([finished], T1))).toEqual({ ok: true, workouts: [finished] });
+  });
+
   it("écrit l'application, la version et la date d'export", () => {
     expect(JSON.parse(exportBackup([], T1))).toEqual({
       app: "workout-manager",

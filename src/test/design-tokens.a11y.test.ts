@@ -22,8 +22,16 @@ function pairsFor(tokens: Map<string, string>): Pair[] {
     { fg: "foreground", bg: "background", min: 4.5 },
     { fg: "muted-foreground", bg: "background", min: 4.5 },
     { fg: "destructive", bg: "background", min: 4.5 },
+    { fg: "primary", bg: "background", min: 4.5 },
+    { fg: "primary", bg: "card", min: 4.5 },
+    { fg: "success", bg: "background", min: 4.5 },
+    { fg: "foreground", bg: "success-muted", min: 4.5 },
+    { fg: "muted-foreground", bg: "card", min: 4.5 },
     // Focus indicator and form field borders: non-text contrast (WCAG 1.4.11, RGAA 3.3).
     { fg: "ring", bg: "background", min: 3 },
+    { fg: "ring", bg: "card", min: 3 },
+    { fg: "input", bg: "background", min: 3 },
+    { fg: "input", bg: "card", min: 3 },
   ];
   return [...pairs, ...extra.filter((p) => tokens.has(p.fg) && tokens.has(p.bg))];
 }

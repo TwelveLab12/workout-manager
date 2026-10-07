@@ -1,8 +1,20 @@
+"use client";
+
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { WorkoutScreen, WorkoutScreenFallback } from "@/features/workout/workout-screen";
+
+// Une seule route pour la séance du jour et celles de l'historique (`/?seance=<id>`) : l'app reste
+// une SPA qu'un service worker peut précharger en entier (ADR 0003), sans route par identifiant.
+function SessionRoute() {
+  const workoutId = useSearchParams().get("seance");
+  return <WorkoutScreen workoutId={workoutId} />;
+}
+
 export default function Home() {
   return (
-    <main id="contenu" className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 px-4 py-8">
-      <h1 className="text-2xl font-semibold">Workout Manager</h1>
-      <p>Vos séances d&apos;entraînement, même sans réseau.</p>
-    </main>
+    <Suspense fallback={<WorkoutScreenFallback />}>
+      <SessionRoute />
+    </Suspense>
   );
 }

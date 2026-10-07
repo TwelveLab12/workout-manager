@@ -45,6 +45,7 @@ const itemSchema = z.discriminatedUnion("type", [
 const workoutSchema = z.object({
   ...syncable,
   date: z.iso.date(),
+  endedAt: iso.nullable().optional(),
   name: z.string().optional(),
   notes: z.string().optional(),
   items: z.array(itemSchema),
