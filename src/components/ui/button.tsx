@@ -7,7 +7,9 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/80",
+        // hover:bg-primary/90 et non /80 (défaut shadcn) : /80 fait passer le texte sous 4,5:1 (WCAG 1.4.3)
+        // avec la palette cobalt, en clair (≈ 4,3:1) comme en sombre (≈ 4,5:1, à la limite).
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
         outline:
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:
