@@ -394,6 +394,7 @@ function WorkoutSession({
             title="Plus d'actions"
             actions={[
               { icon: "🗓", label: "Historique des séances", href: "/historique" },
+              { icon: "☁", label: "Compte et synchronisation", href: "/compte" },
               {
                 icon: "💾",
                 label: "Sauvegarde : exporter, importer",

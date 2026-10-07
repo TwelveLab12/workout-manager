@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { SyncStatusLine } from "@/features/account/sync-status-line";
 import { formatElapsed, formatLongDate } from "@/lib/format";
 
 interface SessionHeaderProps {
@@ -43,6 +44,9 @@ export function SessionHeader({
             {doneSets > 1 ? "s" : ""} validée
             {doneSets > 1 ? "s" : ""}
           </p>
+          <div className="empty:hidden">
+            <SyncStatusLine />
+          </div>
         </div>
         {onFinish && (
           <button

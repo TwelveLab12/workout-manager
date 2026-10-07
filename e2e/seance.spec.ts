@@ -219,7 +219,7 @@ test("exporte les séances puis les importe dans un autre navigateur", async ({
   await other.goto("/historique");
   await expect(other.getByText(/Aucune séance enregistrée/)).toBeVisible();
   await other.locator('input[type="file"]').setInputFiles(file);
-  await expect(other.getByRole("status")).toContainText("1 ajoutée");
+  await expect(other.getByRole("status").filter({ hasText: "1 ajoutée" })).toBeVisible();
   await expect(historyEntries(other)).toHaveCount(1);
   await historyEntries(other).first().getByRole("link").click();
   await expect(other.getByRole("heading", { level: 2, name: "Squat" })).toBeVisible();
@@ -231,7 +231,7 @@ test("exporte les séances puis les importe dans un autre navigateur", async ({
   // Rejouer le même fichier ne change rien ; un fichier invalide est refusé sans rien écrire.
   await other.goto("/historique");
   await other.locator('input[type="file"]').setInputFiles(file);
-  await expect(other.getByRole("status")).toContainText("0 ajoutée");
+  await expect(other.getByRole("status").filter({ hasText: "0 ajoutée" })).toBeVisible();
   await other.locator('input[type="file"]').setInputFiles({
     name: "faux.json",
     mimeType: "application/json",
