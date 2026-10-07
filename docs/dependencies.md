@@ -21,6 +21,7 @@ d'ajouter ou d'évaluer une nouvelle dépendance, et à tenir à jour dans la m�
 
 - **@axe-core/playwright** : Audit d'accessibilité automatisé dans les tests e2e.
 - **@playwright/test** : Tests end-to-end dans un vrai navigateur.
+- **@serwist/turbopack** : Génère et sert le service worker hors ligne au build (`src/app/serwist/[path]`) et l'enregistre côté client (ADR 0009).
 - **@tailwindcss/postcss** : Intégration PostCSS de Tailwind v4.
 - **@testing-library/dom** : Requêtes DOM de Testing Library (peer de `@testing-library/react`).
 - **@testing-library/jest-dom** : Matchers DOM (`toBeInTheDocument`, …).
@@ -33,6 +34,7 @@ d'ajouter ou d'évaluer une nouvelle dépendance, et à tenir à jour dans la m�
 - **@vitest/coverage-v8** : Rapport de couverture (`test:coverage`).
 - **axe-core** : Moteur d'audit d'accessibilité, utilisé dans les tests Vitest (`test/a11y.ts`).
 - **babel-plugin-react-compiler** : React Compiler : mémoïsation automatique des composants.
+- **esbuild** : Compile le service worker (`src/sw/sw.ts`) pour `@serwist/turbopack`. Ses scripts d'installation sont désactivés dans `pnpm-workspace.yaml` : le binaire vient du paquet de plateforme.
 - **eslint** : Lint, flat config native.
 - **eslint-config-next** : Règles `next/core-web-vitals` + `next/typescript`.
 - **eslint-plugin-jsx-a11y** : Règles d'accessibilité JSX (config strict), voir `.claude/kit/a11y.md`.
@@ -42,6 +44,7 @@ d'ajouter ou d'évaluer une nouvelle dépendance, et à tenir à jour dans la m�
 - **lint-staged** : Lance Prettier/ESLint sur les seuls fichiers stagés.
 - **prettier** : Formatage.
 - **prettier-plugin-tailwindcss** : Tri automatique des classes Tailwind.
+- **serwist** : Moteur du service worker (précache, stratégies de cache, repli hors ligne), embarqué dans `src/sw/sw.ts`.
 - **tailwindcss** : Tailwind CSS v4 (tokens `@theme` dans `globals.css`, pas de `tailwind.config.js`).
 - **typescript** : TypeScript strict, voir `tsconfig.json`.
 - **vitest** : Runner de tests unitaires et de composants.
