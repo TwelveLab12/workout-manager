@@ -4,7 +4,7 @@
 
 - **Toute tâche de dev, même petite, commence par une issue GitHub.** La créer si elle n'existe pas
   avant d'écrire du code, et la référencer dans la PR (`Closes #NN`). L'ajouter **immédiatement** au
-  board : une issue absente du
+  board (project n°3 de `TwelveLab12`) : une issue absente du
   board n'est pas suivie. `/claude-kit:start-task` fait tout ça en une fois (issue, labels, board,
   statut, branche).
 - Chaque issue porte **exactement un** label de type, posé à la création : `bug` (comportement
