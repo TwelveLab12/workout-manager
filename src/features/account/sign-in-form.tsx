@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthError } from "@/lib/auth/auth-service";
-import { authErrorMessage, cooldownMessage } from "./auth-error-message";
+import { authErrorMessage, cooldownMessage, COOLDOWN_PREFIX } from "./auth-error-message";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -49,9 +49,16 @@ export function SignInForm({ onSend }: { onSend: (email: string) => Promise<void
   const cooling = cooldown !== null && remainingSeconds(cooldown.until, now) > 0;
   useEffect(() => {
     if (!cooling) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    const timer = setInterval(() => {
+      const at = Date.now();
+      setNow(at);
+      // Le délai est écoulé : le message qui demandait d'attendre ne doit pas rester affiché.
+      if (cooldown && remainingSeconds(cooldown.until, at) === 0) {
+        setError((message) => (message.startsWith(COOLDOWN_PREFIX) ? "" : message));
+      }
+    }, 1000);
     return () => clearInterval(timer);
-  }, [cooling]);
+  }, [cooling, cooldown]);
 
   function startCooldown(address: string, seconds: number) {
     const at = Date.now();

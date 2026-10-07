@@ -18,6 +18,8 @@ export function authErrorMessage(error: unknown): string {
 }
 
 /** Un lien vient d'être demandé pour cette adresse : combien de temps attendre avant d'en redemander un. */
+export const COOLDOWN_PREFIX = "Un lien vient d'être demandé pour cette adresse.";
+
 export function cooldownMessage(seconds: number): string {
-  return `Un lien vient d'être demandé pour cette adresse. Attends encore ${seconds} s avant d'en demander un autre.`;
+  return `${COOLDOWN_PREFIX} Attends encore ${seconds} s avant d'en demander un autre.`;
 }

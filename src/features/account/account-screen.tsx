@@ -151,10 +151,10 @@ export function AccountScreen() {
               </p>
               {current.sync.status === "error" && (
                 <details className="text-sm">
-                  <summary className="min-h-6 cursor-pointer font-semibold">
+                  <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
                     Détail technique
                   </summary>
-                  <p className="text-muted-foreground mt-2 break-words">
+                  <p lang="en" className="text-muted-foreground mt-2 break-words">
                     {technicalDetail(current.sync.error)}
                   </p>
                 </details>
