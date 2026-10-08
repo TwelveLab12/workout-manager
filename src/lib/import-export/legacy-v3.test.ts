@@ -114,6 +114,19 @@ describe("convertLegacyExport", () => {
     expect(item?.type === "exercise" && item.exercise.unilateral).toBe(true);
   });
 
+  it("garde le premier cran de poulie renseigné sur l'exercice", () => {
+    const { workouts } = convertLegacyExport(
+      legacy([
+        row(1, "Tirage", { cablePosition: "" }),
+        row(2, "Tirage", { cablePosition: "12" }),
+        row(3, "Tirage", { cablePosition: "14" }),
+      ]),
+      makeId,
+    );
+    const item = workouts[0]?.items[0];
+    expect(item?.type === "exercise" && item.exercise.cablePositions).toEqual([12]);
+  });
+
   it("produit une sauvegarde acceptée par parseBackup", () => {
     const { workouts } = convertLegacyExport(
       legacy([row(1, "A"), row(2, "B", { label: "", doubleReps: true })]),

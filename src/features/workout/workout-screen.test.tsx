@@ -392,6 +392,51 @@ describe("exercices et pauses", () => {
     });
   });
 
+  it("règle et affiche la position de la poulie, avec deux poulies", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Modifier l'exercice" }));
+    expect(screen.queryByRole("group", { name: "Position de la poulie" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("radio", { name: "Poulie" }));
+    const plus = screen.getByRole("button", { name: "Position de la poulie : plus" });
+    for (let i = 0; i < 7; i++) await user.click(plus);
+    await user.click(screen.getByRole("checkbox", { name: "Deux poulies réglées" }));
+    const second = screen.getByRole("button", { name: "Poulie 2 : plus" });
+    for (let i = 0; i < 2; i++) await user.click(second);
+    await user.type(screen.getByLabelText(/Nombre de crans/), "21");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText(/Poulies :/)).toHaveTextContent("Poulies : 7 et 9 (sur 21)");
+    await waitFor(async () => {
+      const first = (await stored())?.items[0];
+      expect(first?.type === "exercise" && first.exercise).toMatchObject({
+        cablePositions: [7, 9],
+        cableMax: 21,
+      });
+    });
+  });
+
+  it("refuse un réglage de poulie incomplet au lieu de le perdre en silence", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Modifier l'exercice" }));
+    await user.click(await screen.findByRole("radio", { name: "Poulie" }));
+    await user.click(screen.getByRole("checkbox", { name: "Deux poulies réglées" }));
+    await user.click(screen.getByRole("button", { name: "Poulie 1 : plus" }));
+    // La case a copié l'état vide : la poulie 2 reste sans cran.
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText(/Règle chaque poulie/)).toHaveAttribute("role", "alert");
+    expect(screen.getByRole("button", { name: "Poulie 2 : plus" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Poulie 2 : plus" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(await screen.findByText(/Poulies :/)).toHaveTextContent("Poulies : 1 et 1");
+  });
+
   it("n'offre que les enchaînements valides pour une nouvelle pause", async () => {
     const seeded = await seedToday();
     // Un troisième exercice crée un second enchaînement, encore libre.

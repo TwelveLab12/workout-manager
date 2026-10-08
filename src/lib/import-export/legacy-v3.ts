@@ -6,7 +6,7 @@ import type { ExerciseItem, RestItem, Workout, WorkoutItem, WorkoutSet } from "@
 //    les séries d'un même exercice sont les lignes consécutives de même libellé ;
 //  - la pause appartenait à l'exercice (`rest`) : elle devient un `RestItem` entre deux exercices ;
 //  - la date n'existe que dans le libellé de la séance (`jj/m/aaaa`).
-// Les champs sans équivalent (`counter`, `cablePosition`, `isEdited`, `current`) sont abandonnés.
+// Les champs sans équivalent (`counter`, `isEdited`, `current`) sont abandonnés.
 
 interface LegacyWorkout {
   id: number;
@@ -26,6 +26,7 @@ interface LegacyRow {
   equipment?: string;
   doubleReps?: boolean;
   doubleWeight?: boolean;
+  cablePosition?: string | number;
 }
 
 export interface LegacyExport {
@@ -99,6 +100,10 @@ function convertItems(
     if (!first || !last) return;
     const equipment = first.equipment?.trim();
     const description = first.description?.trim();
+    // Le cran était noté à chaque série ; l'exercice garde le premier renseigné.
+    const cablePosition = group
+      .map((row) => Math.round(toNumber(row.cablePosition ?? 0)))
+      .find((position) => position > 0);
     const exercise: ExerciseItem = {
       id: makeId(`item:${first.id}`),
       type: "exercise",
@@ -109,6 +114,7 @@ function convertItems(
         ...(equipment && equipment !== "-" ? { equipment } : {}),
         ...(description ? { description } : {}),
         ...(group.some((row) => row.doubleReps) ? { unilateral: true } : {}),
+        ...(cablePosition ? { cablePositions: [cablePosition] } : {}),
       },
       sets: group.map((row): WorkoutSet => ({
         id: makeId(`set:${row.id}`),

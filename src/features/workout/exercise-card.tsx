@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef } from "react";
 import type { ExerciseItem, WorkoutSet } from "@/domain/workout";
 import { Button } from "@/components/ui/button";
 import { weightStepOf } from "@/domain/weight-step";
+import { formatCablePositions } from "@/domain/cable";
 import { formatClock } from "@/lib/format";
 import { SetRow } from "./set-row";
 
@@ -42,6 +43,17 @@ export function ExerciseCard({
         <div className="min-w-0">
           <h2 className="font-heading text-2xl leading-tight font-bold break-words">{name}</h2>
           {description && <p className="text-muted-foreground mt-0.5 text-sm">{description}</p>}
+          {exercise.exercise.cablePositions && (
+            <p className="bg-accent text-accent-foreground mt-1.5 inline-block rounded-md px-2 py-0.5 text-base font-semibold">
+              {exercise.exercise.cablePositions.length > 1 ? "Poulies" : "Poulie"} :{" "}
+              <span className="tabular-nums">
+                {formatCablePositions(exercise.exercise.cablePositions)}
+              </span>
+              {exercise.exercise.cableMax && (
+                <span className="font-normal"> (sur {exercise.exercise.cableMax})</span>
+              )}
+            </p>
+          )}
           {exercise.exercise.restSec && (
             <p className="text-muted-foreground mt-0.5 text-sm">
               Pause entre séries : {formatClock(exercise.exercise.restSec)}
