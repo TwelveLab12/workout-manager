@@ -42,7 +42,6 @@ import { useRestTimer } from "./use-rest-timer";
 import { useWorkoutSession } from "./use-workout-session";
 
 type SheetState =
-  | { kind: "exercise-menu"; exerciseId: string }
   | { kind: "set-menu"; exerciseId: string; setId: string }
   | { kind: "set-rest"; exerciseId: string; setId: string }
   | { kind: "edit-exercise"; exerciseId: string }
@@ -291,42 +290,6 @@ function WorkoutSession({
   function renderSheet() {
     if (!sheet) return null;
     switch (sheet.kind) {
-      case "exercise-menu": {
-        const exercise = exerciseOf(sheet.exerciseId);
-        if (!exercise) return null;
-        const doubled = exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2);
-        return (
-          <ActionList
-            title={exercise.exercise.name}
-            actions={[
-              {
-                icon: "✎",
-                label: "Modifier l'exercice",
-                onSelect: () => open({ kind: "edit-exercise", exerciseId: exercise.id }),
-              },
-              {
-                icon: "×2",
-                label: doubled
-                  ? "Charger un seul élément"
-                  : "Charger 2 éléments (haltères, poulies)",
-                onSelect: () => {
-                  apply((w) => setExerciseMultiplier(w, exercise.id, doubled ? 1 : 2, isoNow()));
-                  setSheet(null);
-                },
-              },
-              {
-                icon: "🗑",
-                label: "Supprimer l'exercice",
-                destructive: true,
-                onSelect: () => {
-                  setSheet(null);
-                  deleteExercise(exercise.id);
-                },
-              },
-            ]}
-          />
-        );
-      }
       case "set-menu": {
         const exercise = exerciseOf(sheet.exerciseId);
         const index = exercise?.sets.findIndex((set) => set.id === sheet.setId) ?? -1;
@@ -397,9 +360,21 @@ function WorkoutSession({
             submitLabel="Enregistrer"
             initial={exercise.exercise}
             unit={exercise.sets[0]?.unit}
-            onSubmit={(next) => {
-              apply((w) => updateExerciseRef(w, exercise.id, next, isoNow()), "Exercice modifié");
+            doubled={exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2)}
+            onSubmit={(next, { doubled }) => {
+              const wasDoubled =
+                exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2);
+              apply((w) => {
+                const updated = updateExerciseRef(w, exercise.id, next, isoNow());
+                return doubled === wasDoubled || !updated.ok
+                  ? updated
+                  : setExerciseMultiplier(updated.workout, exercise.id, doubled ? 2 : 1, isoNow());
+              }, "Exercice modifié");
               setSheet(null);
+            }}
+            onDelete={() => {
+              setSheet(null);
+              deleteExercise(exercise.id);
             }}
           />
         );
@@ -451,7 +426,7 @@ function WorkoutSession({
       case "more":
         return (
           <ActionList
-            title="Plus d'actions"
+            title="Menu"
             actions={[
               { icon: "🗓", label: "Historique des séances", href: "/historique" },
               { icon: "☁", label: "Compte et synchronisation", href: "/compte" },
@@ -475,6 +450,7 @@ function WorkoutSession({
         endedAt={workout.endedAt}
         doneSets={doneSets}
         onFinish={ended ? undefined : finish}
+        onMenu={() => open({ kind: "more" })}
       />
       <main id="contenu" className="mx-auto flex w-full max-w-md flex-1 flex-col gap-3 px-4 pb-40">
         {saveError && (
@@ -539,17 +515,27 @@ function WorkoutSession({
                   <ExerciseCard
                     exercise={item}
                     onChangeSet={(setId, patch) => changeSet(item, setId, patch)}
-                    setRest={
-                      timer.runningId && item.sets.some((s) => s.id === timer.runningId)
-                        ? { setId: timer.runningId, remaining: timer.remaining }
-                        : null
-                    }
-                    onStopSetRest={timer.stop}
+                    rest={{
+                      // Le chrono est unique : une autre carte n'affiche pas son temps.
+                      runningId:
+                        timer.runningId && item.sets.some((s) => s.id === timer.runningId)
+                          ? timer.runningId
+                          : null,
+                      remaining: timer.remaining,
+                      paused: timer.paused,
+                      onStart: (setId, seconds) => {
+                        timer.start(setId, seconds);
+                        announce(`Pause de ${formatClock(seconds)} lancée`);
+                      },
+                      onPause: timer.pause,
+                      onResume: timer.resume,
+                      onReset: timer.stop,
+                    }}
                     onSetMenu={(setId) => open({ kind: "set-menu", exerciseId: item.id, setId })}
                     onDeleteSet={(setId) => deleteSet(item.id, setId)}
                     onAddSet={() => apply((w) => addSet(w, item.id, uuid(), isoNow()))}
                     onDuplicateLast={() => duplicateLast(item.id)}
-                    onMenu={() => open({ kind: "exercise-menu", exerciseId: item.id })}
+                    onEdit={() => open({ kind: "edit-exercise", exerciseId: item.id })}
                   />
                 </li>
               ) : (
@@ -572,15 +558,14 @@ function WorkoutSession({
           </ul>
         )}
         <p className="text-muted-foreground text-center text-sm">
-          Glisse une série vers la gauche, ou touche son numéro, pour la supprimer. Touche « ⋯ » sur
-          un exercice pour le modifier. Une pause ne s&apos;insère qu&apos;entre deux exercices :
-          touche sa durée pour la changer.
+          Glisse une série vers la gauche, ou touche son numéro, pour la supprimer. Touche le crayon
+          d&apos;un exercice pour le modifier ou le supprimer. Une pause ne s&apos;insère
+          qu&apos;entre deux exercices : touche sa durée pour la changer.
         </p>
       </main>
       <BottomBar
         onAddExercise={openAddExercise}
         onAddRest={() => open({ kind: "rest", restId: null })}
-        onMore={() => open({ kind: "more" })}
       />
       <UndoToast undo={undoState} onUndo={undoLast} onDismiss={dismissUndo} />
       <p role="status" className="sr-only">

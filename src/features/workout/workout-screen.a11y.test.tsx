@@ -158,11 +158,11 @@ describe("WorkoutScreen (accessibilité)", () => {
 });
 
 describe("WorkoutScreen : feuilles (modale, focus, clavier)", () => {
-  it("ouvre le menu d'un exercice, déplace le focus dedans et le rend à Échap", async () => {
+  it("ouvre l'édition d'un exercice, déplace le focus dedans et le rend à Échap", async () => {
     const { user } = await renderLoaded();
-    const trigger = screen.getByRole("button", { name: "Actions de l'exercice Squat" });
+    const trigger = screen.getByRole("button", { name: "Modifier l'exercice Squat" });
     await user.click(trigger);
-    const dialog = await screen.findByRole("dialog", { name: "Squat" });
+    const dialog = await screen.findByRole("dialog", { name: "Modifier l'exercice" });
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
 
     await user.keyboard("{Escape}");
@@ -192,8 +192,7 @@ describe("WorkoutScreen : feuilles (modale, focus, clavier)", () => {
 
   it("regroupe les choix par fieldset/legend et nomme les boutons de durée", async () => {
     const { user } = await renderLoaded();
-    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
-    await user.click(await screen.findByRole("button", { name: "Modifier l'exercice" }));
+    await user.click(screen.getByRole("button", { name: "Modifier l\'exercice Squat" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("group", { name: /Équipement/ })).toBeInTheDocument();
     expect(within(dialog).getByRole("radio", { name: "Barre" })).toBeChecked();
@@ -242,18 +241,18 @@ describe("WorkoutScreen : focus après une suppression (WCAG 2.4.3)", () => {
 
   it("supprimer un exercice pose le focus sur l'exercice voisin", async () => {
     const { user } = await renderLoaded();
-    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
-    await user.click(await screen.findByRole("button", { name: "Supprimer l'exercice" }));
+    await user.click(screen.getByRole("button", { name: "Modifier l\'exercice Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Supprimer l\'exercice" }));
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Actions de l'exercice Tirage" })).toHaveFocus(),
+      expect(screen.getByRole("button", { name: "Modifier l'exercice Tirage" })).toHaveFocus(),
     );
   });
 
   it("supprimer le dernier exercice restant rend le focus à « + Exercice »", async () => {
     const { user } = await renderLoaded();
     for (const name of ["Squat", "Tirage"]) {
-      await user.click(screen.getByRole("button", { name: `Actions de l'exercice ${name}` }));
+      await user.click(screen.getByRole("button", { name: `Modifier l'exercice ${name}` }));
       await user.click(await screen.findByRole("button", { name: "Supprimer l'exercice" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     }
@@ -264,7 +263,7 @@ describe("WorkoutScreen : focus après une suppression (WCAG 2.4.3)", () => {
     const { user } = await renderLoaded();
     await user.click(screen.getByRole("button", { name: "Supprimer la pause" }));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Actions de l'exercice Squat" })).toHaveFocus(),
+      expect(screen.getByRole("button", { name: "Modifier l'exercice Squat" })).toHaveFocus(),
     );
   });
 

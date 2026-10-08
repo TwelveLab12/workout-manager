@@ -18,7 +18,7 @@ test("le compte est facultatif : la séance marche sans, et la page du compte l'
   // Aucun indicateur de synchro tant qu'on n'est pas connecté.
   await expect(page.getByRole("banner").getByRole("link", { name: /synchro/i })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByRole("button", { name: "Menu de l'application" }).click();
   await page.getByRole("link", { name: "Compte et synchronisation" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Compte" })).toBeVisible();

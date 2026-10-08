@@ -1,9 +1,11 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment } from "react";
 import type { ExerciseItem, WorkoutSet } from "@/domain/workout";
 import { Button } from "@/components/ui/button";
+import { restAfterSet } from "@/domain/set-rest";
 import { weightStepOf } from "@/domain/weight-step";
 import { formatCablePositions } from "@/domain/cable";
 import { formatClock } from "@/lib/format";
+import { SetRestRow } from "./set-rest-row";
 import { SetRow } from "./set-row";
 
 interface ExerciseCardProps {
@@ -13,10 +15,18 @@ interface ExerciseCardProps {
   onDeleteSet: (setId: string) => void;
   onAddSet: () => void;
   onDuplicateLast: () => void;
-  onMenu: () => void;
-  /** Série dont la pause tourne, avec son temps restant. */
-  setRest: { setId: string; remaining: number } | null;
-  onStopSetRest: () => void;
+  /** Ouvre l'édition de l'exercice. */
+  onEdit: () => void;
+  /** Chrono des pauses entre séries : une seule pause tourne à la fois, dans toute la séance. */
+  rest: {
+    runningId: string | null;
+    remaining: number;
+    paused: boolean;
+    onStart: (setId: string, seconds: number) => void;
+    onPause: () => void;
+    onResume: () => void;
+    onReset: () => void;
+  };
 }
 
 export function ExerciseCard({
@@ -26,14 +36,14 @@ export function ExerciseCard({
   onDeleteSet,
   onAddSet,
   onDuplicateLast,
-  onMenu,
-  setRest,
-  onStopSetRest,
+  onEdit,
+  rest,
 }: ExerciseCardProps) {
   const { name, equipment, description } = exercise.exercise;
   const { sets } = exercise;
   // Le nombre d'éléments chargés se règle par exercice : toutes les séries le portent.
   const doubled = sets.length > 0 && sets.every((set) => set.multiplier === 2);
+  const unilateral = Boolean(exercise.exercise.unilateral);
   const unit = sets[0]?.unit ?? "kg";
   const weightStep = weightStepOf(exercise.exercise, unit);
 
@@ -54,19 +64,13 @@ export function ExerciseCard({
               )}
             </p>
           )}
+          {unilateral && (
+            <p className="sr-only">Unilatéral : chaque série se fait à gauche puis à droite</p>
+          )}
+          {doubled && <p className="sr-only">Poids noté par élément, 2 chargés</p>}
           {exercise.exercise.restSec && (
             <p className="text-muted-foreground mt-0.5 text-sm">
               Pause entre séries : {formatClock(exercise.exercise.restSec)}
-            </p>
-          )}
-          {exercise.exercise.unilateral && (
-            <p className="text-muted-foreground mt-0.5 text-sm">
-              Unilatéral : chaque série se fait à gauche puis à droite
-            </p>
-          )}
-          {doubled && (
-            <p className="text-muted-foreground mt-0.5 text-sm">
-              Poids noté par élément, 2 chargés
             </p>
           )}
         </div>
@@ -78,12 +82,12 @@ export function ExerciseCard({
           )}
           <button
             type="button"
-            onClick={onMenu}
+            onClick={onEdit}
             data-focus={`exercise:${exercise.id}`}
-            aria-label={`Actions de l'exercice ${name}`}
-            className="text-muted-foreground hover:bg-secondary grid size-11 place-items-center rounded-[10px] text-xl"
+            aria-label={`Modifier l'exercice ${name}`}
+            className="text-foreground hover:bg-secondary grid size-11 place-items-center rounded-[10px]"
           >
-            <span aria-hidden="true">⋯</span>
+            <PencilIcon />
           </button>
         </div>
       </div>
@@ -92,13 +96,16 @@ export function ExerciseCard({
         {sets.length > 0 && (
           <div
             aria-hidden="true"
-            className="text-muted-foreground grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] gap-2 text-center text-xs font-semibold tracking-wider uppercase"
+            className="text-muted-foreground grid h-6 grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-center gap-2 text-center text-xs font-semibold tracking-wider uppercase"
           >
             <span>#</span>
-            <span>Reps</span>
-            <span>
+            <span className="inline-flex items-center justify-center gap-1.5">
+              Reps
+              {unilateral && <Badge>G+D</Badge>}
+            </span>
+            <span className="inline-flex items-center justify-center gap-1.5">
               Poids {unit}
-              {doubled ? " ×2" : ""}
+              {doubled && <Badge>×2</Badge>}
             </span>
             <span />
           </div>
@@ -119,12 +126,18 @@ export function ExerciseCard({
                 onMenu={() => onSetMenu(set.id)}
                 onDelete={() => onDeleteSet(set.id)}
               />
-              {setRest?.setId === set.id && (
-                <SetRestPill
+              {restAfterSet(exercise, index) > 0 && (
+                <SetRestRow
                   setId={set.id}
                   setNumber={index + 1}
-                  remaining={setRest.remaining}
-                  onStop={onStopSetRest}
+                  durationSec={restAfterSet(exercise, index)}
+                  running={rest.runningId === set.id}
+                  paused={rest.runningId === set.id && rest.paused}
+                  remaining={rest.remaining}
+                  onStart={() => rest.onStart(set.id, restAfterSet(exercise, index))}
+                  onPause={rest.onPause}
+                  onResume={rest.onResume}
+                  onReset={rest.onReset}
                 />
               )}
             </Fragment>
@@ -155,47 +168,29 @@ export function ExerciseCard({
   );
 }
 
-interface SetRestPillProps {
-  setId: string;
-  setNumber: number;
-  remaining: number;
-  onStop: () => void;
+function Badge({ children }: { children: string }) {
+  return (
+    <span className="bg-accent text-accent-foreground rounded-md px-1.5 py-px tracking-normal">
+      {children}
+    </span>
+  );
 }
 
-/**
- * Chrono de la pause qui suit une série. Il disparaît à l'arrêt comme à la fin du temps : si le
- * focus y était, il retourne sur la série (RGAA 7.3, WCAG 2.4.3) au lieu de tomber sur `<body>`.
- */
-function SetRestPill({ setId, setNumber, remaining, onStop }: SetRestPillProps) {
-  const hadFocus = useRef(false);
-  useEffect(
-    () => () => {
-      if (!hadFocus.current || document.activeElement !== document.body) return;
-      document.querySelector<HTMLElement>(`[data-focus="set:${setId}"]`)?.focus();
-    },
-    [setId],
-  );
-
+function PencilIcon() {
   return (
-    <div className="bg-accent border-primary flex flex-wrap items-center justify-between gap-2 rounded-[10px] border py-1 pr-1 pl-3.5">
-      <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-        Repos
-      </span>
-      {/* `accent-foreground` : la paire `primary`/`accent` reste sous 4,5:1 en thème sombre. */}
-      <b className="font-heading text-accent-foreground text-xl font-semibold tabular-nums">
-        {formatClock(remaining)}
-      </b>
-      <button
-        type="button"
-        onClick={onStop}
-        onFocus={() => (hadFocus.current = true)}
-        onBlur={(event) => {
-          if (event.relatedTarget) hadFocus.current = false;
-        }}
-        className="bg-primary text-primary-foreground h-11 rounded-full px-3.5 font-semibold"
-      >
-        Stop <span className="sr-only">la pause après la série {setNumber}</span>
-      </button>
-    </div>
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+      <path d="M13.5 6.5l4 4" />
+    </svg>
   );
 }

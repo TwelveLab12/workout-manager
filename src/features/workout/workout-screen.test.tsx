@@ -253,8 +253,8 @@ describe("exercices et pauses", () => {
       screen.getByRole("button", { name: /Modifier la durée de la pause, 2:00/ }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
-    await user.click(await screen.findByRole("button", { name: "Supprimer l'exercice" }));
+    await user.click(screen.getByRole("button", { name: "Modifier l\'exercice Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Supprimer l\'exercice" }));
     expect(screen.queryByRole("heading", { name: "Squat" })).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /Modifier la durée de la pause/ }),
@@ -271,8 +271,7 @@ describe("exercices et pauses", () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
-    await user.click(await screen.findByRole("button", { name: "Modifier l'exercice" }));
+    await user.click(screen.getByRole("button", { name: "Modifier l\'exercice Squat" }));
 
     const name = await screen.findByLabelText(/Nom/);
     expect(name).toHaveValue("Squat");
@@ -292,8 +291,7 @@ describe("exercices et pauses", () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
-    await user.click(await screen.findByRole("button", { name: "Modifier l'exercice" }));
+    await user.click(screen.getByRole("button", { name: "Modifier l\'exercice Squat" }));
     expect(await screen.findByRole("radio", { name: "2,5" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "1,25" }));
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
@@ -314,24 +312,37 @@ describe("exercices et pauses", () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
-    await user.click(await screen.findByRole("button", { name: "Modifier l'exercice" }));
+    await user.click(screen.getByRole("button", { name: "Modifier l\'exercice Squat" }));
     await user.click(await screen.findByRole("radio", { name: "1:30" }));
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     expect(await screen.findByText("Pause entre séries : 1:30")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
-    const stop = await screen.findByRole("button", { name: "Stop la pause après la série 1" });
-    expect(stop.parentElement).toHaveTextContent("1:30");
-    await user.click(stop);
-    expect(screen.queryByRole("button", { name: /Stop la pause après/ })).not.toBeInTheDocument();
-    // Le focus ne tombe pas sur <body> quand la pastille disparaît (WCAG 2.4.3).
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Actions de la série 1 de Squat" })).toHaveFocus(),
-    );
+    const rest = screen.getByRole("group", { name: "Repos après la série 1" });
+    const toggle = within(rest).getByRole("button", { name: "Chrono du repos après la série 1" });
+    // Le repos est visible avant toute validation, sans chrono lancé.
+    expect(rest).toHaveTextContent("1:30");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(within(rest).getByRole("button", { name: /Réinitialiser le repos/ })).toBeDisabled();
 
-    await user.click(screen.getByRole("button", { name: "Valider la série 2 de Squat" }));
-    expect(screen.queryByRole("button", { name: /Stop la pause après/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(rest).toHaveTextContent("En cours");
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(rest).toHaveTextContent("En pause");
+
+    await user.click(toggle);
+    expect(rest).toHaveTextContent("En cours");
+
+    await user.click(within(rest).getByRole("button", { name: /Réinitialiser le repos/ }));
+    expect(rest).toHaveTextContent("1:30");
+    expect(rest).not.toHaveTextContent("En cours");
+    // Le focus ne tombe pas sur <body> quand « Réinitialiser » se désactive (WCAG 2.4.3).
+    expect(toggle).toHaveFocus();
+
+    // Après la dernière série, la pause entre exercices prend le relais : pas de repos ici.
+    expect(screen.queryByRole("group", { name: "Repos après la série 2" })).not.toBeInTheDocument();
   });
 
   it("règle la pause d'une seule série, qui l'emporte sur celle de l'exercice", async () => {
@@ -344,9 +355,7 @@ describe("exercices et pauses", () => {
     await user.click(within(dialog).getByRole("button", { name: "Ajouter 15 secondes" }));
     await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
 
-    await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
-    const stop = await screen.findByRole("button", { name: "Stop la pause après la série 1" });
-    expect(stop.parentElement).toHaveTextContent("1:45");
+    expect(screen.getByRole("group", { name: "Repos après la série 1" })).toHaveTextContent("1:45");
     await waitFor(async () => {
       const first = (await stored())?.items[0];
       expect(first?.type === "exercise" && first.sets[0]?.restSec).toBe(105);
@@ -357,10 +366,9 @@ describe("exercices et pauses", () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
-    await user.click(
-      await screen.findByRole("button", { name: "Charger 2 éléments (haltères, poulies)" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Modifier l'exercice Squat" }));
+    await user.click(await screen.findByRole("checkbox", { name: /2 éléments chargés/ }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     expect(await screen.findByText("Poids noté par élément, 2 chargés")).toBeInTheDocument();
     expect(screen.getAllByText("200")).toHaveLength(2);
     expect(screen.getByRole("group", { name: "Poids en kg, série 1 de Squat" })).toHaveTextContent(
@@ -379,8 +387,7 @@ describe("exercices et pauses", () => {
     await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
     expect(screen.getByRole("banner")).toHaveTextContent("1 série validée");
 
-    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
-    await user.click(await screen.findByRole("button", { name: "Modifier l'exercice" }));
+    await user.click(screen.getByRole("button", { name: "Modifier l\'exercice Squat" }));
     await user.click(await screen.findByRole("checkbox", { name: /Exercice unilatéral/ }));
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
 
@@ -396,8 +403,7 @@ describe("exercices et pauses", () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
-    await user.click(await screen.findByRole("button", { name: "Modifier l'exercice" }));
+    await user.click(screen.getByRole("button", { name: "Modifier l\'exercice Squat" }));
     expect(screen.queryByRole("group", { name: "Position de la poulie" })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("radio", { name: "Poulie" }));
     const plus = screen.getByRole("button", { name: "Position de la poulie : plus" });
@@ -422,8 +428,7 @@ describe("exercices et pauses", () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
-    await user.click(await screen.findByRole("button", { name: "Modifier l'exercice" }));
+    await user.click(screen.getByRole("button", { name: "Modifier l\'exercice Squat" }));
     await user.click(await screen.findByRole("radio", { name: "Poulie" }));
     await user.click(screen.getByRole("checkbox", { name: "Deux poulies réglées" }));
     await user.click(screen.getByRole("button", { name: "Poulie 1 : plus" }));
@@ -435,6 +440,38 @@ describe("exercices et pauses", () => {
     await user.click(screen.getByRole("button", { name: "Poulie 2 : plus" }));
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     expect(await screen.findByText(/Poulies :/)).toHaveTextContent("Poulies : 1 et 1");
+  });
+
+  it("montre un badge G+D près de « Reps » et ×2 près de « Poids » selon l'exercice", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    expect(screen.queryByText("G+D")).not.toBeInTheDocument();
+    expect(screen.queryByText("×2")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Modifier l'exercice Squat" }));
+    await user.click(await screen.findByRole("checkbox", { name: /Exercice unilatéral/ }));
+    await user.click(screen.getByRole("checkbox", { name: /2 éléments chargés/ }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText("G+D")).toBeInTheDocument();
+    expect(screen.getByText("×2")).toBeInTheDocument();
+  });
+
+  it("garde le menu de l'app dans l'en-tête, hors de la barre d'actions de la séance", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    const bar = screen.getByRole("region", { name: "Actions de la séance" });
+    expect(within(bar).queryByRole("button", { name: /menu/i })).not.toBeInTheDocument();
+
+    await user.click(
+      within(screen.getByRole("banner")).getByRole("button", { name: "Menu de l'application" }),
+    );
+    const dialog = await sheet();
+    expect(
+      within(dialog).getByRole("link", { name: /Historique des séances/ }),
+    ).toBeInTheDocument();
   });
 
   it("n'offre que les enchaînements valides pour une nouvelle pause", async () => {

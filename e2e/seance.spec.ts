@@ -87,7 +87,7 @@ test("une pause ne se place qu'entre deux exercices", async ({ page }) => {
   await dialog.getByRole("button", { name: "Fermer" }).click();
 
   // Supprimer un exercice retire sa pause voisine ; « Annuler » rend les deux.
-  await page.getByRole("button", { name: "Actions de l'exercice Squat" }).click();
+  await page.getByRole("button", { name: "Modifier l'exercice Squat" }).click();
   await dialog.getByRole("button", { name: "Supprimer l'exercice" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Squat" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Modifier la durée de la pause/ })).toHaveCount(0);
@@ -270,12 +270,12 @@ test.describe("accessibilité des états de la séance", A11Y, () => {
     ],
     ["ajout d'une pause", async (p: Page) => p.getByRole("button", { name: "+ Repos" }).click()],
     [
-      "menu d'un exercice",
-      async (p: Page) => p.getByRole("button", { name: "Actions de l'exercice Squat" }).click(),
+      "édition d'un exercice",
+      async (p: Page) => p.getByRole("button", { name: "Modifier l'exercice Squat" }).click(),
     ],
     [
-      "plus d'actions",
-      async (p: Page) => p.getByRole("button", { name: "Plus d'actions" }).click(),
+      "menu de l'app",
+      async (p: Page) => p.getByRole("button", { name: "Menu de l'application" }).click(),
     ],
   ] as const) {
     test(`feuille « ${name} » ouverte`, async ({ page }) => {

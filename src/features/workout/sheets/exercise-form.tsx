@@ -21,7 +21,11 @@ interface ExerciseFormProps {
   initial: ExerciseRef;
   /** Unité des séries de l'exercice, qui détermine les pas de poids proposés. */
   unit?: WeightUnit;
-  onSubmit: (exercise: ExerciseRef) => void;
+  /** Renseigné à la modification : l'exercice charge 2 éléments (haltères, poulies), poids par élément. */
+  doubled?: boolean;
+  onSubmit: (exercise: ExerciseRef, options: { doubled: boolean }) => void;
+  /** Renseigné à la modification : ajoute « Supprimer l'exercice » sous les boutons d'envoi. */
+  onDelete?: () => void;
 }
 
 /** Nom, équipement et description : sert à modifier un exercice et à en créer un nouveau. */
@@ -30,7 +34,9 @@ export function ExerciseForm({
   submitLabel,
   initial,
   unit = "kg",
+  doubled: initialDoubled,
   onSubmit,
+  onDelete,
 }: ExerciseFormProps) {
   const [name, setName] = useState(initial.name);
   const [equipment, setEquipment] = useState(initial.equipment ?? "");
@@ -38,6 +44,7 @@ export function ExerciseForm({
   const [weightStep, setWeightStep] = useState(weightStepOf(initial, unit));
   const [restSec, setRestSec] = useState(initial.restSec);
   const [unilateral, setUnilateral] = useState(initial.unilateral ?? false);
+  const [doubled, setDoubled] = useState(initialDoubled ?? false);
   const [pulleys, setPulleys] = useState<(number | undefined)[]>(
     initial.cablePositions ?? [undefined],
   );
@@ -82,17 +89,20 @@ export function ExerciseForm({
       return;
     }
     setPulleyError("");
-    onSubmit({
-      name: trimmed,
-      equipment: equipment || undefined,
-      description: description.trim() || undefined,
-      restSec,
-      unilateral: unilateral || undefined,
-      ...(isCable && allSet && someSet ? { cablePositions: pulleys as number[] } : {}),
-      ...(isCable && Number(cableMax) > 0 ? { cableMax: Math.round(Number(cableMax)) } : {}),
-      // Le pas par défaut n'est pas écrit : l'exercice garde ainsi le réglage global futur.
-      weightStep: weightStep === weightStepOf({ name: "" }, unit) ? undefined : weightStep,
-    });
+    onSubmit(
+      {
+        name: trimmed,
+        equipment: equipment || undefined,
+        description: description.trim() || undefined,
+        restSec,
+        unilateral: unilateral || undefined,
+        ...(isCable && allSet && someSet ? { cablePositions: pulleys as number[] } : {}),
+        ...(isCable && Number(cableMax) > 0 ? { cableMax: Math.round(Number(cableMax)) } : {}),
+        // Le pas par défaut n'est pas écrit : l'exercice garde ainsi le réglage global futur.
+        weightStep: weightStep === weightStepOf({ name: "" }, unit) ? undefined : weightStep,
+      },
+      { doubled },
+    );
   }
 
   return (
@@ -242,6 +252,22 @@ export function ExerciseForm({
             </span>
           </span>
         </label>
+        {initialDoubled !== undefined && (
+          <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={doubled}
+              onChange={(event) => setDoubled(event.target.checked)}
+              className="accent-primary size-6 shrink-0"
+            />
+            <span>
+              2 éléments chargés
+              <span className="text-muted-foreground block font-normal">
+                Haltères, poulies : le poids est noté par élément, le total s&apos;affiche.
+              </span>
+            </span>
+          </label>
+        )}
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-sm font-medium">Pause entre les séries</legend>
           <div className="flex flex-wrap gap-2">
@@ -288,6 +314,18 @@ export function ExerciseForm({
           {submitLabel}
         </Button>
       </SheetFooter>
+      {onDelete && (
+        <div className="border-border mx-4 mb-4 border-t pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onDelete}
+            className="border-destructive text-destructive h-12 w-full text-base font-semibold"
+          >
+            Supprimer l&apos;exercice
+          </Button>
+        </div>
+      )}
     </form>
   );
 }
