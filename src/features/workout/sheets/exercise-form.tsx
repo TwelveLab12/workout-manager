@@ -43,6 +43,8 @@ export function ExerciseForm({
   );
   const [cableMax, setCableMax] = useState(initial.cableMax ? String(initial.cableMax) : "");
   const [error, setError] = useState("");
+  const [pulleyError, setPulleyError] = useState("");
+  const pulleyFieldset = useRef<HTMLFieldSetElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -67,18 +69,27 @@ export function ExerciseForm({
       nameInput.current?.focus();
       return;
     }
+    const isCable = equipment === "Poulie";
+    const someSet = pulleys.some((position) => position !== undefined);
+    const allSet = pulleys.every((position) => position !== undefined);
+    if (isCable && someSet && !allSet) {
+      setPulleyError("Règle chaque poulie, ou laisse le réglage vide.");
+      // Le focus va sur le « + » de la première poulie sans cran.
+      const empty = [...(pulleyFieldset.current?.querySelectorAll("output") ?? [])].find(
+        (output) => output.textContent === "—",
+      );
+      empty?.parentElement?.querySelectorAll("button")[1]?.focus();
+      return;
+    }
+    setPulleyError("");
     onSubmit({
       name: trimmed,
       equipment: equipment || undefined,
       description: description.trim() || undefined,
       restSec,
       unilateral: unilateral || undefined,
-      ...(equipment === "Poulie" && pulleys.every((position) => position !== undefined)
-        ? {
-            cablePositions: pulleys as number[],
-            cableMax: Number(cableMax) > 0 ? Math.round(Number(cableMax)) : undefined,
-          }
-        : {}),
+      ...(isCable && allSet && someSet ? { cablePositions: pulleys as number[] } : {}),
+      ...(isCable && Number(cableMax) > 0 ? { cableMax: Math.round(Number(cableMax)) } : {}),
       // Le pas par défaut n'est pas écrit : l'exercice garde ainsi le réglage global futur.
       weightStep: weightStep === weightStepOf({ name: "" }, unit) ? undefined : weightStep,
     });
@@ -152,7 +163,11 @@ export function ExerciseForm({
           </div>
         </fieldset>
         {equipment === "Poulie" && (
-          <fieldset className="flex flex-col gap-2">
+          <fieldset
+            ref={pulleyFieldset}
+            aria-describedby="pulley-error"
+            className="flex flex-col gap-2"
+          >
             <legend className="mb-1.5 text-sm font-medium">
               Réglage de la poulie{" "}
               <span className="text-muted-foreground font-normal">(facultatif)</span>
@@ -176,6 +191,13 @@ export function ExerciseForm({
                 />
               );
             })}
+            <p
+              id="pulley-error"
+              role="alert"
+              className="text-destructive text-sm font-semibold empty:hidden"
+            >
+              {pulleyError}
+            </p>
             <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
               <input
                 type="checkbox"
