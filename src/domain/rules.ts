@@ -18,7 +18,8 @@ export function isSetValid(set: WorkoutSet): boolean {
     set.reps >= 0 &&
     Number.isFinite(set.weight) &&
     set.weight >= 0 &&
-    (set.multiplier === 1 || set.multiplier === 2)
+    (set.multiplier === 1 || set.multiplier === 2) &&
+    (set.restSec === undefined || (Number.isInteger(set.restSec) && set.restSec > 0))
   );
 }
 

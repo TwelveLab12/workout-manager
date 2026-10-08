@@ -21,8 +21,9 @@ import {
   updateSet,
 } from "@/domain/operations";
 import { restSlots } from "@/domain/rest-slots";
-import type { ExerciseItem, ExerciseRef, Workout } from "@/domain/workout";
-import { formatLongDate } from "@/lib/format";
+import { restAfterSet } from "@/domain/set-rest";
+import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
+import { formatClock, formatLongDate } from "@/lib/format";
 import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
 import { BottomBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
@@ -42,6 +43,7 @@ import { useWorkoutSession } from "./use-workout-session";
 type SheetState =
   | { kind: "exercise-menu"; exerciseId: string }
   | { kind: "set-menu"; exerciseId: string; setId: string }
+  | { kind: "set-rest"; exerciseId: string; setId: string }
   | { kind: "edit-exercise"; exerciseId: string }
   | { kind: "add-exercise" }
   | { kind: "new-exercise"; name: string }
@@ -197,7 +199,12 @@ function WorkoutSession({
 
   /** Arrête le chrono si le changement retire la pause en cours. */
   function stopTimerIfRemoved(next: Workout) {
-    if (timer.runningId && !next.items.some((item) => item.id === timer.runningId)) timer.stop();
+    const id = timer.runningId;
+    if (!id) return;
+    const exists = next.items.some(
+      (item) => item.id === id || (item.type === "exercise" && item.sets.some((s) => s.id === id)),
+    );
+    if (!exists) timer.stop();
   }
 
   function pushExercise(exercise: ExerciseRef) {
@@ -229,6 +236,27 @@ function WorkoutSession({
     undoFocus.current = [`set:${setId}`, `add-set:${exerciseId}`];
     moveFocusTo([...(neighbour ? [`set:${neighbour.id}`] : []), `add-set:${exerciseId}`]);
     apply((w) => removeSet(w, exerciseId, setId, isoNow()), "Série supprimée");
+  }
+
+  /** Valider une série lance sa pause (ADR 0014) ; la dévalider coupe celle qui tourne. */
+  function changeSet(
+    exercise: ExerciseItem,
+    setId: string,
+    patch: Partial<Omit<WorkoutSet, "id">>,
+  ) {
+    apply((w) => updateSet(w, exercise.id, setId, patch, isoNow()));
+    if (patch.done === true) {
+      const seconds = restAfterSet(
+        exercise,
+        exercise.sets.findIndex((set) => set.id === setId),
+      );
+      if (seconds > 0) {
+        timer.start(setId, seconds);
+        announce(`Pause de ${formatClock(seconds)} lancée`);
+      }
+    } else if (patch.done === false && timer.runningId === setId) {
+      timer.stop();
+    }
   }
 
   function undoLast() {
@@ -316,6 +344,15 @@ function WorkoutSession({
                   setSheet(null);
                 },
               },
+              ...(index < exercise.sets.length - 1
+                ? [
+                    {
+                      icon: "⏱",
+                      label: "Pause après cette série",
+                      onSelect: () => open({ ...sheet, kind: "set-rest" }),
+                    },
+                  ]
+                : []),
               {
                 icon: "🗑",
                 label: "Supprimer la série",
@@ -326,6 +363,29 @@ function WorkoutSession({
                 },
               },
             ]}
+          />
+        );
+      }
+      case "set-rest": {
+        const exercise = exerciseOf(sheet.exerciseId);
+        const index = exercise?.sets.findIndex((set) => set.id === sheet.setId) ?? -1;
+        const set = exercise?.sets[index];
+        if (!exercise || !set) return null;
+        const patch = (restSec: number | undefined) => {
+          apply((w) => updateSet(w, exercise.id, set.id, { restSec }, isoNow()), "Pause modifiée");
+          setSheet(null);
+        };
+        return (
+          <RestForm
+            mode={{
+              kind: "set",
+              durationSec: set.restSec ?? exercise.exercise.restSec ?? 90,
+              setNumber: index + 1,
+              overridden: set.restSec !== undefined,
+            }}
+            onAddExercise={openAddExercise}
+            onSubmit={({ durationSec }) => patch(durationSec)}
+            onReset={() => patch(undefined)}
           />
         );
       }
@@ -479,9 +539,13 @@ function WorkoutSession({
                 <li key={item.id}>
                   <ExerciseCard
                     exercise={item}
-                    onChangeSet={(setId, patch) =>
-                      apply((w) => updateSet(w, item.id, setId, patch, isoNow()))
+                    onChangeSet={(setId, patch) => changeSet(item, setId, patch)}
+                    setRest={
+                      timer.runningId && item.sets.some((s) => s.id === timer.runningId)
+                        ? { setId: timer.runningId, remaining: timer.remaining }
+                        : null
                     }
+                    onStopSetRest={timer.stop}
                     onSetMenu={(setId) => open({ kind: "set-menu", exerciseId: item.id, setId })}
                     onDeleteSet={(setId) => deleteSet(item.id, setId)}
                     onAddSet={() => apply((w) => addSet(w, item.id, uuid(), isoNow()))}

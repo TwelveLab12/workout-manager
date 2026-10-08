@@ -14,27 +14,35 @@ const MAX = 600;
 const DEFAULT_DURATION = 120;
 
 export type RestFormMode =
-  { kind: "add"; slots: RestSlot[] } | { kind: "edit"; durationSec: number };
+  | { kind: "add"; slots: RestSlot[] }
+  | { kind: "edit"; durationSec: number }
+  /** Pause après une série (ADR 0014) ; `overridden` : elle remplace celle de l'exercice. */
+  | { kind: "set"; durationSec: number; setNumber: number; overridden: boolean };
 
 interface RestFormProps {
   mode: RestFormMode;
   onSubmit: (value: { durationSec: number; afterId?: string }) => void;
   /** Aucun enchaînement possible : propose d'ajouter un exercice. */
   onAddExercise: () => void;
+  /** Mode « série » : retire la pause propre à la série pour reprendre celle de l'exercice. */
+  onReset?: () => void;
 }
 
 /** Durée d'une pause et, à l'ajout, l'enchaînement où la placer (seulement les valides). */
-export function RestForm({ mode, onSubmit, onAddExercise }: RestFormProps) {
+export function RestForm({ mode, onSubmit, onAddExercise, onReset }: RestFormProps) {
   const slots = mode.kind === "add" ? mode.slots : [];
   const free = slots.filter((slot) => !slot.taken);
-  const [seconds, setSeconds] = useState(
-    mode.kind === "edit" ? mode.durationSec : DEFAULT_DURATION,
-  );
+  const [seconds, setSeconds] = useState(mode.kind === "add" ? DEFAULT_DURATION : mode.durationSec);
   const [afterId, setAfterId] = useState(free[0]?.afterId ?? "");
   const firstControl = useRef<HTMLButtonElement>(null);
   useEffect(() => firstControl.current?.focus(), []);
 
-  const title = mode.kind === "edit" ? "Modifier la pause" : "Ajouter une pause";
+  const title =
+    mode.kind === "set"
+      ? `Pause après la série ${mode.setNumber}`
+      : mode.kind === "edit"
+        ? "Modifier la pause"
+        : "Ajouter une pause";
 
   if (mode.kind === "add" && free.length === 0) {
     return (
@@ -156,8 +164,18 @@ export function RestForm({ mode, onSubmit, onAddExercise }: RestFormProps) {
           type="submit"
           className="bg-primary text-primary-foreground h-12 text-base font-semibold"
         >
-          {mode.kind === "edit" ? "Enregistrer" : "Ajouter la pause"}
+          {mode.kind === "add" ? "Ajouter la pause" : "Enregistrer"}
         </Button>
+        {mode.kind === "set" && mode.overridden && onReset && (
+          <Button
+            type="button"
+            variant="outline"
+            className="col-span-2 h-12 text-base"
+            onClick={onReset}
+          >
+            Reprendre la pause de l&apos;exercice
+          </Button>
+        )}
       </SheetFooter>
     </form>
   );

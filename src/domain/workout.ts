@@ -22,6 +22,8 @@ export interface WorkoutSet {
   /** ×2 : charge ou répétitions comptées pour deux (haltères, un bras puis l'autre). */
   multiplier: 1 | 2;
   done: boolean;
+  /** Pause (s) après cette série, qui l'emporte sur celle de l'exercice (ADR 0014). */
+  restSec?: number;
 }
 
 export interface ExerciseRef {
@@ -30,6 +32,8 @@ export interface ExerciseRef {
   description?: string;
   /** Pas des boutons − / + du poids, dans l'unité des séries ; absent = pas par défaut. */
   weightStep?: number;
+  /** Pause (s) entre deux séries de l'exercice ; absent = pas de chrono automatique (ADR 0014). */
+  restSec?: number;
 }
 
 export interface ExerciseItem extends Syncable {

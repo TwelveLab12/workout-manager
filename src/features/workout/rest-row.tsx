@@ -39,7 +39,7 @@ export function RestRow({ rest, running, remaining, onToggle, onEdit, onDelete }
           <b
             className={cn(
               "font-heading text-xl font-semibold tracking-wide tabular-nums",
-              running && "text-primary",
+              running && "text-accent-foreground",
             )}
           >
             {formatClock(running ? remaining : rest.durationSec)}

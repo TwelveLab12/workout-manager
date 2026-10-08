@@ -6,9 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { SET_REST_PRESETS } from "@/domain/set-rest";
 import { WEIGHT_STEPS, weightStepOf } from "@/domain/weight-step";
 import type { ExerciseRef, WeightUnit } from "@/domain/workout";
-import { formatNumber } from "@/lib/format";
+import { formatClock, formatNumber } from "@/lib/format";
 import { Chip } from "../chip";
 import { EQUIPMENT } from "../exercise-catalog";
 
@@ -33,6 +34,7 @@ export function ExerciseForm({
   const [equipment, setEquipment] = useState(initial.equipment ?? "");
   const [description, setDescription] = useState(initial.description ?? "");
   const [weightStep, setWeightStep] = useState(weightStepOf(initial, unit));
+  const [restSec, setRestSec] = useState(initial.restSec);
   const [error, setError] = useState("");
   const nameInput = useRef<HTMLInputElement>(null);
 
@@ -62,6 +64,7 @@ export function ExerciseForm({
       name: trimmed,
       equipment: equipment || undefined,
       description: description.trim() || undefined,
+      restSec,
       // Le pas par défaut n'est pas écrit : l'exercice garde ainsi le réglage global futur.
       weightStep: weightStep === weightStepOf({ name: "" }, unit) ? undefined : weightStep,
     });
@@ -132,6 +135,27 @@ export function ExerciseForm({
                   {formatNumber(step)}
                 </Chip>
               ))}
+          </div>
+        </fieldset>
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1.5 text-sm font-medium">Pause entre les séries</legend>
+          <div className="flex flex-wrap gap-2">
+            {[
+              undefined,
+              ...[
+                ...new Set([...SET_REST_PRESETS, ...(initial.restSec ? [initial.restSec] : [])]),
+              ].sort((a, b) => a - b),
+            ].map((seconds) => (
+              <Chip
+                key={seconds ?? "aucune"}
+                name="rest-sec"
+                value={String(seconds ?? "")}
+                checked={restSec === seconds}
+                onChange={() => setRestSec(seconds)}
+              >
+                {seconds === undefined ? "Aucune" : formatClock(seconds)}
+              </Chip>
+            ))}
           </div>
         </fieldset>
         <div className="flex flex-col gap-1.5">
