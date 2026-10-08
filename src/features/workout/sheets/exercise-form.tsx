@@ -35,6 +35,7 @@ export function ExerciseForm({
   const [description, setDescription] = useState(initial.description ?? "");
   const [weightStep, setWeightStep] = useState(weightStepOf(initial, unit));
   const [restSec, setRestSec] = useState(initial.restSec);
+  const [unilateral, setUnilateral] = useState(initial.unilateral ?? false);
   const [error, setError] = useState("");
   const nameInput = useRef<HTMLInputElement>(null);
 
@@ -65,6 +66,7 @@ export function ExerciseForm({
       equipment: equipment || undefined,
       description: description.trim() || undefined,
       restSec,
+      unilateral: unilateral || undefined,
       // Le pas par défaut n'est pas écrit : l'exercice garde ainsi le réglage global futur.
       weightStep: weightStep === weightStepOf({ name: "" }, unit) ? undefined : weightStep,
     });
@@ -137,6 +139,20 @@ export function ExerciseForm({
               ))}
           </div>
         </fieldset>
+        <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
+          <input
+            type="checkbox"
+            checked={unilateral}
+            onChange={(event) => setUnilateral(event.target.checked)}
+            className="accent-primary size-6 shrink-0"
+          />
+          <span>
+            Exercice unilatéral
+            <span className="text-muted-foreground block font-normal">
+              Chaque série se fait à gauche puis à droite : elle compte pour deux.
+            </span>
+          </span>
+        </label>
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-sm font-medium">Pause entre les séries</legend>
           <div className="flex flex-wrap gap-2">

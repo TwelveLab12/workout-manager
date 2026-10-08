@@ -108,6 +108,7 @@ function convertItems(
         name: first.label.trim() || "Exercice",
         ...(equipment && equipment !== "-" ? { equipment } : {}),
         ...(description ? { description } : {}),
+        ...(group.some((row) => row.doubleReps) ? { unilateral: true } : {}),
       },
       sets: group.map((row): WorkoutSet => ({
         id: makeId(`set:${row.id}`),
