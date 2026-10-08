@@ -311,3 +311,51 @@ Après l'inscription par lien, la connexion courante se fait par adresse et mot 
 
 L'application n'envoie jamais le mot de passe ailleurs qu'à Supabase, et ne le stocke pas. L'indicateur
 « mot de passe défini » (`user_metadata.has_password`) n'est qu'une aide d'interface.
+
+### Mot de passe oublié
+
+Le lien de réinitialisation ramène sur `/compte` (adresse déjà autorisée dans **Redirect URLs**, voir plus
+haut) et ouvre une session : la page propose alors de choisir un nouveau mot de passe (ADR
+[0019](adr/0019-mot-de-passe-oublie.md)). Sa durée de validité est celle de **Email OTP expiration**
+(Authentication › Providers › Email) : 3600 s par défaut, 1800 s est raisonnable.
+
+Dans Supabase › Authentication › Emails › Templates, remplacer le contenu du modèle **Reset Password** (les
+variables `{{ .ConfirmationURL }}` et `{{ .Email }}` sont celles de Supabase) : objet
+`Réinitialise ton mot de passe Workout Manager`
+
+```html
+<div
+  style="font-family: Arial, Helvetica, sans-serif; font-size: 16px; line-height: 1.5; color: #1a1a1a; max-width: 480px;"
+>
+  <h1 style="font-size: 20px; margin: 0 0 16px;">Réinitialiser ton mot de passe</h1>
+  <p>
+    Quelqu'un a demandé à réinitialiser le mot de passe du compte Workout Manager lié à l'adresse {{
+    .Email }}.
+  </p>
+  <p>
+    <a
+      href="{{ .ConfirmationURL }}"
+      style="display: inline-block; padding: 12px 20px; background: #1d4ed8; color: #ffffff; text-decoration: underline; border-radius: 8px; font-weight: bold;"
+      >Choisir un nouveau mot de passe</a
+    >
+  </p>
+  <p>
+    Le bouton ne fonctionne pas ? Copie cette adresse dans ton navigateur :<br />
+    <a href="{{ .ConfirmationURL }}" style="color: #1d4ed8; word-break: break-all;"
+      >{{ .ConfirmationURL }}</a
+    >
+  </p>
+  <p>
+    Ouvre le lien depuis l'appareil où tu veux te connecter. Il ne sert qu'une fois et expire au
+    bout d'un certain temps.
+  </p>
+  <p style="color: #555555; font-size: 14px;">
+    Tu n'es pas à l'origine de cette demande ? Ignore ce message : ton mot de passe actuel reste
+    valable.
+  </p>
+</div>
+```
+
+**Vérifier** : demander un lien depuis « Mot de passe oublié ? » avec sa propre adresse, l'ouvrir, choisir un
+nouveau mot de passe, se déconnecter puis se reconnecter avec. Ouvrir ensuite le même lien une seconde
+fois : la page doit dire qu'il a expiré ou déjà été utilisé.
