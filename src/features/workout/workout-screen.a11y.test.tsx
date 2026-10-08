@@ -170,6 +170,19 @@ describe("WorkoutScreen : feuilles (modale, focus, clavier)", () => {
     expect(trigger).toHaveFocus();
   });
 
+  it("édite le libellé et la date au clavier, focus dans la feuille puis rendu à Échap", async () => {
+    const { user } = await renderLoaded();
+    const trigger = screen.getByRole("button", { name: "Modifier le libellé et la date" });
+    await user.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "Modifier la séance" });
+    await waitFor(() => expect(within(dialog).getByLabelText(/Libellé/)).toHaveFocus());
+    expect(await a11yViolations(dialog)).toEqual([]);
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
+  });
+
   it("rend le focus au bouton d'origine après un enchaînement recherche → création", async () => {
     const { user } = await renderLoaded();
     const add = screen.getByRole("button", { name: "+ Exercice" });

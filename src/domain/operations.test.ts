@@ -19,6 +19,8 @@ import {
   updateExerciseRef,
   updateRestDuration,
   updateSet,
+  updateWorkoutInfo,
+  isValidDate,
   type OperationResult,
 } from "./operations";
 import type { Workout, WorkoutItem } from "./workout";
@@ -298,5 +300,34 @@ describe("setExerciseMultiplier", () => {
 
   it("refuse un identifiant qui n'est pas un exercice", () => {
     expect(issueCodes(setExerciseMultiplier(base, "r", 2, T1))).toEqual(["item-not-found"]);
+  });
+});
+
+describe("updateWorkoutInfo", () => {
+  const base = workoutOf(ex("a"));
+
+  it("change le libellé et le jour, et met updatedAt à jour", () => {
+    const after = updateWorkoutInfo(base, { name: " Pecs ", date: "2026-09-30" }, T1);
+    expect(after).toMatchObject({ name: "Pecs", date: "2026-09-30", updatedAt: T1 });
+  });
+
+  it("un libellé vide retire le nom", () => {
+    const named = updateWorkoutInfo(base, { name: "Pecs", date: base.date }, T1);
+    expect(updateWorkoutInfo(named, { name: "  ", date: base.date }, T1).name).toBeUndefined();
+  });
+
+  it("laisse la séance intacte si rien ne change ou si la date n'existe pas", () => {
+    expect(updateWorkoutInfo(base, { name: "", date: base.date }, T1)).toBe(base);
+    expect(updateWorkoutInfo(base, { name: "x", date: "2026-02-31" }, T1)).toBe(base);
+    expect(updateWorkoutInfo(base, { name: "x", date: "" }, T1)).toBe(base);
+  });
+});
+
+describe("isValidDate", () => {
+  it("n'accepte que les jours qui existent", () => {
+    expect(isValidDate("2026-10-07")).toBe(true);
+    expect(isValidDate("2028-02-29")).toBe(true);
+    expect(isValidDate("2026-02-29")).toBe(false);
+    expect(isValidDate("07/10/2026")).toBe(false);
   });
 });

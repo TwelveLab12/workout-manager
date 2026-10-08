@@ -1,0 +1,107 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { isValidDate } from "@/domain/operations";
+
+interface SessionInfoFormProps {
+  /** Libellé actuel ; vide = titre par défaut de l'écran. */
+  name: string;
+  /** Jour actuel, `YYYY-MM-DD`. */
+  date: string;
+  /** Titre affiché quand le libellé est vide, repris en indice du champ. */
+  defaultName: string;
+  onSubmit: (value: { name: string; date: string }) => void;
+}
+
+/** Libellé et jour de la séance (l'heure n'est pas gardée : elle n'a pas de sens ici). */
+export function SessionInfoForm({
+  name: initialName,
+  date: initialDate,
+  defaultName,
+  onSubmit,
+}: SessionInfoFormProps) {
+  const [name, setName] = useState(initialName);
+  const [date, setDate] = useState(initialDate);
+  const [error, setError] = useState("");
+  const nameInput = useRef<HTMLInputElement>(null);
+  const dateInput = useRef<HTMLInputElement>(null);
+  useEffect(() => nameInput.current?.focus(), []);
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!isValidDate(date)) {
+      setError("Choisis une date valide.");
+      dateInput.current?.focus();
+      return;
+    }
+    onSubmit({ name, date });
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <SheetHeader>
+        <SheetTitle className="font-heading text-xl font-bold tracking-wide uppercase">
+          Modifier la séance
+        </SheetTitle>
+      </SheetHeader>
+      <div className="flex flex-col gap-4 px-4">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="session-name">
+            Libellé <span className="text-muted-foreground font-normal">(facultatif)</span>
+          </Label>
+          <Input
+            id="session-name"
+            ref={nameInput}
+            value={name}
+            maxLength={60}
+            autoComplete="off"
+            placeholder={defaultName}
+            onChange={(event) => setName(event.target.value)}
+            className="border-input h-12 text-base md:text-base"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="session-date">
+            Date <span className="text-muted-foreground font-normal">(obligatoire)</span>
+          </Label>
+          <Input
+            id="session-date"
+            ref={dateInput}
+            type="date"
+            aria-required="true"
+            value={date}
+            aria-invalid={error ? true : undefined}
+            aria-describedby="session-date-error"
+            onChange={(event) => {
+              setDate(event.target.value);
+              setError("");
+            }}
+            className="border-input h-12 text-base md:text-base"
+          />
+          <p
+            id="session-date-error"
+            role="alert"
+            className="text-destructive text-sm font-semibold empty:sr-only"
+          >
+            {error}
+          </p>
+        </div>
+      </div>
+      <SheetFooter className="grid grid-cols-2">
+        <SheetClose render={<Button type="button" variant="outline" className="h-12 text-base" />}>
+          Annuler
+        </SheetClose>
+        <Button
+          type="submit"
+          className="bg-primary text-primary-foreground h-12 text-base font-semibold"
+        >
+          Enregistrer
+        </Button>
+      </SheetFooter>
+    </form>
+  );
+}

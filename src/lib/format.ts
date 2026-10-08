@@ -22,12 +22,6 @@ export function formatClock(totalSeconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-/** Temps écoulé d'une séance : `0:42` (heures:minutes). */
-export function formatElapsed(fromIso: string, toIso: string): string {
-  const minutes = Math.max(0, Math.floor((Date.parse(toIso) - Date.parse(fromIso)) / 60_000));
-  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
-}
-
 /** Poids ou répétitions à la française : `62,5`. */
 export function formatNumber(value: number): string {
   return String(value).replace(".", ",");

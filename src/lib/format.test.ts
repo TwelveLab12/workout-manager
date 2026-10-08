@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatClock, formatElapsed, formatLongDate, formatNumber, toLocalDate } from "./format";
+import { formatClock, formatLongDate, formatNumber, toLocalDate } from "./format";
 
 describe("toLocalDate", () => {
   it("prend le jour local, pas le jour UTC", () => {
@@ -31,17 +31,6 @@ describe("formatClock", () => {
 
   it("ne descend pas sous zéro", () => {
     expect(formatClock(-3)).toBe("0:00");
-  });
-});
-
-describe("formatElapsed", () => {
-  it("affiche heures:minutes", () => {
-    expect(formatElapsed("2026-10-07T12:00:00.000Z", "2026-10-07T12:42:30.000Z")).toBe("0:42");
-    expect(formatElapsed("2026-10-07T12:00:00.000Z", "2026-10-07T13:05:00.000Z")).toBe("1:05");
-  });
-
-  it("reste à zéro si la fin précède le début", () => {
-    expect(formatElapsed("2026-10-07T12:00:00.000Z", "2026-10-07T11:00:00.000Z")).toBe("0:00");
   });
 });
 
