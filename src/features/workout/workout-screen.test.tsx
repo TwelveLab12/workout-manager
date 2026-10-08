@@ -468,6 +468,9 @@ describe("exercices et pauses", () => {
 
     expect(screen.getByRole("checkbox", { name: /2 éléments chargés/ })).not.toBeChecked();
     await user.click(await screen.findByRole("radio", { name: "Haltère" }));
+    // Une entité HTML n'est pas décodée dans une chaîne JS : elle s'afficherait telle quelle.
+    expect(screen.getByText(/le total s'affiche/)).toBeInTheDocument();
+    expect(screen.queryByText(/&apos;/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("checkbox", { name: /Deux haltères/ }));
     await user.click(screen.getByRole("button", { name: "Ajouter à la séance" }));
 

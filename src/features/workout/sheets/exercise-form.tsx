@@ -165,8 +165,8 @@ export function ExerciseForm({
             {equipment === "Haltère" ? "Deux haltères" : "2 éléments chargés"}
             <span className="text-muted-foreground block font-normal">
               {equipment === "Haltère"
-                ? "Le poids est noté par haltère, le total s&apos;affiche."
-                : "Haltères, poulies : le poids est noté par élément, le total s&apos;affiche."}
+                ? "Le poids est noté par haltère, le total s'affiche."
+                : "Haltères, poulies : le poids est noté par élément, le total s'affiche."}
             </span>
           </span>
         </label>
