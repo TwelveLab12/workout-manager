@@ -372,6 +372,26 @@ describe("exercices et pauses", () => {
     });
   });
 
+  it("compte double les séries d'un exercice unilatéral", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
+    expect(screen.getByRole("banner")).toHaveTextContent("1 série validée");
+
+    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Modifier l'exercice" }));
+    await user.click(await screen.findByRole("checkbox", { name: /Exercice unilatéral/ }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText(/Unilatéral : chaque série/)).toBeInTheDocument();
+    expect(screen.getByRole("banner")).toHaveTextContent("2 séries validées");
+    await waitFor(async () => {
+      const first = (await stored())?.items[0];
+      expect(first?.type === "exercise" && first.exercise.unilateral).toBe(true);
+    });
+  });
+
   it("n'offre que les enchaînements valides pour une nouvelle pause", async () => {
     const seeded = await seedToday();
     // Un troisième exercice crée un second enchaînement, encore libre.

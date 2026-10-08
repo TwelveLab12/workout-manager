@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { countItemsSets } from "@/domain/set-count";
 import type { Workout } from "@/domain/workout";
 import { BackupActions } from "@/features/backup/backup-actions";
 import { formatLongDate } from "@/lib/format";
@@ -18,7 +19,7 @@ export function historyEntries(workouts: readonly Workout[]): Workout[] {
 
 function summary(workout: Workout): string {
   const exercises = workout.items.filter((item) => item.type === "exercise");
-  const sets = exercises.reduce((total, item) => total + item.sets.length, 0);
+  const sets = countItemsSets(workout.items);
   const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
   return `${plural(exercises.length, "exercice")} · ${plural(sets, "série")}`;
 }

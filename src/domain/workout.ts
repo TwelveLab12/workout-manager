@@ -37,6 +37,8 @@ export interface ExerciseRef {
   weightStep?: number;
   /** Pause (s) entre deux séries de l'exercice ; absent = pas de chrono automatique (ADR 0014). */
   restSec?: number;
+  /** Exercice fait d'un côté puis de l'autre : chaque série compte pour deux (ADR 0016). */
+  unilateral?: boolean;
 }
 
 export interface ExerciseItem extends Syncable {

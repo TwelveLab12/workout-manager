@@ -47,6 +47,11 @@ export function ExerciseCard({
               Pause entre séries : {formatClock(exercise.exercise.restSec)}
             </p>
           )}
+          {exercise.exercise.unilateral && (
+            <p className="text-muted-foreground mt-0.5 text-sm">
+              Unilatéral : chaque série se fait à gauche puis à droite
+            </p>
+          )}
           {doubled && (
             <p className="text-muted-foreground mt-0.5 text-sm">
               Poids noté par élément, 2 chargés

@@ -21,6 +21,7 @@ import {
   updateSet,
 } from "@/domain/operations";
 import { restSlots } from "@/domain/rest-slots";
+import { countItemsSets } from "@/domain/set-count";
 import { restAfterSet } from "@/domain/set-rest";
 import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
 import { formatClock, formatLongDate } from "@/lib/format";
@@ -138,11 +139,7 @@ function WorkoutSession({
 
   const { workout, undo: undoState, rejected } = state;
   const ended = Boolean(workout.endedAt);
-  const doneSets = workout.items.reduce(
-    (total, item) =>
-      item.type === "exercise" ? total + item.sets.filter((set) => set.done).length : total,
-    0,
-  );
+  const doneSets = countItemsSets(workout.items, true);
 
   function open(next: SheetState) {
     if (sheet === null) {

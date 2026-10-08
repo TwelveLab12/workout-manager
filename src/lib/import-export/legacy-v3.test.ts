@@ -104,13 +104,14 @@ describe("convertLegacyExport", () => {
     expect(convertLegacyExport(legacy([]), makeId).skipped).toHaveLength(1);
   });
 
-  it("ne double pas la charge pour un exercice unilatéral (doubleReps)", () => {
+  it("convertit doubleReps en exercice unilatéral, sans doubler la charge", () => {
     const { workouts } = convertLegacyExport(
       legacy([row(1, "Curl", { doubleReps: true })]),
       makeId,
     );
     const item = workouts[0]?.items[0];
     expect(item?.type === "exercise" && item.sets[0]?.multiplier).toBe(1);
+    expect(item?.type === "exercise" && item.exercise.unilateral).toBe(true);
   });
 
   it("produit une sauvegarde acceptée par parseBackup", () => {
