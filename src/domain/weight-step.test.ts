@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stepWeight, weightStepOf } from "./weight-step";
+import { stepWeight, totalWeight, weightStepOf } from "./weight-step";
 
 describe("weightStepOf", () => {
   it("garde les pas historiques sans réglage", () => {
@@ -25,5 +25,13 @@ describe("stepWeight", () => {
 
   it("ne descend pas sous zéro", () => {
     expect(stepWeight(1, -1, 2.5)).toBe(0);
+  });
+});
+
+describe("totalWeight", () => {
+  it("multiplie le poids par élément par le nombre d'éléments chargés", () => {
+    expect(totalWeight({ weight: 22.5, multiplier: 2 })).toBe(45);
+    expect(totalWeight({ weight: 22.5, multiplier: 1 })).toBe(22.5);
+    expect(totalWeight({ weight: 1.25, multiplier: 2 })).toBe(2.5);
   });
 });

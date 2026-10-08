@@ -353,13 +353,19 @@ describe("exercices et pauses", () => {
     });
   });
 
-  it("active le ×2 sur toutes les séries de l'exercice", async () => {
+  it("charge 2 éléments : poids par élément et total affiché", async () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
     await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
-    await user.click(await screen.findByRole("button", { name: "Compter ×2" }));
-    expect(await screen.findByText("Reps ×2")).toBeInTheDocument();
+    await user.click(
+      await screen.findByRole("button", { name: "Charger 2 éléments (haltères, poulies)" }),
+    );
+    expect(await screen.findByText("Poids noté par élément, 2 chargés")).toBeInTheDocument();
+    expect(screen.getAllByText("200")).toHaveLength(2);
+    expect(screen.getByRole("group", { name: "Poids en kg, série 1 de Squat" })).toHaveTextContent(
+      "100",
+    );
     await waitFor(async () => {
       const first = (await stored())?.items[0];
       expect(first?.type === "exercise" && first.sets.map((s) => s.multiplier)).toEqual([2, 2]);

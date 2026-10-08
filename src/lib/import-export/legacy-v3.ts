@@ -114,7 +114,7 @@ function convertItems(
         reps: Math.round(toNumber(row.reps)),
         weight: toNumber(row.weight),
         unit: "kg",
-        multiplier: row.doubleReps || row.doubleWeight ? 2 : 1,
+        multiplier: row.doubleWeight ? 2 : 1,
         done: true,
       })),
     };

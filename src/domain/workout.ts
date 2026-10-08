@@ -19,7 +19,10 @@ export interface WorkoutSet {
   reps: number;
   weight: number;
   unit: WeightUnit;
-  /** ×2 : charge ou répétitions comptées pour deux (haltères, un bras puis l'autre). */
+  /**
+   * Nombre d'éléments chargés (haltères, poulies) : `weight` est le poids **par élément**, la
+   * charge totale en est le produit (`totalWeight`).
+   */
   multiplier: 1 | 2;
   done: boolean;
   /** Pause (s) après cette série, qui l'emporte sur celle de l'exercice (ADR 0014). */
