@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { authErrorMessage } from "./auth-error-message";
 import { PasswordField, ShowPasswordToggle } from "./password-field";
@@ -14,11 +14,14 @@ export function SetPasswordSection({
   hasPassword,
   email,
   onSet,
+  recovery = false,
 }: {
   hasPassword: boolean;
   /** Identifiant du compte, donné aux gestionnaires de mots de passe avec le nouveau mot de passe. */
   email: string | null;
   onSet: (password: string) => Promise<void>;
+  /** Arrivé par un lien de réinitialisation : un seul champ à remplir, aucun repli. */
+  recovery?: boolean;
 }) {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -31,6 +34,11 @@ export function SetPasswordSection({
   const [open, setOpen] = useState(!hasPassword);
   const [done, setDone] = useState("");
   const first = useRef<HTMLInputElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  // Le lien ouvert amène ici : le focus va au titre pour dire où l'on est (une seule fois, à l'arrivée).
+  useEffect(() => {
+    if (recovery) title.current?.focus();
+  }, [recovery]);
   const second = useRef<HTMLInputElement>(null);
 
   async function submit() {
@@ -127,12 +135,37 @@ export function SetPasswordSection({
       >
         {busy
           ? "Enregistrement…"
-          : hasPassword
-            ? "Changer le mot de passe"
-            : "Définir le mot de passe"}
+          : recovery
+            ? "Enregistrer le nouveau mot de passe"
+            : hasPassword
+              ? "Changer le mot de passe"
+              : "Définir le mot de passe"}
       </Button>
     </form>
   );
+
+  if (recovery) {
+    return (
+      <section
+        aria-labelledby="password-title"
+        className="border-primary flex flex-col gap-3 rounded-2xl border-2 p-3.5"
+      >
+        <h2
+          id="password-title"
+          ref={title}
+          tabIndex={-1}
+          className="font-heading text-xl font-bold outline-offset-4"
+        >
+          Choisis un nouveau mot de passe
+        </h2>
+        <p>
+          Tu es connecté grâce au lien reçu. Choisis un nouveau mot de passe pour te reconnecter
+          ensuite.
+        </p>
+        {form}
+      </section>
+    );
+  }
 
   return (
     <section

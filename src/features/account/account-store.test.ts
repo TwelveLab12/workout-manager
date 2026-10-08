@@ -349,3 +349,50 @@ describe("mot de passe", () => {
     expect(hasPassword()).toBe(true);
   });
 });
+
+describe("mot de passe oublié", () => {
+  it("demande le lien en retirant les blancs autour de l'adresse", async () => {
+    const { store, auth } = await setup();
+    await store.requestPasswordReset("  alice@exemple.fr ");
+    expect(auth?.calls).toContain("requestPasswordReset:alice@exemple.fr");
+  });
+
+  it("arrivé par un lien de réinitialisation : connecté, avec le nouveau mot de passe à choisir", async () => {
+    const auth = new FakeAuthService(ALICE);
+    auth.linkResult = "recovery";
+    const { store } = await setup({ auth });
+    await waitFor(store, "signed-in");
+    const state = store.getState();
+    expect(state.status === "signed-in" && state.recovery).toBe(true);
+    await store.setPassword("une phrase longue");
+    const done = store.getState();
+    expect(done.status === "signed-in" && done.recovery).toBeUndefined();
+    expect(done.status === "signed-in" && done.user.hasPassword).toBe(true);
+    await until(() => {
+      const next = store.getState();
+      return next.status === "signed-in" && next.sync.status === "idle";
+    });
+    const after = store.getState();
+    expect(after.status === "signed-in" && after.recovery).toBeUndefined();
+  });
+
+  it("garde la réinitialisation à faire même quand l'accord est attendu", async () => {
+    const auth = new FakeAuthService(ALICE);
+    auth.linkResult = "recovery";
+    const { store } = await setup({ auth, seed: [workout(W1)] });
+    await waitFor(store, "consent");
+    const state = store.getState();
+    expect(state.status === "consent" && state.recovery).toBe(true);
+  });
+
+  it("dit une fois qu'un lien a expiré, sans session", async () => {
+    const auth = new FakeAuthService(null);
+    auth.linkResult = "link-expired";
+    const { store } = await setup({ auth });
+    await waitFor(store, "signed-out");
+    expect(store.getState()).toEqual({ status: "signed-out", notice: "link-expired" });
+    auth.emit(null);
+    await idle(30);
+    expect(store.getState()).toEqual({ status: "signed-out" });
+  });
+});

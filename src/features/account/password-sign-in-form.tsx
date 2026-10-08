@@ -11,8 +11,10 @@ import { EMAIL } from "./validation";
 /** Connexion courante : adresse e-mail et mot de passe. Le lien par e-mail reste proposé à côté. */
 export function PasswordSignInForm({
   onSignIn,
+  onForgot,
 }: {
   onSignIn: (email: string, password: string) => Promise<void>;
+  onForgot: () => void;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -91,6 +93,13 @@ export function PasswordSignInForm({
         describedBy={errorField === "password" ? "login-error" : undefined}
       />
       <ShowPasswordToggle checked={visible} onChange={setVisible} />
+      <button
+        type="button"
+        onClick={onForgot}
+        className="text-primary min-h-12 self-start py-2 text-left font-semibold underline"
+      >
+        Mot de passe oublié ?
+      </button>
       {/* Annoncée (role="alert") : le focus revient sur le champ, mais l'erreur peut concerner l'un ou l'autre. */}
       <p
         id="login-error"

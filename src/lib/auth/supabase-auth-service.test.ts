@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AppSupabaseClient } from "@/lib/supabase/client";
 import { AuthError } from "./auth-service";
-import { SupabaseAuthService } from "./supabase-auth-service";
+import { readLinkResult, SupabaseAuthService } from "./supabase-auth-service";
 
 const REDIRECT = "https://workout.brunoschvartz.dev/compte";
 const session = { user: { id: "u1", email: "bruno@exemple.fr", hasPassword: false } };
@@ -178,5 +178,57 @@ describe("SupabaseAuthService : mot de passe", () => {
       const thrown = await attempt().catch((e: unknown) => e);
       expect((thrown as AuthError).code).toBe(code);
     }
+  });
+});
+
+describe("SupabaseAuthService : mot de passe oublié", () => {
+  it("demande un lien qui ramène sur la page du compte", async () => {
+    const resetPasswordForEmail = vi.fn().mockResolvedValue({ data: {}, error: null });
+    const { service } = fakeClient({ resetPasswordForEmail });
+    await service.requestPasswordReset("bruno@exemple.fr");
+    expect(resetPasswordForEmail).toHaveBeenCalledWith("bruno@exemple.fr", {
+      redirectTo: REDIRECT,
+    });
+  });
+
+  it("traduit un refus du fournisseur", async () => {
+    const { service } = fakeClient({
+      resetPasswordForEmail: vi
+        .fn()
+        .mockResolvedValue({ data: {}, error: { message: "x", status: 429 } }),
+    });
+    const thrown = await service.requestPasswordReset("a@b.fr").catch((e: unknown) => e);
+    expect((thrown as AuthError).code).toBe("rate-limited");
+  });
+});
+
+describe("readLinkResult", () => {
+  const at = (hash: string, search = "") => readLinkResult({ hash, search });
+
+  it("reconnaît un lien de réinitialisation valide", () => {
+    expect(at("#access_token=abc&type=recovery&expires_in=3600")).toBe("recovery");
+  });
+
+  it.each([
+    "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid",
+    "#error_code=otp_expired",
+  ])("reconnaît un lien expiré ou déjà utilisé : %s", (hash) => {
+    expect(at(hash)).toBe("link-expired");
+  });
+
+  it("ne confond pas avec une connexion par lien magique ou une page ordinaire", () => {
+    expect(at("#access_token=abc&type=magiclink")).toBeNull();
+    expect(at("")).toBeNull();
+  });
+
+  it("n'a pas de lien de réinitialisation sans jeton", () => {
+    expect(at("#type=recovery")).toBeNull();
+  });
+});
+
+describe("SupabaseAuthService : résultat du lien", () => {
+  it("se lit une seule fois", () => {
+    const { service } = fakeClient();
+    expect(service.takeLinkResult()).toBeNull();
   });
 });

@@ -17,10 +17,21 @@ export type AccountState =
   /** Le projet n'est pas configuré : l'application reste entièrement locale. */
   | { status: "unavailable" }
   | { status: "loading" }
-  | { status: "signed-out" }
+  | {
+      status: "signed-out";
+      /** Le lien ouvert pour arriver ici ne marche plus : à dire une fois. */
+      notice?: "link-expired";
+    }
   /** Connecté, mais l'appareil contient des séances : rien ne part avant l'accord. */
-  | { status: "consent"; user: AuthUser; localCount: number; otherAccount: boolean }
-  | { status: "signed-in"; user: AuthUser; sync: SyncState };
+  | {
+      status: "consent";
+      user: AuthUser;
+      localCount: number;
+      otherAccount: boolean;
+      /** Arrivé par un lien de réinitialisation : le nouveau mot de passe reste à choisir. */
+      recovery?: boolean;
+    }
+  | { status: "signed-in"; user: AuthUser; sync: SyncState; recovery?: boolean };
 
 export interface AccountStoreDeps {
   /** `null` quand le projet n'est pas configuré. */
@@ -48,6 +59,10 @@ export class AccountStore {
   private currentUserId: string | null = null;
   /** Le compte connecté, à jour (le mot de passe défini ne relance pas la synchro). */
   private currentUser: AuthUser | null = null;
+  /** Arrivé par un lien de réinitialisation et pas encore de nouveau mot de passe. */
+  private recovery = false;
+  /** Le lien ouvert ne marche plus ; consommé par le premier état « déconnecté ». */
+  private linkExpired = false;
   /** Invalide une résolution de session en cours quand une plus récente arrive. */
   private generation = 0;
 
@@ -74,6 +89,9 @@ export class AccountStore {
     const { auth } = this.deps;
     if (!auth) return () => undefined;
     let stopped = false;
+    const linkResult = auth.takeLinkResult();
+    this.recovery = linkResult === "recovery";
+    this.linkExpired = linkResult === "link-expired";
     const stopListening = auth.onChange((session) => {
       if (!stopped) void this.apply(session);
     });
@@ -97,8 +115,11 @@ export class AccountStore {
     if (!session) {
       this.currentUserId = null;
       this.currentUser = null;
+      this.recovery = false;
       this.stopRuntime();
-      this.setState({ status: "signed-out" });
+      const notice = this.linkExpired ? ({ notice: "link-expired" } as const) : {};
+      this.linkExpired = false;
+      this.setState({ status: "signed-out", ...notice });
       return;
     }
     const { user } = session;
@@ -121,6 +142,7 @@ export class AccountStore {
         user,
         localCount: check.localCount,
         otherAccount: check.otherAccount,
+        ...(this.recovery ? { recovery: true } : {}),
       });
       return;
     }
@@ -143,6 +165,7 @@ export class AccountStore {
         status: "signed-in",
         user: this.currentUser ?? user,
         sync: runtime.controller.getState(),
+        ...(this.recovery ? { recovery: true } : {}),
       });
     this.stopRuntimeSubscription = runtime.controller.subscribe(publish);
     publish();
@@ -173,11 +196,17 @@ export class AccountStore {
     const user = this.currentUser;
     if (!user) return;
     this.currentUser = { ...user, hasPassword: true };
-    if (this.state.status === "signed-in") {
-      this.setState({ ...this.state, user: this.currentUser });
-    } else if (this.state.status === "consent") {
-      this.setState({ ...this.state, user: this.currentUser });
+    // Le nouveau mot de passe est choisi : la réinitialisation est terminée.
+    this.recovery = false;
+    if (this.state.status === "signed-in" || this.state.status === "consent") {
+      const { recovery: _recovery, ...rest } = this.state;
+      this.setState({ ...rest, user: this.currentUser });
     }
+  };
+
+  /** Envoie un lien pour choisir un nouveau mot de passe ; ne dit pas si l'adresse a un compte. */
+  requestPasswordReset = async (email: string): Promise<void> => {
+    await this.requireAuth().requestPasswordReset(email.trim());
   };
 
   /** Répond à la question « envoyer les séances de cet appareil ? » puis met la synchro en marche. */
