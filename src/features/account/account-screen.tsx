@@ -38,6 +38,7 @@ export function AccountScreen() {
   }, [state]);
   // Le message de fin d'action ne concerne que l'écran de connexion qui suit.
   const [recoveryNotice, setRecoveryNotice] = useState("");
+
   const visibleNotice =
     state.status === "signed-out"
       ? state.notice === "link-expired"
@@ -68,7 +69,14 @@ export function AccountScreen() {
               hasPassword={false}
               email={state.user.email}
               onSet={async (password) => {
-                await store!.setPassword(password);
+                // La section disparaît au succès : le focus va au titre de ce qui reste (comme les autres actions).
+                moveFocus.current = true;
+                try {
+                  await store!.setPassword(password);
+                } catch (error) {
+                  moveFocus.current = false;
+                  throw error;
+                }
                 setRecoveryNotice("Mot de passe modifié. Tu es connecté.");
               }}
             />
@@ -203,6 +211,8 @@ export function AccountScreen() {
                   className="h-auto min-h-12 py-2 text-base whitespace-normal"
                   onClick={() => {
                     moveFocus.current = true;
+                    // Le message de fin de réinitialisation ne survit pas à une déconnexion.
+                    setRecoveryNotice("");
                     void store!
                       .signOut()
                       .then(() =>
@@ -217,11 +227,14 @@ export function AccountScreen() {
                 </Button>
               </div>
             </section>
-            <SetPasswordSection
-              hasPassword={current.user.hasPassword === true}
-              email={current.user.email}
-              onSet={(password) => store!.setPassword(password)}
-            />
+            {/* Pendant la réinitialisation, la section de tête s'en charge : un seul formulaire (identifiants uniques). */}
+            {!current.recovery && (
+              <SetPasswordSection
+                hasPassword={current.user.hasPassword === true}
+                email={current.user.email}
+                onSet={(password) => store!.setPassword(password)}
+              />
+            )}
             <section
               aria-labelledby="danger-title"
               className="border-destructive flex flex-col gap-3 rounded-2xl border p-3.5"

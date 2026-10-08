@@ -490,6 +490,8 @@ describe("mot de passe oublié", () => {
     await user.click(screen.getByRole("button", { name: "Enregistrer le nouveau mot de passe" }));
 
     expect(await screen.findByText("Mot de passe modifié. Tu es connecté.")).toBeInTheDocument();
+    // Le focus suit le contenu : la section a disparu, il va au titre de la page du compte.
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Connecté" })).toHaveFocus());
     expect(auth.calls).toEqual(["setPassword:une phrase longue"]);
     await waitFor(() =>
       expect(

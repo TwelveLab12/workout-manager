@@ -386,6 +386,10 @@ describe("AccountScreen : mot de passe oublié (accessibilité)", () => {
     const levels = screen.getAllByRole("heading").map((h) => Number(h.tagName[1]));
     expect(levels.filter((l) => l === 1)).toHaveLength(1);
     expect(levels.every((level, i) => i === 0 || level <= (levels[i - 1] ?? 0) + 1)).toBe(true);
+    // Un seul formulaire de mot de passe, donc des identifiants uniques.
+    const ids = [...container.querySelectorAll("[id]")].map((element) => element.id);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+    expect(screen.getAllByLabelText("Nouveau mot de passe")).toHaveLength(1);
   });
 
   it("lien expiré : message dans la région d'état, aucune violation", async () => {

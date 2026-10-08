@@ -39,7 +39,12 @@ export function ConsentPrompt({
 
   return (
     <section aria-labelledby="consent-title" className="flex flex-col gap-3">
-      <h2 id="consent-title" className="font-heading text-xl font-bold">
+      <h2
+        id="consent-title"
+        tabIndex={-1}
+        data-account-focus
+        className="font-heading text-xl font-bold outline-offset-4"
+      >
         Que faire des séances de cet appareil ?
       </h2>
       <p>
