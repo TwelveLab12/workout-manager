@@ -44,6 +44,34 @@ describe("useRestTimer", () => {
     expect(onFinish).not.toHaveBeenCalled();
   });
 
+  it("fige le temps restant en pause, puis repart de ce reste à la reprise", () => {
+    const onFinish = vi.fn();
+    const { result } = renderHook(() => useRestTimer(onFinish));
+    act(() => result.current.start("r1", 60));
+    act(() => void vi.advanceTimersByTime(20_000));
+    act(() => result.current.pause());
+    expect(result.current).toMatchObject({ runningId: "r1", paused: true, remaining: 40 });
+
+    act(() => void vi.advanceTimersByTime(120_000));
+    expect(result.current).toMatchObject({ runningId: "r1", paused: true, remaining: 40 });
+    expect(onFinish).not.toHaveBeenCalled();
+
+    act(() => result.current.resume());
+    expect(result.current.paused).toBe(false);
+    act(() => void vi.advanceTimersByTime(10_000));
+    expect(result.current.remaining).toBe(30);
+    act(() => void vi.advanceTimersByTime(31_000));
+    expect(onFinish).toHaveBeenCalledTimes(1);
+  });
+
+  it("se réinitialise : stop efface le chrono, y compris en pause", () => {
+    const { result } = renderHook(() => useRestTimer());
+    act(() => result.current.start("r1", 60));
+    act(() => result.current.pause());
+    act(() => result.current.stop());
+    expect(result.current).toMatchObject({ runningId: null, paused: false, remaining: 0 });
+  });
+
   it("ne garde qu'un chrono : en lancer un second remplace le premier", () => {
     const { result } = renderHook(() => useRestTimer());
     act(() => result.current.start("r1", 60));

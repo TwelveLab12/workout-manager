@@ -92,7 +92,7 @@ export function SetRow({
       </button>
       <div
         className={cn(
-          "bg-card relative grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-center gap-2",
+          "bg-card relative grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-start gap-2",
           !dragging && "motion-safe:transition-transform motion-safe:duration-200",
         )}
         style={{ transform: `translateX(${offset}px)` }}
@@ -122,7 +122,7 @@ export function SetRow({
             className={set.done ? "bg-success-muted" : undefined}
           />
           {set.multiplier === 2 && (
-            <p className="text-muted-foreground text-center text-xs">
+            <p className="text-muted-foreground h-4 text-center text-xs leading-4">
               Total <b className="tabular-nums">{formatNumber(totalWeight(set))}</b> {set.unit}
             </p>
           )}
@@ -133,7 +133,7 @@ export function SetRow({
           aria-label={`Valider la ${where}`}
           onClick={() => onChange({ done: !set.done })}
           className={cn(
-            "grid size-11 place-items-center justify-self-end rounded-[10px] border-2 text-lg",
+            "mt-0.5 grid size-11 place-items-center justify-self-end rounded-[10px] border-2 text-lg",
             set.done
               ? "border-success bg-success text-success-foreground"
               : "border-input bg-card text-transparent",

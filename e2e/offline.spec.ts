@@ -90,7 +90,7 @@ test.describe("hors ligne", () => {
     await context.setOffline(true);
     // Navigation interne : sans réseau, la requête client échoue et Next recharge la page, que le
     // worker sert depuis son précache.
-    await page.getByRole("button", { name: "Plus d'actions" }).click();
+    await page.getByRole("button", { name: "Menu de l'application" }).click();
     await page.getByRole("link", { name: "Historique des séances" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Historique" })).toBeVisible();
 
