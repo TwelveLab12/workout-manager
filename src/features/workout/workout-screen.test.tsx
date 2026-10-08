@@ -310,6 +310,45 @@ describe("exercices et pauses", () => {
     });
   });
 
+  it("lance la pause de l'exercice en validant une série, sauf la dernière", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Modifier l'exercice" }));
+    await user.click(await screen.findByRole("radio", { name: "1:30" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(await screen.findByText("Pause entre séries : 1:30")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
+    const stop = await screen.findByRole("button", { name: "Stop la pause après la série 1" });
+    expect(stop.parentElement).toHaveTextContent("1:30");
+    await user.click(stop);
+    expect(screen.queryByRole("button", { name: /Stop la pause après/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Valider la série 2 de Squat" }));
+    expect(screen.queryByRole("button", { name: /Stop la pause après/ })).not.toBeInTheDocument();
+  });
+
+  it("règle la pause d'une seule série, qui l'emporte sur celle de l'exercice", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Actions de la série 1 de Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Pause après cette série" }));
+    const dialog = await sheet();
+    await user.click(within(dialog).getByRole("button", { name: "Ajouter 15 secondes" }));
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+
+    await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
+    const stop = await screen.findByRole("button", { name: "Stop la pause après la série 1" });
+    expect(stop.parentElement).toHaveTextContent("1:45");
+    await waitFor(async () => {
+      const first = (await stored())?.items[0];
+      expect(first?.type === "exercise" && first.sets[0]?.restSec).toBe(105);
+    });
+  });
+
   it("active le ×2 sur toutes les séries de l'exercice", async () => {
     await seedToday();
     const user = await renderToday();

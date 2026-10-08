@@ -1,6 +1,8 @@
+import { Fragment } from "react";
 import type { ExerciseItem, WorkoutSet } from "@/domain/workout";
 import { Button } from "@/components/ui/button";
 import { weightStepOf } from "@/domain/weight-step";
+import { formatClock } from "@/lib/format";
 import { SetRow } from "./set-row";
 
 interface ExerciseCardProps {
@@ -11,6 +13,9 @@ interface ExerciseCardProps {
   onAddSet: () => void;
   onDuplicateLast: () => void;
   onMenu: () => void;
+  /** Série dont la pause tourne, avec son temps restant. */
+  setRest: { setId: string; remaining: number } | null;
+  onStopSetRest: () => void;
 }
 
 export function ExerciseCard({
@@ -21,6 +26,8 @@ export function ExerciseCard({
   onAddSet,
   onDuplicateLast,
   onMenu,
+  setRest,
+  onStopSetRest,
 }: ExerciseCardProps) {
   const { name, equipment, description } = exercise.exercise;
   const { sets } = exercise;
@@ -35,6 +42,11 @@ export function ExerciseCard({
         <div className="min-w-0">
           <h2 className="font-heading text-2xl leading-tight font-bold break-words">{name}</h2>
           {description && <p className="text-muted-foreground mt-0.5 text-sm">{description}</p>}
+          {exercise.exercise.restSec && (
+            <p className="text-muted-foreground mt-0.5 text-sm">
+              Pause entre séries : {formatClock(exercise.exercise.restSec)}
+            </p>
+          )}
           {doubled && <p className="sr-only">Répétitions comptées ×2</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -73,16 +85,34 @@ export function ExerciseCard({
           </p>
         ) : (
           sets.map((set, index) => (
-            <SetRow
-              key={set.id}
-              exerciseName={name}
-              set={set}
-              weightStep={weightStep}
-              index={index}
-              onChange={(patch) => onChangeSet(set.id, patch)}
-              onMenu={() => onSetMenu(set.id)}
-              onDelete={() => onDeleteSet(set.id)}
-            />
+            <Fragment key={set.id}>
+              <SetRow
+                exerciseName={name}
+                set={set}
+                weightStep={weightStep}
+                index={index}
+                onChange={(patch) => onChangeSet(set.id, patch)}
+                onMenu={() => onSetMenu(set.id)}
+                onDelete={() => onDeleteSet(set.id)}
+              />
+              {setRest?.setId === set.id && (
+                <div className="bg-accent border-primary flex items-center justify-between gap-2 rounded-[10px] border py-1 pr-1 pl-3.5">
+                  <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                    Repos
+                  </span>
+                  <b className="font-heading text-primary text-xl font-semibold tabular-nums">
+                    {formatClock(setRest.remaining)}
+                  </b>
+                  <button
+                    type="button"
+                    onClick={onStopSetRest}
+                    className="bg-primary text-primary-foreground h-11 rounded-full px-3.5 font-semibold"
+                  >
+                    Stop <span className="sr-only">la pause après la série {index + 1}</span>
+                  </button>
+                </div>
+              )}
+            </Fragment>
           ))
         )}
       </div>

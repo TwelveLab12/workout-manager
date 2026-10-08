@@ -21,6 +21,7 @@ const setSchema = z.object({
   unit: z.enum(["kg", "lb"]),
   multiplier: z.union([z.literal(1), z.literal(2)]),
   done: z.boolean(),
+  restSec: z.number().int().positive().optional(),
 });
 
 const itemSchema = z.discriminatedUnion("type", [
@@ -32,6 +33,7 @@ const itemSchema = z.discriminatedUnion("type", [
       equipment: z.string().optional(),
       description: z.string().optional(),
       weightStep: z.number().positive().optional(),
+      restSec: z.number().int().positive().optional(),
     }),
     sets: z.array(setSchema),
   }),
