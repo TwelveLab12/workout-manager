@@ -297,3 +297,17 @@ pnpm exec prettier --write src/lib/supabase/database.types.ts
 - Table Editor : la table `workouts` doit afficher « RLS enabled ».
 - Éditeur SQL : `select policyname, cmd from pg_policies where tablename = 'workouts';` doit
   renvoyer quatre politiques (select, insert, update, delete).
+
+## Connexion par mot de passe
+
+Après l'inscription par lien, la connexion courante se fait par adresse et mot de passe (ADR
+[0018](adr/0018-connexion-par-mot-de-passe.md)). Réglages dans le tableau de bord, **Authentication** :
+
+| Réglage                         | Valeur                                  | Pourquoi                                                                                        |
+| ------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Providers › Email               | activé, **Confirm email** oui           | Le compte se confirme par le lien reçu ; le mot de passe se définit ensuite, une fois connecté. |
+| Sign In / Providers › Password  | **Minimum password length** : 8 ou plus | L'application exige 8 caractères ; le serveur ne doit pas accepter moins.                       |
+| Prevent use of leaked passwords | activé si l'offre le permet             | Refuse les mots de passe connus d'une fuite (le message « déjà divulgué » s'affiche alors).     |
+
+L'application n'envoie jamais le mot de passe ailleurs qu'à Supabase, et ne le stocke pas. L'indicateur
+« mot de passe défini » (`user_metadata.has_password`) n'est qu'une aide d'interface.
