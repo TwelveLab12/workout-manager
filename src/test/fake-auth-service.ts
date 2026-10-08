@@ -1,5 +1,6 @@
 import {
   AuthError,
+  type LinkResult,
   type AuthErrorCode,
   type AuthService,
   type AuthSession,
@@ -11,6 +12,8 @@ export class FakeAuthService implements AuthService {
   session: AuthSession | null;
   readonly calls: string[] = [];
   failWith: AuthErrorCode | null = null;
+  /** Le résultat du lien « ouvert » pour arriver sur la page (voir `takeLinkResult`). */
+  linkResult: LinkResult | null = null;
   retryAfterSeconds: number | undefined;
   private readonly listeners = new Set<(session: AuthSession | null) => void>();
 
@@ -62,6 +65,18 @@ export class FakeAuthService implements AuthService {
     this.maybeFail();
     if (this.session) this.emit({ ...this.session.user, hasPassword: true });
     return Promise.resolve();
+  }
+
+  requestPasswordReset(email: string) {
+    this.calls.push(`requestPasswordReset:${email}`);
+    this.maybeFail();
+    return Promise.resolve();
+  }
+
+  takeLinkResult() {
+    const result = this.linkResult;
+    this.linkResult = null;
+    return result;
   }
 
   signOut() {

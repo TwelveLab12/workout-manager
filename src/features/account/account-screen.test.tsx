@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { ALICE, createAccountFixture, workout } from "@/test/account-fixture";
+import { FakeAuthService } from "@/test/fake-auth-service";
 import { AccountProvider } from "./account-provider";
 import { AccountScreen } from "./account-screen";
 import { SyncStatusLine } from "./sync-status-line";
@@ -438,5 +439,75 @@ describe("définir un mot de passe", () => {
     expect(
       screen.queryByRole("heading", { name: "Définis un mot de passe" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("mot de passe oublié", () => {
+  it("envoie le lien, sans dire si l'adresse a un compte, et permet de revenir", async () => {
+    const { user, auth } = await renderAccount({ form: "password" });
+    await user.click(await screen.findByRole("button", { name: "Mot de passe oublié ?" }));
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
+    await user.click(screen.getByRole("button", { name: "Envoyer le lien de réinitialisation" }));
+
+    const note = await screen.findByText(/Si un compte existe pour alice@exemple.fr/);
+    expect(note.closest('[role="status"]')).not.toBeNull();
+    expect(auth?.calls).toEqual(["requestPasswordReset:alice@exemple.fr"]);
+    await user.click(screen.getByRole("button", { name: "Retour à la connexion" }));
+    expect(await screen.findByLabelText("Mot de passe")).toBeInTheDocument();
+  });
+
+  it("refuse une adresse invalide sans interroger le serveur", async () => {
+    const { user, auth } = await renderAccount({ form: "password" });
+    await user.click(await screen.findByRole("button", { name: "Mot de passe oublié ?" }));
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "pas-une-adresse");
+    await user.click(screen.getByRole("button", { name: "Envoyer le lien de réinitialisation" }));
+    expect(await screen.findByText(/adresse e-mail valide/)).toHaveAttribute("role", "alert");
+    expect(screen.getByLabelText("Adresse e-mail")).toHaveFocus();
+    expect(auth?.calls).toEqual([]);
+  });
+
+  it("dit pourquoi l'envoi échoue", async () => {
+    const { user, auth } = await renderAccount({ form: "password" });
+    if (auth) auth.failWith = "rate-limited";
+    await user.click(await screen.findByRole("button", { name: "Mot de passe oublié ?" }));
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
+    await user.click(screen.getByRole("button", { name: "Envoyer le lien de réinitialisation" }));
+    expect(await screen.findByText(/limite d'envoi d'e-mails/)).toBeInTheDocument();
+  });
+
+  it("arrivé par le lien : propose de choisir un nouveau mot de passe, puis confirme", async () => {
+    const auth = new FakeAuthService(ALICE);
+    auth.linkResult = "recovery";
+    const { user } = await renderAccount({ auth, form: "password" });
+    const heading = await screen.findByRole("heading", {
+      level: 2,
+      name: "Choisis un nouveau mot de passe",
+    });
+    await waitFor(() => expect(heading).toHaveFocus());
+
+    await user.type(screen.getByLabelText("Nouveau mot de passe"), "une phrase longue");
+    await user.type(screen.getByLabelText("Confirme le mot de passe"), "une phrase longue");
+    await user.click(screen.getByRole("button", { name: "Enregistrer le nouveau mot de passe" }));
+
+    expect(await screen.findByText("Mot de passe modifié. Tu es connecté.")).toBeInTheDocument();
+    // Le focus suit le contenu : la section a disparu, il va au titre de la page du compte.
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Connecté" })).toHaveFocus());
+    expect(auth.calls).toEqual(["setPassword:une phrase longue"]);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("heading", { name: "Choisis un nouveau mot de passe" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "Mot de passe" })).toBeInTheDocument();
+  });
+
+  it("lien expiré : le dit et propose tout de suite d'en demander un nouveau", async () => {
+    const auth = new FakeAuthService(null);
+    auth.linkResult = "link-expired";
+    await renderAccount({ auth, form: "password" });
+    expect(await screen.findByText(/Ce lien a expiré ou a déjà été utilisé/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Envoyer le lien de réinitialisation" }),
+    ).toBeInTheDocument();
   });
 });

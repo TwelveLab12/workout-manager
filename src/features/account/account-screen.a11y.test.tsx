@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { a11yViolations } from "@/test/a11y";
 import { ALICE, createAccountFixture, workout } from "@/test/account-fixture";
+import { FakeAuthService } from "@/test/fake-auth-service";
 import { AccountProvider } from "./account-provider";
 import { AccountScreen } from "./account-screen";
 
@@ -353,5 +354,50 @@ describe("AccountScreen : mot de passe (accessibilité)", () => {
     const username = container.querySelector<HTMLInputElement>('input[name="username"]');
     expect(username?.value).toBe("alice@exemple.fr");
     expect(username).toHaveAttribute("autocomplete", "username");
+  });
+});
+
+describe("AccountScreen : mot de passe oublié (accessibilité)", () => {
+  it("formulaire : champ étiqueté, aide reliée, aucune violation, focus sur le champ à l'ouverture", async () => {
+    const { container, user } = await renderAccount({ form: "password" });
+    await user.click(await screen.findByRole("button", { name: "Mot de passe oublié ?" }));
+    const field = await screen.findByLabelText("Adresse e-mail");
+    expect(field).toHaveFocus();
+    expect(field.getAttribute("aria-describedby")).toContain("forgot-email-help");
+    expect(await a11yViolations(container)).toEqual([]);
+  });
+
+  it("envoi : le focus va à la confirmation, lue dans une région d'état", async () => {
+    const { container, user } = await renderAccount({ form: "password" });
+    await user.click(await screen.findByRole("button", { name: "Mot de passe oublié ?" }));
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
+    await user.click(screen.getByRole("button", { name: "Envoyer le lien de réinitialisation" }));
+    const note = await screen.findByText(/Si un compte existe pour/);
+    await waitFor(() => expect(note).toHaveFocus());
+    expect(await a11yViolations(container)).toEqual([]);
+  });
+
+  it("arrivée par le lien : titre sans saut de niveau, aucune violation", async () => {
+    const auth = new FakeAuthService(ALICE);
+    auth.linkResult = "recovery";
+    const { container } = await renderAccount({ auth, form: "password" });
+    await screen.findByRole("heading", { level: 2, name: "Choisis un nouveau mot de passe" });
+    expect(await a11yViolations(container)).toEqual([]);
+    const levels = screen.getAllByRole("heading").map((h) => Number(h.tagName[1]));
+    expect(levels.filter((l) => l === 1)).toHaveLength(1);
+    expect(levels.every((level, i) => i === 0 || level <= (levels[i - 1] ?? 0) + 1)).toBe(true);
+    // Un seul formulaire de mot de passe, donc des identifiants uniques.
+    const ids = [...container.querySelectorAll("[id]")].map((element) => element.id);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+    expect(screen.getAllByLabelText("Nouveau mot de passe")).toHaveLength(1);
+  });
+
+  it("lien expiré : message dans la région d'état, aucune violation", async () => {
+    const auth = new FakeAuthService(null);
+    auth.linkResult = "link-expired";
+    const { container } = await renderAccount({ auth, form: "password" });
+    const notice = await screen.findByText(/Ce lien a expiré/);
+    expect(notice.closest('[role="status"]')).not.toBeNull();
+    expect(await a11yViolations(container)).toEqual([]);
   });
 });

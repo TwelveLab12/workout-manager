@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConsentPrompt } from "./consent-prompt";
 import { DeleteAccountSheet } from "./delete-account-sheet";
+import { ForgotPasswordForm } from "./forgot-password-form";
 import { PasswordSignInForm } from "./password-sign-in-form";
 import { SetPasswordSection } from "./set-password-section";
 import { SignInForm } from "./sign-in-form";
@@ -34,9 +35,16 @@ export function AccountScreen() {
       heading.focus();
       moveFocus.current = false;
     }
-  }, [state.status]);
+  }, [state]);
   // Le message de fin d'action ne concerne que l'écran de connexion qui suit.
-  const visibleNotice = state.status === "signed-out" ? notice : "";
+  const [recoveryNotice, setRecoveryNotice] = useState("");
+
+  const visibleNotice =
+    state.status === "signed-out"
+      ? state.notice === "link-expired"
+        ? "Ce lien a expiré ou a déjà été utilisé. Demande-en un nouveau avec « Mot de passe oublié ? »."
+        : notice
+      : recoveryNotice;
 
   return (
     <>
@@ -54,7 +62,27 @@ export function AccountScreen() {
         <div role="status" className="font-semibold not-empty:mb-6">
           {visibleNotice}
         </div>
-        <div className="flex flex-col gap-6">{renderState(state)}</div>
+        <div className="flex flex-col gap-6">
+          {(state.status === "signed-in" || state.status === "consent") && state.recovery && (
+            <SetPasswordSection
+              recovery
+              hasPassword={false}
+              email={state.user.email}
+              onSet={async (password) => {
+                // La section disparaît au succès : le focus va au titre de ce qui reste (comme les autres actions).
+                moveFocus.current = true;
+                try {
+                  await store!.setPassword(password);
+                } catch (error) {
+                  moveFocus.current = false;
+                  throw error;
+                }
+                setRecoveryNotice("Mot de passe modifié. Tu es connecté.");
+              }}
+            />
+          )}
+          {renderState(state)}
+        </div>
       </main>
     </>
   );
@@ -106,6 +134,8 @@ export function AccountScreen() {
               </p>
             </div>
             <SignedOutForms
+              expiredLink={current.notice === "link-expired"}
+              onForgot={(email) => store!.requestPasswordReset(email)}
               onSignIn={(email, password) => store!.signInWithPassword(email, password)}
               onSendLink={(email) => store!.signInWithEmail(email)}
             />
@@ -181,6 +211,8 @@ export function AccountScreen() {
                   className="h-auto min-h-12 py-2 text-base whitespace-normal"
                   onClick={() => {
                     moveFocus.current = true;
+                    // Le message de fin de réinitialisation ne survit pas à une déconnexion.
+                    setRecoveryNotice("");
                     void store!
                       .signOut()
                       .then(() =>
@@ -195,11 +227,14 @@ export function AccountScreen() {
                 </Button>
               </div>
             </section>
-            <SetPasswordSection
-              hasPassword={current.user.hasPassword === true}
-              email={current.user.email}
-              onSet={(password) => store!.setPassword(password)}
-            />
+            {/* Pendant la réinitialisation, la section de tête s'en charge : un seul formulaire (identifiants uniques). */}
+            {!current.recovery && (
+              <SetPasswordSection
+                hasPassword={current.user.hasPassword === true}
+                email={current.user.email}
+                onSet={(password) => store!.setPassword(password)}
+              />
+            )}
             <section
               aria-labelledby="danger-title"
               className="border-destructive flex flex-col gap-3 rounded-2xl border p-3.5"
@@ -257,24 +292,35 @@ function technicalDetail(error: unknown): string {
 function SignedOutForms({
   onSignIn,
   onSendLink,
+  onForgot,
+  expiredLink,
 }: {
   onSignIn: (email: string, password: string) => Promise<void>;
   onSendLink: (email: string) => Promise<void>;
+  onForgot: (email: string) => Promise<void>;
+  /** Le lien ouvert ne marche plus : on propose tout de suite d'en demander un nouveau. */
+  expiredLink: boolean;
 }) {
-  const [mode, setMode] = useState<"password" | "link">("password");
+  const [mode, setMode] = useState<"password" | "link" | "forgot">(
+    expiredLink ? "forgot" : "password",
+  );
   const switched = useRef(false);
   useEffect(() => {
     if (!switched.current) return;
-    document.getElementById(mode === "password" ? "login-email" : "account-email")?.focus();
+    const id = { password: "login-email", link: "account-email", forgot: "forgot-email" }[mode];
+    document.getElementById(id)?.focus();
   }, [mode]);
-  function switchTo(next: "password" | "link") {
+  function switchTo(next: "password" | "link" | "forgot") {
     switched.current = true;
     setMode(next);
   }
 
+  if (mode === "forgot") {
+    return <ForgotPasswordForm onSend={onForgot} onBack={() => switchTo("password")} />;
+  }
   return mode === "password" ? (
     <>
-      <PasswordSignInForm onSignIn={onSignIn} />
+      <PasswordSignInForm onSignIn={onSignIn} onForgot={() => switchTo("forgot")} />
       <div className="border-border flex flex-col gap-3 border-t pt-4">
         <p>Première visite, ou pas encore de mot de passe ?</p>
         <Button

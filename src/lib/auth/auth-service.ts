@@ -33,6 +33,13 @@ export type AuthErrorCode =
   | "same-password"
   | "unknown";
 
+/** Ce que le lien reçu par e-mail a produit à l'ouverture de la page (lu une seule fois, voir `takeLinkResult`). */
+export type LinkResult =
+  /** Lien de réinitialisation valide : une session est ouverte, il reste à choisir un nouveau mot de passe. */
+  | "recovery"
+  /** Lien expiré, déjà utilisé ou invalide. */
+  | "link-expired";
+
 export class AuthError extends Error {
   readonly code: AuthErrorCode;
   /** Pour `cooldown` : secondes à attendre avant de redemander un lien. */
@@ -64,6 +71,16 @@ export interface AuthService {
   signInWithPassword(email: string, password: string): Promise<void>;
   /** Définit ou change le mot de passe du compte connecté. */
   setPassword(password: string): Promise<void>;
+  /**
+   * Envoie un lien de réinitialisation du mot de passe. Réussit de la même façon que l'adresse ait un
+   * compte ou non : on ne révèle pas quelles adresses sont inscrites.
+   */
+  requestPasswordReset(email: string): Promise<void>;
+  /**
+   * Le résultat du lien ouvert pour arriver sur cette page, ou `null`. Il faut le lire au démarrage : le
+   * fournisseur efface l'adresse du lien aussitôt qu'il l'a traité. Rend `null` aux appels suivants.
+   */
+  takeLinkResult(): LinkResult | null;
   signOut(): Promise<void>;
   /** Supprime le compte et ses données en ligne ; les séances locales restent sur l'appareil. */
   deleteAccount(): Promise<void>;

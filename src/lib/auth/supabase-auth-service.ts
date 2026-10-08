@@ -1,6 +1,6 @@
 import type { Session } from "@supabase/supabase-js";
 import type { AppSupabaseClient } from "@/lib/supabase/client";
-import { AuthError, type AuthService, type AuthSession } from "./auth-service";
+import { AuthError, type AuthService, type AuthSession, type LinkResult } from "./auth-service";
 
 function toSession(session: Session | null): AuthSession | null {
   if (!session) return null;
@@ -48,6 +48,17 @@ function toAuthError(error: ProviderError): AuthError {
   return new AuthError("unknown", error.message, { cause: error });
 }
 
+/**
+ * Ce que l'adresse de la page dit du lien qui vient de l'ouvrir. Supabase place le résultat dans le
+ * fragment (`#access_token=…&type=recovery`, ou `#error=…&error_code=otp_expired`), puis l'efface.
+ */
+export function readLinkResult(location: Pick<Location, "hash" | "search">): LinkResult | null {
+  const params = new URLSearchParams(location.hash.replace(/^#/, "") || location.search);
+  if (params.get("error") || params.get("error_code")) return "link-expired";
+  if (params.get("type") === "recovery" && params.get("access_token")) return "recovery";
+  return null;
+}
+
 /** Supabase Auth, sous l'identité du client du navigateur (ADR 0011). */
 export class SupabaseAuthService implements AuthService {
   private readonly client: AppSupabaseClient;
@@ -57,6 +68,23 @@ export class SupabaseAuthService implements AuthService {
   constructor(client: AppSupabaseClient, redirectTo: () => string) {
     this.client = client;
     this.redirectTo = redirectTo;
+    // Avant que le client ait fini de traiter (et d'effacer) l'adresse : il le fait de façon asynchrone.
+    this.linkResult = typeof window === "undefined" ? null : readLinkResult(window.location);
+  }
+
+  private linkResult: LinkResult | null;
+
+  takeLinkResult(): LinkResult | null {
+    const result = this.linkResult;
+    this.linkResult = null;
+    return result;
+  }
+
+  async requestPasswordReset(email: string): Promise<void> {
+    const { error } = await this.client.auth.resetPasswordForEmail(email, {
+      redirectTo: this.redirectTo(),
+    });
+    if (error) throw toAuthError(error);
   }
 
   async getSession(): Promise<AuthSession | null> {
