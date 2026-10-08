@@ -93,8 +93,55 @@ Trois limites distinctes donnent des refus qui se ressemblent :
 | Requêtes par adresse IP | 30 par tranche de 5 minutes                                     | « La limite d'envoi d'e-mails est atteinte… »                   |
 
 L'expéditeur par défaut ne sert qu'à essayer : il n'envoie qu'aux membres de l'équipe du projet et
-plafonne le projet entier. Pour un usage régulier, configurer un SMTP personnel (Authentication ›
-SMTP Settings, suivi dans #41). Le message reçu est modifiable (Authentication › Email Templates).
+plafonne le projet entier. Pour un usage régulier, utiliser un SMTP personnel (section suivante). Le
+message reçu est modifiable (Authentication › Email Templates).
+
+### Expéditeur personnel : Resend
+
+Le projet envoie ses liens de connexion par [Resend](https://resend.com), depuis
+`noreply@brunoschvartz.dev`. Aucun code de l'application n'est concerné : c'est Supabase qui envoie,
+en SMTP. Le paquet `resend` n'est donc pas une dépendance.
+
+**1. Domaine, dans Resend (Domains › Add Domain)**
+
+| Réglage            | Valeur                                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Name               | `brunoschvartz.dev`                                                                                           |
+| Region             | Ireland (`eu-west-1`), proche des utilisateurs, côté RGPD                                                     |
+| Custom Return-Path | `send` (valeur par défaut : le SPF et le MX de Resend vivent sur `send.`, le domaine racine n'est pas touché) |
+| Tracking           | suivi des clics **et** des ouvertures désactivés (voir ci-dessous)                                            |
+
+Le suivi des clics réécrit chaque lien par une adresse intermédiaire : il peut casser un lien magique
+ou le faire classer en indésirable. Le suivi des ouvertures est peu fiable et sans intérêt ici.
+
+Les enregistrements DNS (DKIM, SPF et MX sur `send`, DMARC facultatif) sont créés par la configuration
+automatique de Resend, branchée sur Cloudflare, qui gère les DNS du domaine. Le domaine doit afficher
+**Verified** avant tout envoi. Ne pas ajouter de MX sur le domaine racine.
+
+**2. SMTP, dans Supabase (Authentication › Emails › SMTP Settings)** : activer _Enable custom SMTP_.
+
+| Champ                     | Valeur                                                             |
+| ------------------------- | ------------------------------------------------------------------ |
+| Sender email address      | `noreply@brunoschvartz.dev`                                        |
+| Sender name               | `Workout Manager`                                                  |
+| Host                      | `smtp.resend.com`                                                  |
+| Port number               | `465`                                                              |
+| Minimum interval per user | `60` secondes                                                      |
+| Username                  | `resend`                                                           |
+| Password                  | une clé d'API Resend (Resend › API keys), collée **ici seulement** |
+
+La clé d'API est un secret : elle ne va ni dans le dépôt, ni dans `.env.local`, ni dans Vercel (rien dans
+l'application ne la lit). Une clé limitée à l'envoi (_Sending access_) et restreinte au domaine suffit ;
+en cas de fuite, la révoquer dans Resend et coller la nouvelle dans Supabase.
+
+**3. Limite horaire** : avec un SMTP personnel, Supabase retient 30 e-mails par heure pour le projet.
+Authentication › Rate Limits permet de la relever ; le plan gratuit de Resend borne de toute façon
+l'envoi (vérifier le quota actuel sur la page tarifs de Resend).
+
+**4. Vérifier** : demander un lien depuis `/compte` avec sa propre adresse (pas un alias `+1`). S'il
+n'arrive pas, lire Resend › Logs (le message est-il parti ?) puis Supabase › Authentication › Audit Logs
+(l'envoi a-t-il été tenté ?). Un lien reçu doit ouvrir `https://workout.brunoschvartz.dev/compte` et
+connecter, sans passer par une adresse de suivi.
 
 **Ne pas contourner la limite avec un alias** (`nom+1@exemple.fr`) : c'est une autre adresse pour
 Supabase, donc un **autre compte**, vide, sans les séances du premier. Un compte créé ainsi par erreur se
