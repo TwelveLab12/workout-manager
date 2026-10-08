@@ -19,19 +19,24 @@ export function PasswordSignInForm({
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Le champ en cause : seul lui est déclaré invalide et relié au message.
+  const [errorField, setErrorField] = useState<"email" | "password" | null>(null);
   const emailInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
 
   async function submit() {
     if (busy) return;
     setError("");
+    setErrorField(null);
     if (!EMAIL.test(email.trim())) {
       setError("Saisis une adresse e-mail valide, par exemple nom@exemple.fr.");
+      setErrorField("email");
       emailInput.current?.focus();
       return;
     }
     if (!password) {
       setError("Saisis ton mot de passe.");
+      setErrorField("password");
       passwordInput.current?.focus();
       return;
     }
@@ -40,6 +45,7 @@ export function PasswordSignInForm({
       await onSignIn(email, password);
     } catch (failure) {
       setError(authErrorMessage(failure));
+      setErrorField("password");
       passwordInput.current?.focus();
     } finally {
       setBusy(false);
@@ -67,6 +73,8 @@ export function PasswordSignInForm({
           autoCapitalize="none"
           spellCheck={false}
           aria-required="true"
+          aria-invalid={errorField === "email" ? true : undefined}
+          aria-describedby={errorField === "email" ? "login-error" : undefined}
           onChange={(event) => setEmail(event.target.value)}
           className="border-input h-12 text-base md:text-base"
         />
@@ -79,15 +87,15 @@ export function PasswordSignInForm({
         onChange={setPassword}
         autoComplete="current-password"
         visible={visible}
-        invalid={Boolean(error)}
-        describedBy="login-error"
+        invalid={errorField === "password"}
+        describedBy={errorField === "password" ? "login-error" : undefined}
       />
       <ShowPasswordToggle checked={visible} onChange={setVisible} />
       {/* Annoncée (role="alert") : le focus revient sur le champ, mais l'erreur peut concerner l'un ou l'autre. */}
       <p
         id="login-error"
         role="alert"
-        className="text-destructive text-sm font-semibold empty:hidden"
+        className="text-destructive text-sm font-semibold empty:-mt-3"
       >
         {error}
       </p>

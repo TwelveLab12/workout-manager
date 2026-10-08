@@ -313,4 +313,45 @@ describe("AccountScreen : mot de passe (accessibilité)", () => {
     expect(await screen.findByLabelText("Mot de passe")).toBeInTheDocument();
     expect(screen.getByLabelText("Adresse e-mail")).toHaveFocus();
   });
+
+  it("l'erreur d'adresse est reliée au champ adresse, pas au mot de passe", async () => {
+    const { user } = await renderAccount({ form: "password" });
+    await user.click(await screen.findByRole("button", { name: "Me connecter" }));
+    const email = await screen.findByLabelText("Adresse e-mail");
+    expect(email).toHaveFocus();
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(email.getAttribute("aria-describedby")).toBe("login-error");
+    expect(screen.getByLabelText("Mot de passe")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("définir le mot de passe : seul le champ en cause est invalide, et le focus ne se perd pas ensuite", async () => {
+    const { user } = await renderAccount({ user: ALICE });
+    await user.type(await screen.findByLabelText("Nouveau mot de passe"), "une phrase longue");
+    await user.type(screen.getByLabelText("Confirme le mot de passe"), "une autre phrase");
+    await user.click(screen.getByRole("button", { name: "Définir le mot de passe" }));
+    await screen.findByText(/sont différents/);
+    expect(screen.getByLabelText("Confirme le mot de passe")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByLabelText("Nouveau mot de passe")).not.toHaveAttribute("aria-invalid");
+
+    await user.clear(screen.getByLabelText("Confirme le mot de passe"));
+    await user.type(screen.getByLabelText("Confirme le mot de passe"), "une phrase longue");
+    const submit = screen.getByRole("button", { name: "Définir le mot de passe" });
+    await user.click(submit);
+    await screen.findByText(/Mot de passe enregistré/);
+    // Le formulaire n'est pas remonté : le bouton garde le focus (il change seulement de libellé).
+    const same = await screen.findByRole("button", { name: "Changer le mot de passe" });
+    expect(same).toBe(submit);
+    expect(same).toHaveFocus();
+  });
+
+  it("donne l'adresse du compte aux gestionnaires de mots de passe à la définition", async () => {
+    const { container } = await renderAccount({ user: ALICE });
+    await screen.findByLabelText("Nouveau mot de passe");
+    const username = container.querySelector<HTMLInputElement>('input[name="username"]');
+    expect(username?.value).toBe("alice@exemple.fr");
+    expect(username).toHaveAttribute("autocomplete", "username");
+  });
 });

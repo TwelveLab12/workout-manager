@@ -12,9 +12,12 @@ import { MIN_PASSWORD_LENGTH } from "./validation";
  */
 export function SetPasswordSection({
   hasPassword,
+  email,
   onSet,
 }: {
   hasPassword: boolean;
+  /** Identifiant du compte, donné aux gestionnaires de mots de passe avec le nouveau mot de passe. */
+  email: string | null;
   onSet: (password: string) => Promise<void>;
 }) {
   const [password, setPassword] = useState("");
@@ -22,6 +25,10 @@ export function SetPasswordSection({
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [errorField, setErrorField] = useState<"password" | "confirmation" | null>(null);
+  // Ouvert tant qu'il n'y a pas de mot de passe ; l'état est gardé ici pour que le formulaire ne soit jamais
+  // remonté quand le mot de passe vient d'être défini (le focus resterait sinon sur un bouton disparu).
+  const [open, setOpen] = useState(!hasPassword);
   const [done, setDone] = useState("");
   const first = useRef<HTMLInputElement>(null);
   const second = useRef<HTMLInputElement>(null);
@@ -29,14 +36,17 @@ export function SetPasswordSection({
   async function submit() {
     if (busy) return;
     setError("");
+    setErrorField(null);
     setDone("");
     if (password.length < MIN_PASSWORD_LENGTH) {
       setError(`Choisis un mot de passe d'au moins ${MIN_PASSWORD_LENGTH} caractères.`);
+      setErrorField("password");
       first.current?.focus();
       return;
     }
     if (password !== confirmation) {
       setError("Les deux mots de passe sont différents. Saisis-les à nouveau.");
+      setErrorField("confirmation");
       second.current?.focus();
       return;
     }
@@ -50,6 +60,7 @@ export function SetPasswordSection({
       );
     } catch (failure) {
       setError(authErrorMessage(failure));
+      setErrorField("password");
       first.current?.focus();
     } finally {
       setBusy(false);
@@ -65,7 +76,15 @@ export function SetPasswordSection({
         void submit();
       }}
     >
-      {/* Le formulaire seul ne porte pas l'identifiant du compte : les gestionnaires de mots de passe s'en servent. */}
+      {/* Identifiant du compte, invisible : les gestionnaires de mots de passe y associent le nouveau mot de passe. */}
+      <input
+        type="text"
+        name="username"
+        autoComplete="username"
+        value={email ?? ""}
+        readOnly
+        hidden
+      />
       <PasswordField
         id="new-password"
         ref={first}
@@ -74,8 +93,8 @@ export function SetPasswordSection({
         onChange={setPassword}
         autoComplete="new-password"
         visible={visible}
-        invalid={Boolean(error)}
-        describedBy="new-password-help new-password-error"
+        invalid={errorField === "password"}
+        describedBy={`new-password-help${errorField === "password" ? " new-password-error" : ""}`}
       />
       <p id="new-password-help" className="text-muted-foreground -mt-1.5 text-sm">
         Au moins {MIN_PASSWORD_LENGTH} caractères ; une phrase longue est plus sûre qu&apos;un mot
@@ -89,14 +108,14 @@ export function SetPasswordSection({
         onChange={setConfirmation}
         autoComplete="new-password"
         visible={visible}
-        invalid={Boolean(error)}
-        describedBy="new-password-error"
+        invalid={errorField === "confirmation"}
+        describedBy={errorField === "confirmation" ? "new-password-error" : undefined}
       />
       <ShowPasswordToggle checked={visible} onChange={setVisible} />
       <p
         id="new-password-error"
         role="alert"
-        className="text-destructive text-sm font-semibold empty:hidden"
+        className="text-destructive text-sm font-semibold empty:-mt-3"
       >
         {error}
       </p>
@@ -123,28 +142,20 @@ export function SetPasswordSection({
       <h2 id="password-title" className="font-heading text-xl font-bold">
         {hasPassword ? "Mot de passe" : "Définis un mot de passe"}
       </h2>
-      <div role="status" className="font-semibold empty:hidden">
+      <div role="status" className="font-semibold empty:-mt-3">
         {done}
       </div>
-      {hasPassword ? (
-        <>
-          <p>Un mot de passe est défini : tu te connectes avec ton adresse et ce mot de passe.</p>
-          <details>
-            <summary className="flex min-h-12 cursor-pointer items-center font-semibold">
-              Changer le mot de passe
-            </summary>
-            <div className="pt-2">{form}</div>
-          </details>
-        </>
-      ) : (
-        <>
-          <p>
-            Pour te reconnecter sans attendre un e-mail à chaque fois, définis un mot de passe.
-            C&apos;est facultatif : le lien de connexion reste possible.
-          </p>
-          {form}
-        </>
-      )}
+      <p>
+        {hasPassword
+          ? "Un mot de passe est défini : tu te connectes avec ton adresse et ce mot de passe."
+          : "Pour te reconnecter sans attendre un e-mail à chaque fois, définis un mot de passe. C'est facultatif : le lien de connexion reste possible."}
+      </p>
+      <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+        <summary className="flex min-h-12 cursor-pointer items-center font-semibold">
+          {hasPassword ? "Changer le mot de passe" : "Définir le mot de passe"}
+        </summary>
+        <div className="pt-2">{form}</div>
+      </details>
     </section>
   );
 }

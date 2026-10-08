@@ -197,6 +197,7 @@ export function AccountScreen() {
             </section>
             <SetPasswordSection
               hasPassword={current.user.hasPassword === true}
+              email={current.user.email}
               onSet={(password) => store!.setPassword(password)}
             />
             <section
