@@ -46,6 +46,24 @@ export class FakeAuthService implements AuthService {
     return Promise.resolve();
   }
 
+  signInWithPassword(email: string, password: string) {
+    this.calls.push(`signInWithPassword:${email}`);
+    this.maybeFail();
+    this.emit({
+      id: "11111111-1111-4111-8111-111111111111",
+      email,
+      hasPassword: password.length > 0,
+    });
+    return Promise.resolve();
+  }
+
+  setPassword(password: string) {
+    this.calls.push(`setPassword:${password}`);
+    this.maybeFail();
+    if (this.session) this.emit({ ...this.session.user, hasPassword: true });
+    return Promise.resolve();
+  }
+
   signOut() {
     this.calls.push("signOut");
     this.maybeFail();

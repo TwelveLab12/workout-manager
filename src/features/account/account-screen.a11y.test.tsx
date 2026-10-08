@@ -12,8 +12,11 @@ afterEach(() => {
   for (const close of closers.splice(0)) close();
 });
 
-async function renderAccount(options: Parameters<typeof createAccountFixture>[0] = {}) {
-  const fixture = createAccountFixture(options);
+async function renderAccount(
+  options: Parameters<typeof createAccountFixture>[0] & { form?: "link" | "password" } = {},
+) {
+  const { form = "link", ...fixtureOptions } = options;
+  const fixture = createAccountFixture(fixtureOptions);
   closers.push(fixture.close);
   await fixture.seed();
   const user = userEvent.setup();
@@ -22,6 +25,12 @@ async function renderAccount(options: Parameters<typeof createAccountFixture>[0]
       <AccountScreen />
     </AccountProvider>,
   );
+  const signedOut = !fixtureOptions.user && fixtureOptions.auth !== null;
+  if (signedOut && form === "link") {
+    await user.click(
+      await screen.findByRole("button", { name: "Créer un compte ou recevoir un lien" }),
+    );
+  }
   return { ...fixture, user, ...view };
 }
 
@@ -100,6 +109,9 @@ describe("AccountScreen : clavier et focus", () => {
   it("parcourt la page dans l'ordre du DOM : lien de l'en-tête, champ, puis bouton", async () => {
     const { user } = await renderAccount();
     const field = await screen.findByLabelText("Adresse e-mail");
+    // Le changement de formulaire a posé le focus dans le champ : on repart du début de la page.
+    expect(field).toHaveFocus();
+    (document.activeElement as HTMLElement).blur();
     await user.tab();
     expect(screen.getByRole("link", { name: "Séance du jour" })).toHaveFocus();
     await user.tab();
@@ -253,5 +265,52 @@ describe("AccountScreen : le focus suit le contenu", () => {
     auth?.emit(ALICE);
     await screen.findByRole("heading", { level: 2, name: "Connecté" });
     expect(screen.queryByText(/Tu es déconnecté/)).not.toBeInTheDocument();
+  });
+});
+
+describe("AccountScreen : mot de passe (accessibilité)", () => {
+  it("connexion par mot de passe : champs étiquetés, autocomplete, aucune violation", async () => {
+    const { container } = await renderAccount({ form: "password" });
+    const email = await screen.findByLabelText("Adresse e-mail");
+    const password = screen.getByLabelText("Mot de passe");
+    expect(email).toHaveAttribute("autocomplete", "username");
+    expect(password).toHaveAttribute("autocomplete", "current-password");
+    expect(await a11yViolations(container)).toEqual([]);
+  });
+
+  it("connexion par mot de passe en erreur : annoncée et sans violation", async () => {
+    const { container, user } = await renderAccount({ form: "password" });
+    await user.click(await screen.findByRole("button", { name: "Me connecter" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("adresse e-mail valide");
+    expect(await a11yViolations(container)).toEqual([]);
+  });
+
+  it("définir le mot de passe : champs en new-password, erreur reliée, aucune violation", async () => {
+    const { container, user } = await renderAccount({ user: ALICE });
+    const field = await screen.findByLabelText("Nouveau mot de passe");
+    expect(field).toHaveAttribute("autocomplete", "new-password");
+    expect(screen.getByLabelText("Confirme le mot de passe")).toHaveAttribute(
+      "autocomplete",
+      "new-password",
+    );
+    await user.click(screen.getByRole("button", { name: "Définir le mot de passe" }));
+    await screen.findByText(/au moins 8 caractères\./);
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field.getAttribute("aria-describedby")).toContain("new-password-error");
+    expect(await a11yViolations(container)).toEqual([]);
+  });
+
+  it("bascule entre mot de passe et lien en posant le focus sur le premier champ", async () => {
+    const { user } = await renderAccount({ form: "password" });
+    await user.click(
+      await screen.findByRole("button", { name: "Créer un compte ou recevoir un lien" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Recevoir un lien de connexion" }),
+    ).toBeVisible();
+    expect(screen.getByLabelText("Adresse e-mail")).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Me connecter avec mon mot de passe" }));
+    expect(await screen.findByLabelText("Mot de passe")).toBeInTheDocument();
+    expect(screen.getByLabelText("Adresse e-mail")).toHaveFocus();
   });
 });
