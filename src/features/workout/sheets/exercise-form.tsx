@@ -6,7 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import type { ExerciseRef } from "@/domain/workout";
+import { WEIGHT_STEPS, weightStepOf } from "@/domain/weight-step";
+import type { ExerciseRef, WeightUnit } from "@/domain/workout";
+import { formatNumber } from "@/lib/format";
 import { Chip } from "../chip";
 import { EQUIPMENT } from "../exercise-catalog";
 
@@ -14,14 +16,23 @@ interface ExerciseFormProps {
   title: string;
   submitLabel: string;
   initial: ExerciseRef;
+  /** Unité des séries de l'exercice, qui détermine les pas de poids proposés. */
+  unit?: WeightUnit;
   onSubmit: (exercise: ExerciseRef) => void;
 }
 
 /** Nom, équipement et description : sert à modifier un exercice et à en créer un nouveau. */
-export function ExerciseForm({ title, submitLabel, initial, onSubmit }: ExerciseFormProps) {
+export function ExerciseForm({
+  title,
+  submitLabel,
+  initial,
+  unit = "kg",
+  onSubmit,
+}: ExerciseFormProps) {
   const [name, setName] = useState(initial.name);
   const [equipment, setEquipment] = useState(initial.equipment ?? "");
   const [description, setDescription] = useState(initial.description ?? "");
+  const [weightStep, setWeightStep] = useState(weightStepOf(initial, unit));
   const [error, setError] = useState("");
   const nameInput = useRef<HTMLInputElement>(null);
 
@@ -51,6 +62,8 @@ export function ExerciseForm({ title, submitLabel, initial, onSubmit }: Exercise
       name: trimmed,
       equipment: equipment || undefined,
       description: description.trim() || undefined,
+      // Le pas par défaut n'est pas écrit : l'exercice garde ainsi le réglage global futur.
+      weightStep: weightStep === weightStepOf({ name: "" }, unit) ? undefined : weightStep,
     });
   }
 
@@ -101,6 +114,24 @@ export function ExerciseForm({ title, submitLabel, initial, onSubmit }: Exercise
                 {option || "Aucun"}
               </Chip>
             ))}
+          </div>
+        </fieldset>
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1.5 text-sm font-medium">Pas du poids ({unit})</legend>
+          <div className="flex flex-wrap gap-2">
+            {[...new Set([...WEIGHT_STEPS[unit], weightStepOf(initial, unit)])]
+              .sort((a, b) => a - b)
+              .map((step) => (
+                <Chip
+                  key={step}
+                  name="weight-step"
+                  value={String(step)}
+                  checked={weightStep === step}
+                  onChange={() => setWeightStep(step)}
+                >
+                  {formatNumber(step)}
+                </Chip>
+              ))}
           </div>
         </fieldset>
         <div className="flex flex-col gap-1.5">

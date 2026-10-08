@@ -1,5 +1,6 @@
 import type { ExerciseItem, WorkoutSet } from "@/domain/workout";
 import { Button } from "@/components/ui/button";
+import { weightStepOf } from "@/domain/weight-step";
 import { SetRow } from "./set-row";
 
 interface ExerciseCardProps {
@@ -26,6 +27,7 @@ export function ExerciseCard({
   // Le ×2 se règle par exercice : toutes les séries le portent.
   const doubled = sets.length > 0 && sets.every((set) => set.multiplier === 2);
   const unit = sets[0]?.unit ?? "kg";
+  const weightStep = weightStepOf(exercise.exercise, unit);
 
   return (
     <article className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-3.5">
@@ -75,6 +77,7 @@ export function ExerciseCard({
               key={set.id}
               exerciseName={name}
               set={set}
+              weightStep={weightStep}
               index={index}
               onChange={(patch) => onChangeSet(set.id, patch)}
               onMenu={() => onSetMenu(set.id)}

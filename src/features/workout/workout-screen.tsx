@@ -337,6 +337,7 @@ function WorkoutSession({
             title="Modifier l'exercice"
             submitLabel="Enregistrer"
             initial={exercise.exercise}
+            unit={exercise.sets[0]?.unit}
             onSubmit={(next) => {
               apply((w) => updateExerciseRef(w, exercise.id, next, isoNow()), "Exercice modifié");
               setSheet(null);
