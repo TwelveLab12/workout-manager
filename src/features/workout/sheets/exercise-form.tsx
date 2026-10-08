@@ -6,12 +6,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { MAX_PULLEYS, stepCablePosition } from "@/domain/cable";
 import { SET_REST_PRESETS } from "@/domain/set-rest";
 import { WEIGHT_STEPS, weightStepOf } from "@/domain/weight-step";
 import type { ExerciseRef, WeightUnit } from "@/domain/workout";
 import { formatClock, formatNumber } from "@/lib/format";
 import { Chip } from "../chip";
 import { EQUIPMENT } from "../exercise-catalog";
+import { Stepper } from "../stepper";
 
 interface ExerciseFormProps {
   title: string;
@@ -36,6 +38,10 @@ export function ExerciseForm({
   const [weightStep, setWeightStep] = useState(weightStepOf(initial, unit));
   const [restSec, setRestSec] = useState(initial.restSec);
   const [unilateral, setUnilateral] = useState(initial.unilateral ?? false);
+  const [pulleys, setPulleys] = useState<(number | undefined)[]>(
+    initial.cablePositions ?? [undefined],
+  );
+  const [cableMax, setCableMax] = useState(initial.cableMax ? String(initial.cableMax) : "");
   const [error, setError] = useState("");
   const nameInput = useRef<HTMLInputElement>(null);
 
@@ -67,6 +73,12 @@ export function ExerciseForm({
       description: description.trim() || undefined,
       restSec,
       unilateral: unilateral || undefined,
+      ...(equipment === "Poulie" && pulleys.every((position) => position !== undefined)
+        ? {
+            cablePositions: pulleys as number[],
+            cableMax: Number(cableMax) > 0 ? Math.round(Number(cableMax)) : undefined,
+          }
+        : {}),
       // Le pas par défaut n'est pas écrit : l'exercice garde ainsi le réglage global futur.
       weightStep: weightStep === weightStepOf({ name: "" }, unit) ? undefined : weightStep,
     });
@@ -139,6 +151,61 @@ export function ExerciseForm({
               ))}
           </div>
         </fieldset>
+        {equipment === "Poulie" && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1.5 text-sm font-medium">
+              Réglage de la poulie{" "}
+              <span className="text-muted-foreground font-normal">(facultatif)</span>
+            </legend>
+            {pulleys.map((position, index) => {
+              const label = pulleys.length > 1 ? `Poulie ${index + 1}` : "Position de la poulie";
+              return (
+                <Stepper
+                  key={index}
+                  label={label}
+                  value={position === undefined ? "—" : String(position)}
+                  onStep={(direction) =>
+                    setPulleys((current) =>
+                      current.map((value, i) =>
+                        i === index
+                          ? stepCablePosition(value, direction, Number(cableMax) || undefined)
+                          : value,
+                      ),
+                    )
+                  }
+                />
+              );
+            })}
+            <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={pulleys.length === MAX_PULLEYS}
+                onChange={(event) =>
+                  setPulleys((current) =>
+                    event.target.checked ? [current[0], current[0]] : [current[0]],
+                  )
+                }
+                className="accent-primary size-6 shrink-0"
+              />
+              Deux poulies réglées
+            </label>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="cable-max">
+                Nombre de crans de la machine{" "}
+                <span className="text-muted-foreground font-normal">(facultatif)</span>
+              </Label>
+              <Input
+                id="cable-max"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                value={cableMax}
+                onChange={(event) => setCableMax(event.target.value)}
+                className="border-input h-12 text-base md:text-base"
+              />
+            </div>
+          </fieldset>
+        )}
         <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
           <input
             type="checkbox"

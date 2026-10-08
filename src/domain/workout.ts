@@ -39,6 +39,10 @@ export interface ExerciseRef {
   restSec?: number;
   /** Exercice fait d'un côté puis de l'autre : chaque série compte pour deux (ADR 0016). */
   unilateral?: boolean;
+  /** Cran de chaque poulie (1 ou 2), à partir de 1 ; réglage de la machine, pas de la série (ADR 0017). */
+  cablePositions?: number[];
+  /** Nombre de crans de la machine, pour borner le réglage ; absent = pas de limite. */
+  cableMax?: number;
 }
 
 export interface ExerciseItem extends Syncable {

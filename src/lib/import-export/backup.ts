@@ -35,6 +35,8 @@ const itemSchema = z.discriminatedUnion("type", [
       weightStep: z.number().positive().optional(),
       restSec: z.number().int().positive().optional(),
       unilateral: z.boolean().optional(),
+      cablePositions: z.array(z.number().int().positive()).min(1).max(2).optional(),
+      cableMax: z.number().int().positive().optional(),
     }),
     sets: z.array(setSchema),
   }),
