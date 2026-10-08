@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -570,6 +570,51 @@ describe("exercices et pauses", () => {
     expect(screen.getByText("2:00").closest("button")).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Stop la pause" }));
     expect(screen.getByRole("button", { name: "Lancer la pause" })).toBeInTheDocument();
+  });
+});
+
+describe("libellé et date", () => {
+  it("renomme la séance et change sa date, sans heure ni durée affichée", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    const header = screen.getByRole("banner");
+    expect(within(header).getByRole("heading", { level: 1 })).toHaveTextContent("Séance du jour");
+    expect(header).not.toHaveTextContent(/\d+:\d{2}/);
+
+    await user.click(
+      within(header).getByRole("button", { name: "Modifier le libellé et la date" }),
+    );
+    const dialog = await sheet();
+    const name = within(dialog).getByLabelText(/Libellé/);
+    await user.type(name, "Pecs et triceps");
+    fireEvent.change(within(dialog).getByLabelText(/Date/), { target: { value: "2026-09-30" } });
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+
+    await waitFor(() =>
+      expect(within(header).getByRole("heading", { level: 1 })).toHaveTextContent(
+        "Pecs et triceps",
+      ),
+    );
+    expect(header.querySelector("time")).toHaveAttribute("datetime", "2026-09-30");
+    await waitFor(async () =>
+      expect(await stored()).toMatchObject({ name: "Pecs et triceps", date: "2026-09-30" }),
+    );
+  });
+
+  it("refuse une date vide et garde la saisie", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Modifier le libellé et la date" }));
+    const dialog = await sheet();
+    await user.type(within(dialog).getByLabelText(/Libellé/), "Jambes");
+    fireEvent.change(within(dialog).getByLabelText(/Date/), { target: { value: "" } });
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Choisis une date valide.");
+    expect(within(dialog).getByLabelText(/Date/)).toBeInvalid();
+    expect(within(dialog).getByLabelText(/Libellé/)).toHaveValue("Jambes");
   });
 });
 

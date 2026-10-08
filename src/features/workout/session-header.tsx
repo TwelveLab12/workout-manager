@@ -1,40 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { SyncStatusLine } from "@/features/account/sync-status-line";
-import { formatElapsed, formatLongDate } from "@/lib/format";
+import { formatLongDate } from "@/lib/format";
 
 interface SessionHeaderProps {
   title: string;
   date: string;
-  startedAt: string;
-  endedAt: string | null | undefined;
   doneSets: number;
   onFinish?: () => void;
+  /** Ouvre l'édition du libellé et de la date. */
+  onEdit: () => void;
   /** Ouvre le menu de l'app (historique, compte, sauvegarde), distinct des actions de la séance. */
   onMenu: () => void;
-}
-
-function useElapsed(startedAt: string, endedAt: string | null | undefined): string {
-  const [now, setNow] = useState(() => new Date().toISOString());
-  useEffect(() => {
-    if (endedAt) return;
-    const timer = setInterval(() => setNow(new Date().toISOString()), 30_000);
-    return () => clearInterval(timer);
-  }, [endedAt]);
-  return formatElapsed(startedAt, endedAt ?? now);
 }
 
 export function SessionHeader({
   title,
   date,
-  startedAt,
-  endedAt,
   doneSets,
   onFinish,
+  onEdit,
   onMenu,
 }: SessionHeaderProps) {
-  const elapsed = useElapsed(startedAt, endedAt);
   return (
     <header className="px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-3">
       <div className="mx-auto flex w-full max-w-md flex-col gap-3">
@@ -62,11 +49,34 @@ export function SessionHeader({
         </div>
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="font-heading text-2xl leading-none font-bold tracking-wide uppercase">
-              {title}
-            </h1>
+            <div className="flex items-center gap-1">
+              <h1 className="font-heading min-w-0 text-2xl leading-none font-bold tracking-wide [overflow-wrap:anywhere] uppercase">
+                {title}
+              </h1>
+              <button
+                type="button"
+                onClick={onEdit}
+                data-focus="edit-session"
+                aria-label="Modifier le libellé et la date"
+                className="hover:bg-secondary grid size-11 shrink-0 place-items-center rounded-[10px]"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
+              </button>
+            </div>
             <p className="text-muted-foreground mt-1 text-sm tabular-nums">
-              <time dateTime={date}>{formatLongDate(date)}</time> · {elapsed} · {doneSets} série
+              <time dateTime={date}>{formatLongDate(date)}</time> · {doneSets} série
               {doneSets > 1 ? "s" : ""} validée
               {doneSets > 1 ? "s" : ""}
             </p>

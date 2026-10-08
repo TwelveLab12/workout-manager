@@ -19,6 +19,7 @@ import {
   updateExerciseRef,
   updateRestDuration,
   updateSet,
+  updateWorkoutInfo,
 } from "@/domain/operations";
 import { restSlots } from "@/domain/rest-slots";
 import { countItemsSets } from "@/domain/set-count";
@@ -35,6 +36,7 @@ import { AddExercise } from "./sheets/add-exercise";
 import { ActionList } from "./sheets/action-list";
 import { ExerciseForm } from "./sheets/exercise-form";
 import { RestForm } from "./sheets/rest-form";
+import { SessionInfoForm } from "./sheets/session-info-form";
 import { WorkoutSheet } from "./sheets/workout-sheet";
 import { UndoToast } from "./undo-toast";
 import { useAnnouncer } from "./use-announcer";
@@ -48,6 +50,7 @@ type SheetState =
   | { kind: "add-exercise" }
   | { kind: "new-exercise"; name: string }
   | { kind: "rest"; restId: string | null }
+  | { kind: "edit-session" }
   | { kind: "more" };
 
 const uuid = () => crypto.randomUUID();
@@ -110,12 +113,13 @@ function WorkoutSession({
     };
   }, [workoutId, readyDate]);
 
-  const title = workoutId ? "Séance passée" : "Séance du jour";
+  const defaultTitle = workoutId ? "Séance passée" : "Séance du jour";
+  const title = readyWorkout?.name || defaultTitle;
 
   if (state.status !== "ready") {
     return (
       <>
-        <SessionHeaderPlaceholder title={title} />
+        <SessionHeaderPlaceholder title={defaultTitle} />
         <main id="contenu" className="mx-auto w-full max-w-md flex-1 px-4 pb-10">
           {state.status === "loading" && <p className="text-muted-foreground">Chargement…</p>}
           {state.status === "not-found" && (
@@ -424,6 +428,18 @@ function WorkoutSession({
           />
         );
       }
+      case "edit-session":
+        return (
+          <SessionInfoForm
+            name={workout.name ?? ""}
+            date={workout.date}
+            defaultName={defaultTitle}
+            onSubmit={(info) => {
+              apply((w) => updateWorkoutInfo(w, info, isoNow()), "Séance modifiée");
+              setSheet(null);
+            }}
+          />
+        );
       case "more":
         return (
           <ActionList
@@ -447,10 +463,9 @@ function WorkoutSession({
       <SessionHeader
         title={title}
         date={workout.date}
-        startedAt={workout.createdAt}
-        endedAt={workout.endedAt}
         doneSets={doneSets}
         onFinish={ended ? undefined : finish}
+        onEdit={() => open({ kind: "edit-session" })}
         onMenu={() => open({ kind: "more" })}
       />
       <main id="contenu" className="mx-auto flex w-full max-w-md flex-1 flex-col gap-3 px-4 pb-40">
