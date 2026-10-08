@@ -28,6 +28,8 @@ export interface ExerciseRef {
   name: string;
   equipment?: string;
   description?: string;
+  /** Pas des boutons − / + du poids, dans l'unité des séries ; absent = pas par défaut. */
+  weightStep?: number;
 }
 
 export interface ExerciseItem extends Syncable {

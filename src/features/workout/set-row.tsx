@@ -3,20 +3,19 @@
 import { useRef, useState } from "react";
 import { cn } from "cn";
 import type { WorkoutSet } from "@/domain/workout";
+import { stepWeight } from "@/domain/weight-step";
 import { formatNumber } from "@/lib/format";
 import { Stepper } from "./stepper";
 
 /** Largeur de la zone « Supprimer » découverte en glissant la ligne vers la gauche. */
 const REVEAL = 88;
 
-const WEIGHT_STEP: Record<WorkoutSet["unit"], number> = { kg: 2.5, lb: 5 };
-
-const round = (value: number) => Math.round(value * 10) / 10;
-
 interface SetRowProps {
   /** Nom de l'exercice : sans lui, « série 1 » désignerait un bouton par exercice. */
   exerciseName: string;
   set: WorkoutSet;
+  /** Pas des boutons − / + du poids. */
+  weightStep: number;
   /** Position de la série dans l'exercice, à partir de 0. */
   index: number;
   onChange: (patch: Partial<Omit<WorkoutSet, "id">>) => void;
@@ -28,7 +27,15 @@ interface SetRowProps {
  * Une série : numéro (ouvre son menu), répétitions, poids, validation. Glisser la ligne vers la
  * gauche découvre « Supprimer » ; le menu du numéro offre la même action sans geste (WCAG 2.5.1).
  */
-export function SetRow({ exerciseName, set, index, onChange, onMenu, onDelete }: SetRowProps) {
+export function SetRow({
+  exerciseName,
+  set,
+  weightStep,
+  index,
+  onChange,
+  onMenu,
+  onDelete,
+}: SetRowProps) {
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -109,7 +116,7 @@ export function SetRow({ exerciseName, set, index, onChange, onMenu, onDelete }:
           label={`Poids en ${set.unit}, ${where}`}
           value={formatNumber(set.weight)}
           onStep={(direction) =>
-            onChange({ weight: Math.max(0, round(set.weight + direction * WEIGHT_STEP[set.unit])) })
+            onChange({ weight: stepWeight(set.weight, direction, weightStep) })
           }
           className={set.done ? "bg-success-muted" : undefined}
         />

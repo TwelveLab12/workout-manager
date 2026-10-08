@@ -288,6 +288,28 @@ describe("exercices et pauses", () => {
     expect(screen.getByText("Coudes hauts")).toBeInTheDocument();
   });
 
+  it("règle le pas du poids d'un exercice pour ajouter une micro-charge", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Actions de l'exercice Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Modifier l'exercice" }));
+    expect(await screen.findByRole("radio", { name: "2,5" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "1,25" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    await user.click(
+      await screen.findByRole("button", { name: "Poids en kg, série 1 de Squat : plus" }),
+    );
+    expect(screen.getByRole("group", { name: "Poids en kg, série 1 de Squat" })).toHaveTextContent(
+      "101,25",
+    );
+    await waitFor(async () => {
+      const first = (await stored())?.items[0];
+      expect(first?.type === "exercise" && first.exercise.weightStep).toBe(1.25);
+    });
+  });
+
   it("active le ×2 sur toutes les séries de l'exercice", async () => {
     await seedToday();
     const user = await renderToday();
