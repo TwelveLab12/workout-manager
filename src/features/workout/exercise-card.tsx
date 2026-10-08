@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import type { ExerciseItem, WorkoutSet } from "@/domain/workout";
 import { Button } from "@/components/ui/button";
 import { weightStepOf } from "@/domain/weight-step";
@@ -96,21 +96,12 @@ export function ExerciseCard({
                 onDelete={() => onDeleteSet(set.id)}
               />
               {setRest?.setId === set.id && (
-                <div className="bg-accent border-primary flex items-center justify-between gap-2 rounded-[10px] border py-1 pr-1 pl-3.5">
-                  <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                    Repos
-                  </span>
-                  <b className="font-heading text-primary text-xl font-semibold tabular-nums">
-                    {formatClock(setRest.remaining)}
-                  </b>
-                  <button
-                    type="button"
-                    onClick={onStopSetRest}
-                    className="bg-primary text-primary-foreground h-11 rounded-full px-3.5 font-semibold"
-                  >
-                    Stop <span className="sr-only">la pause après la série {index + 1}</span>
-                  </button>
-                </div>
+                <SetRestPill
+                  setId={set.id}
+                  setNumber={index + 1}
+                  remaining={setRest.remaining}
+                  onStop={onStopSetRest}
+                />
               )}
             </Fragment>
           ))
@@ -137,5 +128,50 @@ export function ExerciseCard({
         </Button>
       </div>
     </article>
+  );
+}
+
+interface SetRestPillProps {
+  setId: string;
+  setNumber: number;
+  remaining: number;
+  onStop: () => void;
+}
+
+/**
+ * Chrono de la pause qui suit une série. Il disparaît à l'arrêt comme à la fin du temps : si le
+ * focus y était, il retourne sur la série (RGAA 7.3, WCAG 2.4.3) au lieu de tomber sur `<body>`.
+ */
+function SetRestPill({ setId, setNumber, remaining, onStop }: SetRestPillProps) {
+  const hadFocus = useRef(false);
+  useEffect(
+    () => () => {
+      if (!hadFocus.current || document.activeElement !== document.body) return;
+      document.querySelector<HTMLElement>(`[data-focus="set:${setId}"]`)?.focus();
+    },
+    [setId],
+  );
+
+  return (
+    <div className="bg-accent border-primary flex flex-wrap items-center justify-between gap-2 rounded-[10px] border py-1 pr-1 pl-3.5">
+      <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+        Repos
+      </span>
+      {/* `accent-foreground` : la paire `primary`/`accent` reste sous 4,5:1 en thème sombre. */}
+      <b className="font-heading text-accent-foreground text-xl font-semibold tabular-nums">
+        {formatClock(remaining)}
+      </b>
+      <button
+        type="button"
+        onClick={onStop}
+        onFocus={() => (hadFocus.current = true)}
+        onBlur={(event) => {
+          if (event.relatedTarget) hadFocus.current = false;
+        }}
+        className="bg-primary text-primary-foreground h-11 rounded-full px-3.5 font-semibold"
+      >
+        Stop <span className="sr-only">la pause après la série {setNumber}</span>
+      </button>
+    </div>
   );
 }

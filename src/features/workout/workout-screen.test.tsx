@@ -325,6 +325,10 @@ describe("exercices et pauses", () => {
     expect(stop.parentElement).toHaveTextContent("1:30");
     await user.click(stop);
     expect(screen.queryByRole("button", { name: /Stop la pause après/ })).not.toBeInTheDocument();
+    // Le focus ne tombe pas sur <body> quand la pastille disparaît (WCAG 2.4.3).
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Actions de la série 1 de Squat" })).toHaveFocus(),
+    );
 
     await user.click(screen.getByRole("button", { name: "Valider la série 2 de Squat" }));
     expect(screen.queryByRole("button", { name: /Stop la pause après/ })).not.toBeInTheDocument();

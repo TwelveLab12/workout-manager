@@ -23,7 +23,7 @@ import {
 import { restSlots } from "@/domain/rest-slots";
 import { restAfterSet } from "@/domain/set-rest";
 import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
-import { formatLongDate } from "@/lib/format";
+import { formatClock, formatLongDate } from "@/lib/format";
 import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
 import { BottomBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
@@ -250,7 +250,10 @@ function WorkoutSession({
         exercise,
         exercise.sets.findIndex((set) => set.id === setId),
       );
-      if (seconds > 0) timer.start(setId, seconds);
+      if (seconds > 0) {
+        timer.start(setId, seconds);
+        announce(`Pause de ${formatClock(seconds)} lancée`);
+      }
     } else if (patch.done === false && timer.runningId === setId) {
       timer.stop();
     }
