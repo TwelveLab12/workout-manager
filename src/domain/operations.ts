@@ -246,7 +246,7 @@ export function updateSet(
   });
 }
 
-/** Applique le multiplicateur à toutes les séries de l'exercice (le ×2 se règle par exercice). */
+/** Règle le nombre d'éléments chargés de toutes les séries (il se règle par exercice). */
 export function setExerciseMultiplier(
   workout: Workout,
   exerciseId: string,

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { cn } from "cn";
 import type { WorkoutSet } from "@/domain/workout";
-import { stepWeight } from "@/domain/weight-step";
+import { stepWeight, totalWeight } from "@/domain/weight-step";
 import { formatNumber } from "@/lib/format";
 import { Stepper } from "./stepper";
 
@@ -112,14 +112,21 @@ export function SetRow({
           onStep={(direction) => onChange({ reps: Math.max(0, set.reps + direction) })}
           className={set.done ? "bg-success-muted" : undefined}
         />
-        <Stepper
-          label={`Poids en ${set.unit}, ${where}`}
-          value={formatNumber(set.weight)}
-          onStep={(direction) =>
-            onChange({ weight: stepWeight(set.weight, direction, weightStep) })
-          }
-          className={set.done ? "bg-success-muted" : undefined}
-        />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <Stepper
+            label={`Poids en ${set.unit}, ${where}`}
+            value={formatNumber(set.weight)}
+            onStep={(direction) =>
+              onChange({ weight: stepWeight(set.weight, direction, weightStep) })
+            }
+            className={set.done ? "bg-success-muted" : undefined}
+          />
+          {set.multiplier === 2 && (
+            <p className="text-muted-foreground text-center text-xs">
+              Total <b className="tabular-nums">{formatNumber(totalWeight(set))}</b> {set.unit}
+            </p>
+          )}
+        </div>
         <button
           type="button"
           aria-pressed={set.done}

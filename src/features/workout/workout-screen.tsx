@@ -309,7 +309,9 @@ function WorkoutSession({
               },
               {
                 icon: "×2",
-                label: doubled ? "Ne plus compter ×2" : "Compter ×2",
+                label: doubled
+                  ? "Charger un seul élément"
+                  : "Charger 2 éléments (haltères, poulies)",
                 onSelect: () => {
                   apply((w) => setExerciseMultiplier(w, exercise.id, doubled ? 1 : 2, isoNow()));
                   setSheet(null);

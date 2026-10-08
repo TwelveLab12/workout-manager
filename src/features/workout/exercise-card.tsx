@@ -31,7 +31,7 @@ export function ExerciseCard({
 }: ExerciseCardProps) {
   const { name, equipment, description } = exercise.exercise;
   const { sets } = exercise;
-  // Le ×2 se règle par exercice : toutes les séries le portent.
+  // Le nombre d'éléments chargés se règle par exercice : toutes les séries le portent.
   const doubled = sets.length > 0 && sets.every((set) => set.multiplier === 2);
   const unit = sets[0]?.unit ?? "kg";
   const weightStep = weightStepOf(exercise.exercise, unit);
@@ -47,7 +47,11 @@ export function ExerciseCard({
               Pause entre séries : {formatClock(exercise.exercise.restSec)}
             </p>
           )}
-          {doubled && <p className="sr-only">Répétitions comptées ×2</p>}
+          {doubled && (
+            <p className="text-muted-foreground mt-0.5 text-sm">
+              Poids noté par élément, 2 chargés
+            </p>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {equipment && (
@@ -74,8 +78,11 @@ export function ExerciseCard({
             className="text-muted-foreground grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] gap-2 text-center text-xs font-semibold tracking-wider uppercase"
           >
             <span>#</span>
-            <span>Reps{doubled ? " ×2" : ""}</span>
-            <span>Poids {unit}</span>
+            <span>Reps</span>
+            <span>
+              Poids {unit}
+              {doubled ? " ×2" : ""}
+            </span>
             <span />
           </div>
         )}
