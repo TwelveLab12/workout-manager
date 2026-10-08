@@ -13,14 +13,21 @@ afterEach(() => {
 });
 
 async function renderAccount(
-  options: Parameters<typeof createAccountFixture>[0] = {},
+  options: Parameters<typeof createAccountFixture>[0] & { form?: "link" | "password" } = {},
   ui = <AccountScreen />,
 ) {
-  const fixture = createAccountFixture(options);
+  const { form = "link", ...fixtureOptions } = options;
+  const fixture = createAccountFixture(fixtureOptions);
   closers.push(fixture.close);
   await fixture.seed();
   const user = userEvent.setup();
   render(<AccountProvider store={fixture.store}>{ui}</AccountProvider>);
+  const signedOut = !fixtureOptions.user && fixtureOptions.auth !== null;
+  if (signedOut && form === "link" && ui.type === AccountScreen) {
+    await user.click(
+      await screen.findByRole("button", { name: "Créer un compte ou recevoir un lien" }),
+    );
+  }
   return { ...fixture, user };
 }
 
@@ -323,5 +330,113 @@ describe("SyncStatusLine (en-tête de la séance)", () => {
       "href",
       "/compte",
     );
+  });
+});
+
+describe("connexion par mot de passe", () => {
+  it("est la connexion proposée d'abord, le lien restant un second choix", async () => {
+    await renderAccount({ form: "password" });
+    expect(await screen.findByLabelText("Adresse e-mail")).toBeInTheDocument();
+    expect(screen.getByLabelText("Mot de passe")).toHaveAttribute("type", "password");
+    expect(screen.getByRole("button", { name: "Me connecter" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Créer un compte ou recevoir un lien" }),
+    ).toBeInTheDocument();
+  });
+
+  it("connecte avec l'adresse et le mot de passe", async () => {
+    const { user, auth } = await renderAccount({ form: "password" });
+    await user.type(await screen.findByLabelText("Adresse e-mail"), " alice@exemple.fr ");
+    await user.type(screen.getByLabelText("Mot de passe"), "correct horse");
+    await user.click(screen.getByRole("button", { name: "Me connecter" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Connecté" })).toBeInTheDocument();
+    expect(auth?.calls).toEqual(["signInWithPassword:alice@exemple.fr"]);
+  });
+
+  it("affiche ou masque le mot de passe", async () => {
+    const { user } = await renderAccount({ form: "password" });
+    const field = await screen.findByLabelText("Mot de passe");
+    await user.click(screen.getByRole("checkbox", { name: "Afficher le mot de passe" }));
+    expect(field).toHaveAttribute("type", "text");
+  });
+
+  it("refuse les champs vides sans interroger le serveur", async () => {
+    const { user, auth } = await renderAccount({ form: "password" });
+    await user.click(await screen.findByRole("button", { name: "Me connecter" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("adresse e-mail valide");
+    await user.type(screen.getByLabelText("Adresse e-mail"), "alice@exemple.fr");
+    await user.click(screen.getByRole("button", { name: "Me connecter" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Saisis ton mot de passe");
+    expect(screen.getByLabelText("Mot de passe")).toHaveFocus();
+    expect(auth?.calls).toEqual([]);
+  });
+
+  it("dit « adresse ou mot de passe incorrect » sans dire lequel, et garde la saisie", async () => {
+    const { user, auth } = await renderAccount({ form: "password" });
+    if (auth) auth.failWith = "invalid-credentials";
+    await user.type(await screen.findByLabelText("Adresse e-mail"), "alice@exemple.fr");
+    await user.type(screen.getByLabelText("Mot de passe"), "mauvais");
+    await user.click(screen.getByRole("button", { name: "Me connecter" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Adresse ou mot de passe incorrect");
+    expect(screen.getByLabelText("Mot de passe")).toHaveValue("mauvais");
+    expect(screen.getByLabelText("Mot de passe")).toHaveFocus();
+  });
+});
+
+describe("définir un mot de passe", () => {
+  it("invite à en définir un après la première connexion, sans bloquer le compte", async () => {
+    await renderAccount({ user: ALICE });
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Définis un mot de passe" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Synchroniser maintenant" })).toBeInTheDocument();
+  });
+
+  it("refuse un mot de passe trop court puis deux saisies différentes", async () => {
+    const { user, auth } = await renderAccount({ user: ALICE });
+    await user.type(await screen.findByLabelText("Nouveau mot de passe"), "court");
+    await user.click(screen.getByRole("button", { name: "Définir le mot de passe" }));
+    expect(await screen.findByText(/au moins 8 caractères\./)).toHaveAttribute("role", "alert");
+
+    await user.clear(screen.getByLabelText("Nouveau mot de passe"));
+    await user.type(screen.getByLabelText("Nouveau mot de passe"), "une phrase longue");
+    await user.type(screen.getByLabelText("Confirme le mot de passe"), "une autre phrase");
+    await user.click(screen.getByRole("button", { name: "Définir le mot de passe" }));
+    expect(await screen.findByText(/sont différents/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Confirme le mot de passe")).toHaveFocus();
+    expect(auth?.calls).toEqual([]);
+  });
+
+  it("enregistre le mot de passe, le confirme, et ne le propose plus qu'à changer", async () => {
+    const { user, auth } = await renderAccount({ user: ALICE });
+    await user.type(await screen.findByLabelText("Nouveau mot de passe"), "une phrase longue");
+    await user.type(screen.getByLabelText("Confirme le mot de passe"), "une phrase longue");
+    await user.click(screen.getByRole("button", { name: "Définir le mot de passe" }));
+
+    expect(await screen.findByText(/Mot de passe enregistré/)).toBeInTheDocument();
+    expect(auth?.calls).toEqual(["setPassword:une phrase longue"]);
+    expect(await screen.findByRole("heading", { level: 2, name: "Mot de passe" })).toBeVisible();
+    expect(
+      screen.getByText("Changer le mot de passe", { selector: "summary" }),
+    ).toBeInTheDocument();
+  });
+
+  it("dit pourquoi un mot de passe est refusé par le service", async () => {
+    const { user, auth } = await renderAccount({ user: ALICE });
+    if (auth) auth.failWith = "weak-password";
+    await user.type(await screen.findByLabelText("Nouveau mot de passe"), "password123");
+    await user.type(screen.getByLabelText("Confirme le mot de passe"), "password123");
+    await user.click(screen.getByRole("button", { name: "Définir le mot de passe" }));
+    expect(await screen.findByText(/déjà divulgué/)).toHaveAttribute("role", "alert");
+  });
+
+  it("ne propose que de le changer quand il est déjà défini", async () => {
+    await renderAccount({ user: { ...ALICE, hasPassword: true } });
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Mot de passe" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Définis un mot de passe" }),
+    ).not.toBeInTheDocument();
   });
 });

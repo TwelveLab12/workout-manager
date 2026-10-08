@@ -3,7 +3,9 @@ import type { AppSupabaseClient } from "@/lib/supabase/client";
 import { AuthError, type AuthService, type AuthSession } from "./auth-service";
 
 function toSession(session: Session | null): AuthSession | null {
-  return session ? { user: { id: session.user.id, email: session.user.email ?? null } } : null;
+  if (!session) return null;
+  const { id, email, user_metadata: metadata } = session.user;
+  return { user: { id, email: email ?? null, hasPassword: metadata?.has_password === true } };
 }
 
 interface ProviderError {
@@ -30,6 +32,15 @@ function toAuthError(error: ProviderError): AuthError {
   }
   if (error.status === 429 || code.includes("rate_limit")) {
     return new AuthError("rate-limited", error.message, { cause: error });
+  }
+  if (code === "invalid_credentials") {
+    return new AuthError("invalid-credentials", error.message, { cause: error });
+  }
+  if (code === "weak_password") {
+    return new AuthError("weak-password", error.message, { cause: error });
+  }
+  if (code === "same_password") {
+    return new AuthError("same-password", error.message, { cause: error });
   }
   if (code === "email_address_invalid" || /invalid.*email|email.*invalid/i.test(error.message)) {
     return new AuthError("invalid-email", error.message, { cause: error });
@@ -66,6 +77,17 @@ export class SupabaseAuthService implements AuthService {
       email,
       options: { emailRedirectTo: this.redirectTo(), shouldCreateUser: true },
     });
+    if (error) throw toAuthError(error);
+  }
+
+  async signInWithPassword(email: string, password: string): Promise<void> {
+    const { error } = await this.client.auth.signInWithPassword({ email, password });
+    if (error) throw toAuthError(error);
+  }
+
+  async setPassword(password: string): Promise<void> {
+    // `has_password` : le fournisseur ne dit pas si un mot de passe existe ; on le note pour ne plus le proposer.
+    const { error } = await this.client.auth.updateUser({ password, data: { has_password: true } });
     if (error) throw toAuthError(error);
   }
 

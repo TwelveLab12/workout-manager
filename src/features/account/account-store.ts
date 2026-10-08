@@ -46,6 +46,8 @@ export class AccountStore {
   private runtime: SyncRuntime | null = null;
   private stopRuntimeSubscription: (() => void) | null = null;
   private currentUserId: string | null = null;
+  /** Le compte connecté, à jour (le mot de passe défini ne relance pas la synchro). */
+  private currentUser: AuthUser | null = null;
   /** Invalide une résolution de session en cours quand une plus récente arrive. */
   private generation = 0;
 
@@ -94,6 +96,7 @@ export class AccountStore {
     const generation = ++this.generation;
     if (!session) {
       this.currentUserId = null;
+      this.currentUser = null;
       this.stopRuntime();
       this.setState({ status: "signed-out" });
       return;
@@ -107,6 +110,7 @@ export class AccountStore {
       return;
     }
     this.currentUserId = user.id;
+    this.currentUser = user;
     this.stopRuntime();
 
     const check = await checkConsent(this.deps.db, user.id);
@@ -135,7 +139,11 @@ export class AccountStore {
     });
     this.runtime = runtime;
     const publish = () =>
-      this.setState({ status: "signed-in", user, sync: runtime.controller.getState() });
+      this.setState({
+        status: "signed-in",
+        user: this.currentUser ?? user,
+        sync: runtime.controller.getState(),
+      });
     this.stopRuntimeSubscription = runtime.controller.subscribe(publish);
     publish();
   }
@@ -152,6 +160,24 @@ export class AccountStore {
   /** Envoie un lien de connexion. Rien ne change tant que le lien n'est pas ouvert. */
   signInWithEmail = async (email: string): Promise<void> => {
     await this.requireAuth().signInWithEmail(email.trim());
+  };
+
+  /** Connexion par adresse et mot de passe ; la session qui en résulte arrive par l'abonnement. */
+  signInWithPassword = async (email: string, password: string): Promise<void> => {
+    await this.requireAuth().signInWithPassword(email.trim(), password);
+  };
+
+  /** Définit ou change le mot de passe ; le compte affiché en tient compte tout de suite. */
+  setPassword = async (password: string): Promise<void> => {
+    await this.requireAuth().setPassword(password);
+    const user = this.currentUser;
+    if (!user) return;
+    this.currentUser = { ...user, hasPassword: true };
+    if (this.state.status === "signed-in") {
+      this.setState({ ...this.state, user: this.currentUser });
+    } else if (this.state.status === "consent") {
+      this.setState({ ...this.state, user: this.currentUser });
+    }
   };
 
   /** Répond à la question « envoyer les séances de cet appareil ? » puis met la synchro en marche. */

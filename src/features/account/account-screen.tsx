@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConsentPrompt } from "./consent-prompt";
 import { DeleteAccountSheet } from "./delete-account-sheet";
+import { PasswordSignInForm } from "./password-sign-in-form";
+import { SetPasswordSection } from "./set-password-section";
 import { SignInForm } from "./sign-in-form";
 import { useAccount } from "./account-provider";
 import { describeSync } from "./sync-label";
@@ -103,7 +105,10 @@ export function AccountScreen() {
                 Avec lui, tes séances sont synchronisées, même saisies hors ligne.
               </p>
             </div>
-            <SignInForm onSend={(email) => store!.signInWithEmail(email)} />
+            <SignedOutForms
+              onSignIn={(email, password) => store!.signInWithPassword(email, password)}
+              onSendLink={(email) => store!.signInWithEmail(email)}
+            />
           </section>
         );
 
@@ -190,6 +195,11 @@ export function AccountScreen() {
                 </Button>
               </div>
             </section>
+            <SetPasswordSection
+              hasPassword={current.user.hasPassword === true}
+              email={current.user.email}
+              onSet={(password) => store!.setPassword(password)}
+            />
             <section
               aria-labelledby="danger-title"
               className="border-destructive flex flex-col gap-3 rounded-2xl border p-3.5"
@@ -238,4 +248,57 @@ function technicalDetail(error: unknown): string {
     return String((error as { message: unknown }).message);
   }
   return typeof error === "string" && error ? error : "Aucun détail fourni par le service.";
+}
+
+/**
+ * Connexion : par mot de passe d'abord (ADR 0018) ; le lien par e-mail sert à créer le compte et de repli
+ * pour un compte sans mot de passe. Le focus suit le changement de formulaire.
+ */
+function SignedOutForms({
+  onSignIn,
+  onSendLink,
+}: {
+  onSignIn: (email: string, password: string) => Promise<void>;
+  onSendLink: (email: string) => Promise<void>;
+}) {
+  const [mode, setMode] = useState<"password" | "link">("password");
+  const switched = useRef(false);
+  useEffect(() => {
+    if (!switched.current) return;
+    document.getElementById(mode === "password" ? "login-email" : "account-email")?.focus();
+  }, [mode]);
+  function switchTo(next: "password" | "link") {
+    switched.current = true;
+    setMode(next);
+  }
+
+  return mode === "password" ? (
+    <>
+      <PasswordSignInForm onSignIn={onSignIn} />
+      <div className="border-border flex flex-col gap-3 border-t pt-4">
+        <p>Première visite, ou pas encore de mot de passe ?</p>
+        <Button
+          variant="outline"
+          className="h-auto min-h-12 py-2 text-base whitespace-normal"
+          onClick={() => switchTo("link")}
+        >
+          Créer un compte ou recevoir un lien
+        </Button>
+      </div>
+    </>
+  ) : (
+    <>
+      <SignInForm onSend={onSendLink} />
+      <div className="border-border flex flex-col gap-3 border-t pt-4">
+        <p>Tu as déjà un mot de passe ?</p>
+        <Button
+          variant="outline"
+          className="h-auto min-h-12 py-2 text-base whitespace-normal"
+          onClick={() => switchTo("password")}
+        >
+          Me connecter avec mon mot de passe
+        </Button>
+      </div>
+    </>
+  );
 }

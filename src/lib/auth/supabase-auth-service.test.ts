@@ -4,7 +4,7 @@ import { AuthError } from "./auth-service";
 import { SupabaseAuthService } from "./supabase-auth-service";
 
 const REDIRECT = "https://workout.brunoschvartz.dev/compte";
-const session = { user: { id: "u1", email: "bruno@exemple.fr" } };
+const session = { user: { id: "u1", email: "bruno@exemple.fr", hasPassword: false } };
 
 /** Un faux client Supabase : seuls les appels d'authentification qu'utilise le service. */
 function fakeClient(overrides: Record<string, unknown> = {}) {
@@ -26,7 +26,9 @@ function fakeClient(overrides: Record<string, unknown> = {}) {
 describe("SupabaseAuthService : session", () => {
   it("lit la session du stockage de l'appareil et n'en garde que l'identité", async () => {
     const { service } = fakeClient();
-    expect(await service.getSession()).toEqual({ user: { id: "u1", email: "bruno@exemple.fr" } });
+    expect(await service.getSession()).toEqual({
+      user: { id: "u1", email: "bruno@exemple.fr", hasPassword: false },
+    });
   });
 
   it("rend null sans session", async () => {
@@ -40,7 +42,9 @@ describe("SupabaseAuthService : session", () => {
     const { service, auth } = fakeClient();
     const listener = vi.fn();
     const stop = service.onChange(listener);
-    expect(listener).toHaveBeenCalledWith({ user: { id: "u1", email: "bruno@exemple.fr" } });
+    expect(listener).toHaveBeenCalledWith({
+      user: { id: "u1", email: "bruno@exemple.fr", hasPassword: false },
+    });
     stop();
     const subscription = auth.onAuthStateChange.mock.results[0]?.value.data.subscription;
     expect(subscription.unsubscribe).toHaveBeenCalledTimes(1);
@@ -124,5 +128,55 @@ describe("SupabaseAuthService : déconnexion et suppression", () => {
       signOut: vi.fn().mockRejectedValue(new Error("session inconnue")),
     });
     await expect(service.deleteAccount()).resolves.toBeUndefined();
+  });
+});
+
+describe("SupabaseAuthService : mot de passe", () => {
+  it("se connecte avec l'adresse et le mot de passe", async () => {
+    const signInWithPassword = vi.fn().mockResolvedValue({ data: {}, error: null });
+    const { service } = fakeClient({ signInWithPassword });
+    await service.signInWithPassword("bruno@exemple.fr", "une phrase longue");
+    expect(signInWithPassword).toHaveBeenCalledWith({
+      email: "bruno@exemple.fr",
+      password: "une phrase longue",
+    });
+  });
+
+  it("définit le mot de passe et note qu'il existe, pour ne plus le proposer", async () => {
+    const updateUser = vi.fn().mockResolvedValue({ data: {}, error: null });
+    const { service } = fakeClient({ updateUser });
+    await service.setPassword("une phrase longue");
+    expect(updateUser).toHaveBeenCalledWith({
+      password: "une phrase longue",
+      data: { has_password: true },
+    });
+  });
+
+  it("lit l'indicateur « mot de passe défini » dans la session", async () => {
+    const withPassword = {
+      user: { id: "u1", email: "b@e.fr", user_metadata: { has_password: true } },
+    };
+    const { service } = fakeClient({
+      getSession: vi.fn().mockResolvedValue({ data: { session: withPassword }, error: null }),
+    });
+    expect((await service.getSession())?.user.hasPassword).toBe(true);
+  });
+
+  it.each([
+    [{ message: "x", code: "invalid_credentials", status: 400 }, "invalid-credentials"],
+    [{ message: "x", code: "weak_password", status: 422 }, "weak-password"],
+    [{ message: "x", code: "same_password", status: 422 }, "same-password"],
+  ])("traduit l'erreur %j en %s", async (error, code) => {
+    const { service } = fakeClient({
+      signInWithPassword: vi.fn().mockResolvedValue({ data: {}, error }),
+      updateUser: vi.fn().mockResolvedValue({ data: {}, error }),
+    });
+    for (const attempt of [
+      () => service.signInWithPassword("a@b.fr", "x"),
+      () => service.setPassword("x"),
+    ]) {
+      const thrown = await attempt().catch((e: unknown) => e);
+      expect((thrown as AuthError).code).toBe(code);
+    }
   });
 });

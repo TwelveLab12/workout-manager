@@ -5,6 +5,11 @@ export interface AuthUser {
   id: string;
   /** Adresse du compte ; `null` pour un fournisseur qui n'en donne pas. */
   email: string | null;
+  /**
+   * Un mot de passe a été défini (ADR 0018). Le fournisseur ne le dit pas : c'est un indicateur posé
+   * par l'application à la définition, qui sert à proposer d'en définir un, pas à sécuriser quoi que ce soit.
+   */
+  hasPassword?: boolean;
 }
 
 export interface AuthSession {
@@ -20,6 +25,12 @@ export type AuthErrorCode =
   | "rate-limited"
   /** Pas de réseau, ou le fournisseur est injoignable. */
   | "offline"
+  /** Adresse ou mot de passe incorrect : volontairement indistinct, pour ne pas révéler quelles adresses ont un compte. */
+  | "invalid-credentials"
+  /** Le mot de passe est refusé (trop court, trop courant ou divulgué). */
+  | "weak-password"
+  /** Le nouveau mot de passe est identique à l'actuel. */
+  | "same-password"
   | "unknown";
 
 export class AuthError extends Error {
@@ -49,6 +60,10 @@ export interface AuthService {
   onChange(listener: (session: AuthSession | null) => void): () => void;
   /** Envoie par e-mail un lien de connexion ; crée le compte au premier usage. */
   signInWithEmail(email: string): Promise<void>;
+  /** Connexion par adresse et mot de passe. */
+  signInWithPassword(email: string, password: string): Promise<void>;
+  /** Définit ou change le mot de passe du compte connecté. */
+  setPassword(password: string): Promise<void>;
   signOut(): Promise<void>;
   /** Supprime le compte et ses données en ligne ; les séances locales restent sur l'appareil. */
   deleteAccount(): Promise<void>;

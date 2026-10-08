@@ -10,6 +10,12 @@ export function authErrorMessage(error: unknown): string {
         return cooldownMessage(error.retryAfterSeconds ?? 60);
       case "rate-limited":
         return "La limite d'envoi d'e-mails est atteinte. Réessaie plus tard, dans une heure au plus.";
+      case "invalid-credentials":
+        return "Adresse ou mot de passe incorrect. Vérifie-les, ou reçois un lien de connexion.";
+      case "weak-password":
+        return "Ce mot de passe est refusé : trop court, trop courant ou déjà divulgué. Choisis-en un autre, plus long.";
+      case "same-password":
+        return "Ce mot de passe est déjà le tien. Choisis-en un différent.";
       case "offline":
         return "Tu es hors ligne : cette étape demande du réseau. Tes séances restent utilisables.";
     }

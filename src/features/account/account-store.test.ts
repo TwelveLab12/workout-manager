@@ -316,3 +316,36 @@ describe("actions", () => {
     expect(await repository.list()).toHaveLength(1);
   });
 });
+
+describe("mot de passe", () => {
+  it("se connecte par mot de passe en retirant les blancs autour de l'adresse", async () => {
+    const { store, auth } = await setup();
+    await store.signInWithPassword("  alice@exemple.fr ", "une phrase longue");
+    expect(auth?.calls).toContain("signInWithPassword:alice@exemple.fr");
+    // La session qui en résulte met la synchro en marche : on attend qu'elle ait fini avant de fermer la base.
+    await until(() => {
+      const state = store.getState();
+      return state.status === "signed-in" && state.sync.status === "idle";
+    });
+  });
+
+  it("garde le compte à jour après avoir défini le mot de passe, même quand la synchro publie", async () => {
+    const { store, auth } = await setup({ user: ALICE });
+    await waitFor(store, "signed-in");
+    await store.setPassword("une phrase longue");
+    expect(auth?.calls).toContain("setPassword:une phrase longue");
+    const hasPassword = () => {
+      const state = store.getState();
+      return state.status === "signed-in" && state.user.hasPassword === true;
+    };
+    expect(hasPassword()).toBe(true);
+    store.syncNow();
+    await idle();
+    // La passe est finie avant la fin du test : la base ne se ferme pas sous elle.
+    await until(() => {
+      const state = store.getState();
+      return state.status === "signed-in" && state.sync.status === "idle";
+    });
+    expect(hasPassword()).toBe(true);
+  });
+});
