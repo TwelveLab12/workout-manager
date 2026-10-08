@@ -527,9 +527,18 @@ function WorkoutSession({
                         timer.start(setId, seconds);
                         announce(`Pause de ${formatClock(seconds)} lancée`);
                       },
-                      onPause: timer.pause,
-                      onResume: timer.resume,
-                      onReset: timer.stop,
+                      onPause: () => {
+                        timer.pause();
+                        announce("Repos en pause");
+                      },
+                      onResume: () => {
+                        timer.resume();
+                        announce("Repos repris");
+                      },
+                      onReset: () => {
+                        timer.stop();
+                        announce("Repos réinitialisé");
+                      },
                     }}
                     onSetMenu={(setId) => open({ kind: "set-menu", exerciseId: item.id, setId })}
                     onDeleteSet={(setId) => deleteSet(item.id, setId)}
@@ -558,8 +567,8 @@ function WorkoutSession({
           </ul>
         )}
         <p className="text-muted-foreground text-center text-sm">
-          Glisse une série vers la gauche, ou touche son numéro, pour la supprimer. Touche le crayon
-          d&apos;un exercice pour le modifier ou le supprimer. Une pause ne s&apos;insère
+          Glisse une série vers la gauche, ou touche son numéro, pour la supprimer. Touche «
+          Modifier » sur un exercice pour le modifier ou le supprimer. Une pause ne s&apos;insère
           qu&apos;entre deux exercices : touche sa durée pour la changer.
         </p>
       </main>
