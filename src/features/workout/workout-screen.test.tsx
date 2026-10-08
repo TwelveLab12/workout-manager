@@ -458,6 +458,28 @@ describe("exercices et pauses", () => {
     expect(screen.getByText("×2")).toBeInTheDocument();
   });
 
+  it("propose « Deux haltères » dès la création d'un exercice à haltères", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "+ Exercice" }));
+    await user.type(await screen.findByLabelText("Nom de l'exercice"), "Curl");
+    await user.click(screen.getByRole("button", { name: /Créer « Curl »/ }));
+
+    expect(screen.getByRole("checkbox", { name: /2 éléments chargés/ })).not.toBeChecked();
+    await user.click(await screen.findByRole("radio", { name: "Haltère" }));
+    await user.click(screen.getByRole("checkbox", { name: /Deux haltères/ }));
+    await user.click(screen.getByRole("button", { name: "Ajouter à la séance" }));
+
+    expect(await screen.findByText("×2")).toBeInTheDocument();
+    await waitFor(async () => {
+      const curl = (await stored())?.items.find(
+        (i) => i.type === "exercise" && i.exercise.name === "Curl",
+      );
+      expect(curl?.type === "exercise" && curl.sets.map((s) => s.multiplier)).toEqual([2]);
+    });
+  });
+
   it("garde le menu de l'app dans l'en-tête, hors de la barre d'actions de la séance", async () => {
     await seedToday();
     const user = await renderToday();

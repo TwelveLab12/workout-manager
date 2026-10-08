@@ -21,7 +21,7 @@ interface ExerciseFormProps {
   initial: ExerciseRef;
   /** Unité des séries de l'exercice, qui détermine les pas de poids proposés. */
   unit?: WeightUnit;
-  /** Renseigné à la modification : l'exercice charge 2 éléments (haltères, poulies), poids par élément. */
+  /** L'exercice charge 2 éléments (haltères, poulies) : poids noté par élément, total affiché. */
   doubled?: boolean;
   onSubmit: (exercise: ExerciseRef, options: { doubled: boolean }) => void;
   /** Renseigné à la modification : ajoute « Supprimer l'exercice » sous les boutons d'envoi. */
@@ -154,6 +154,22 @@ export function ExerciseForm({
             ))}
           </div>
         </fieldset>
+        <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
+          <input
+            type="checkbox"
+            checked={doubled}
+            onChange={(event) => setDoubled(event.target.checked)}
+            className="accent-primary size-6 shrink-0"
+          />
+          <span>
+            {equipment === "Haltère" ? "Deux haltères" : "2 éléments chargés"}
+            <span className="text-muted-foreground block font-normal">
+              {equipment === "Haltère"
+                ? "Le poids est noté par haltère, le total s&apos;affiche."
+                : "Haltères, poulies : le poids est noté par élément, le total s&apos;affiche."}
+            </span>
+          </span>
+        </label>
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-sm font-medium">Pas du poids ({unit})</legend>
           <div className="flex flex-wrap gap-2">
@@ -252,22 +268,6 @@ export function ExerciseForm({
             </span>
           </span>
         </label>
-        {initialDoubled !== undefined && (
-          <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
-            <input
-              type="checkbox"
-              checked={doubled}
-              onChange={(event) => setDoubled(event.target.checked)}
-              className="accent-primary size-6 shrink-0"
-            />
-            <span>
-              2 éléments chargés
-              <span className="text-muted-foreground block font-normal">
-                Haltères, poulies : le poids est noté par élément, le total s&apos;affiche.
-              </span>
-            </span>
-          </label>
-        )}
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-sm font-medium">Pause entre les séries</legend>
           <div className="flex flex-wrap gap-2">

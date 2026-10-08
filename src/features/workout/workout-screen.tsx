@@ -203,9 +203,10 @@ function WorkoutSession({
     if (!exists) timer.stop();
   }
 
-  function pushExercise(exercise: ExerciseRef) {
+  function pushExercise(exercise: ExerciseRef, options?: { doubled: boolean }) {
     const now = isoNow();
-    const item = createExercise({ id: uuid(), now, exercise, sets: [createSet(uuid())] });
+    const sets = [createSet(uuid(), options?.doubled ? { multiplier: 2 } : {})];
+    const item = createExercise({ id: uuid(), now, exercise, sets });
     apply((w) => addExercise(w, item, now), "Exercice ajouté");
     setSheet(null);
     scrollToEnd();
