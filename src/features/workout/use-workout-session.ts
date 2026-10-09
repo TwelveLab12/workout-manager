@@ -102,6 +102,7 @@ export interface LoadOptions {
  */
 export function isRunningToday(workout: Workout, today: string): boolean {
   return (
+    !workout.template &&
     !workout.endedAt &&
     (workout.date === today || toLocalDate(new Date(workout.updatedAt)) === today)
   );

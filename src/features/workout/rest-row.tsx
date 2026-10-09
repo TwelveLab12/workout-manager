@@ -12,6 +12,8 @@ interface RestRowProps {
   onDelete: () => void;
   /** Séance terminée : la durée reste affichée, sans chrono ni modification. */
   readOnly?: boolean;
+  /** Modèle de séance : la durée se modifie, mais il n'y a pas de chrono à lancer. */
+  template?: boolean;
 }
 
 /** Une pause entre deux exercices : durée (modifiable), chrono et suppression. */
@@ -23,6 +25,7 @@ export function RestRow({
   onEdit,
   onDelete,
   readOnly,
+  template,
 }: RestRowProps) {
   if (readOnly) {
     return (
@@ -69,14 +72,16 @@ export function RestRow({
             {formatClock(running ? remaining : rest.durationSec)}
           </b>
         </button>
-        <button
-          type="button"
-          onClick={onToggle}
-          className="bg-primary text-primary-foreground h-11 rounded-full px-3.5 font-semibold"
-        >
-          {running ? "Stop " : "Lancer "}
-          <span className="sr-only">la pause</span>
-        </button>
+        {!template && (
+          <button
+            type="button"
+            onClick={onToggle}
+            className="bg-primary text-primary-foreground h-11 rounded-full px-3.5 font-semibold"
+          >
+            {running ? "Stop " : "Lancer "}
+            <span className="sr-only">la pause</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onDelete}

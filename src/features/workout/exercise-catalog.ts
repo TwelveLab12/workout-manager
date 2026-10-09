@@ -36,9 +36,10 @@ export function splitEntry(entry: CatalogEntry): {
  * le réglage vit sur les séries, on le déduit sans changer le modèle).
  */
 export function buildCatalog(workouts: readonly Workout[]): CatalogEntry[] {
-  const newestFirst = [...workouts].sort(
-    (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
-  );
+  // Un modèle n'a rien « fait » : seules les séances réelles alimentent le catalogue.
+  const newestFirst = workouts
+    .filter((workout) => !workout.template)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const seen = new Set<string>();
   const catalog: CatalogEntry[] = [];
   for (const workout of newestFirst) {

@@ -10,6 +10,7 @@ import {
   createSet,
   duplicateSet,
   finishWorkout,
+  createTemplate,
   insertRestAfter,
   moveExercise,
   moveSet,
@@ -44,6 +45,7 @@ import { ExerciseForm } from "./sheets/exercise-form";
 import { RestForm } from "./sheets/rest-form";
 import { SetVariantForm } from "./sheets/set-variant-form";
 import { SessionInfoForm } from "./sheets/session-info-form";
+import { TemplateForm } from "./sheets/template-form";
 import { WorkoutSheet } from "./sheets/workout-sheet";
 import { UndoToast } from "./undo-toast";
 import { useAnnouncer } from "./use-announcer";
@@ -62,6 +64,7 @@ type SheetState =
   | { kind: "new-exercise"; initial: ExerciseRef; variantOf?: boolean; doubled?: boolean }
   | { kind: "rest"; restId: string | null }
   | { kind: "edit-session" }
+  | { kind: "save-template" }
   | { kind: "more" };
 
 const uuid = () => crypto.randomUUID();
@@ -101,6 +104,9 @@ function WorkoutSession({
     workoutId,
   });
   const [sheet, setSheet] = useState<SheetState | null>(null);
+  /** Enregistrement comme modèle : nom du modèle créé (`null` avant) et échec d'écriture. */
+  const [savedTemplate, setSavedTemplate] = useState<string | null>(null);
+  const [templateFailed, setTemplateFailed] = useState(false);
   const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
   const { message: announcement, announce } = useAnnouncer();
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -126,17 +132,27 @@ function WorkoutSession({
 
   const readyWorkout = state.status === "ready" ? state.workout : null;
   const readyDate = readyWorkout?.date;
-  // Une séance passée a son propre titre de page (RGAA 8.6) ; la séance du jour garde celui du site.
+  // Une séance passée ou un modèle a son propre titre de page (RGAA 8.6) ; la séance du jour garde
+  // celui du site.
+  const pageTitle = readyWorkout?.template
+    ? `Modèle : ${readyWorkout.name || "sans nom"} | Workout Manager`
+    : workoutId && readyDate
+      ? `Séance du ${formatLongDate(readyDate)} | Workout Manager`
+      : null;
   useEffect(() => {
-    if (!workoutId || !readyDate) return;
+    if (!pageTitle) return;
     const previous = document.title;
-    document.title = `Séance du ${formatLongDate(readyDate)} | Workout Manager`;
+    document.title = pageTitle;
     return () => {
       document.title = previous;
     };
-  }, [workoutId, readyDate]);
+  }, [pageTitle]);
 
-  const defaultTitle = workoutId ? "Séance passée" : "Séance du jour";
+  const defaultTitle = readyWorkout?.template
+    ? "Modèle"
+    : workoutId
+      ? "Séance passée"
+      : "Séance du jour";
   const title = readyWorkout?.name || defaultTitle;
 
   if (state.status !== "ready") {
@@ -165,6 +181,7 @@ function WorkoutSession({
 
   const { workout, undo: undoState, rejected } = state;
   const ended = Boolean(workout.endedAt);
+  const isTemplate = Boolean(workout.template);
   const doneSets = countItemsSets(workout.items, true);
   const exerciseIds = workout.items.filter((item) => item.type === "exercise").map((i) => i.id);
 
@@ -310,6 +327,24 @@ function WorkoutSession({
     apply((w) => reopenWorkout(w, isoNow()));
     announce("Séance reprise");
     moveFocusTo(["finish"]);
+  }
+
+  /** Enregistre la structure de la séance comme modèle (ADR 0027), sans toucher à la séance. */
+  function saveAsTemplate(name: string) {
+    const template = createTemplate({
+      workout,
+      id: uuid(),
+      name,
+      now: isoNow(),
+      uuid,
+    });
+    repository.save(template).then(
+      () => {
+        setTemplateFailed(false);
+        setSavedTemplate(template.name ?? "");
+      },
+      () => setTemplateFailed(true),
+    );
   }
 
   /** Monter / Descendre d'un cran, sans glissement : le formulaire reste ouvert, la position s'annonce. */
@@ -504,10 +539,24 @@ function WorkoutSession({
             name={workout.name ?? ""}
             date={workout.date}
             defaultName={defaultTitle}
+            title={isTemplate ? "Renommer le modèle" : undefined}
+            showDate={!isTemplate}
             onSubmit={(info) => {
-              apply((w) => updateWorkoutInfo(w, info, isoNow()), "Séance modifiée");
+              apply(
+                (w) => updateWorkoutInfo(w, info, isoNow()),
+                isTemplate ? "Modèle modifié" : "Séance modifiée",
+              );
               setSheet(null);
             }}
+          />
+        );
+      case "save-template":
+        return (
+          <TemplateForm
+            defaultName={workout.name ?? ""}
+            savedName={savedTemplate}
+            failed={templateFailed}
+            onSubmit={saveAsTemplate}
           />
         );
       case "more":
@@ -515,6 +564,20 @@ function WorkoutSession({
           <ActionList
             title="Menu"
             actions={[
+              ...(isTemplate || workout.items.length === 0
+                ? []
+                : [
+                    {
+                      icon: "📋",
+                      label: "Enregistrer comme modèle",
+                      onSelect: () => {
+                        setSavedTemplate(null);
+                        setTemplateFailed(false);
+                        setSheet({ kind: "save-template" });
+                      },
+                    },
+                  ]),
+              { icon: "📋", label: "Modèles de séance", href: "/modeles" },
               { icon: "🗓", label: "Historique des séances", href: "/historique" },
               { icon: "☁", label: "Compte et synchronisation", href: "/compte" },
               {
@@ -534,7 +597,12 @@ function WorkoutSession({
         title={title}
         date={workout.date}
         doneSets={doneSets}
-        onFinish={ended ? undefined : finish}
+        onFinish={ended || isTemplate ? undefined : finish}
+        template={
+          isTemplate
+            ? { exercises: exerciseIds.length, sets: countItemsSets(workout.items) }
+            : undefined
+        }
         onEdit={() => open({ kind: "edit-session" })}
         onMenu={() => open({ kind: "more" })}
       />
@@ -618,7 +686,15 @@ function WorkoutSession({
         {workout.items.length === 0 ? (
           <div className="border-border text-muted-foreground flex flex-col items-center gap-2 rounded-2xl border border-dashed p-6 text-center">
             <p className="font-heading text-foreground text-xl font-bold">Aucun exercice</p>
-            <p>Ajoute ton premier exercice avec « + Exercice » pour commencer la séance.</p>
+            <p>
+              Ajoute ton premier exercice avec « + Exercice » pour commencer
+              {isTemplate ? " le modèle" : " la séance"}.
+            </p>
+            {!isTemplate && (
+              <Link href="/modeles" className="text-primary font-semibold underline">
+                Partir d&apos;un modèle
+              </Link>
+            )}
           </div>
         ) : (
           <SortableList
@@ -638,6 +714,7 @@ function WorkoutSession({
                   >
                     {(grip) => (
                       <ExerciseCard
+                        template={isTemplate}
                         handle={grip}
                         onMoveSet={(setId, toIndex) =>
                           apply((w) => moveSet(w, item.id, setId, toIndex, isoNow()))
@@ -688,6 +765,7 @@ function WorkoutSession({
                 ) : (
                   <li key={item.id}>
                     <RestRow
+                      template={isTemplate}
                       rest={item}
                       readOnly={ended}
                       running={timer.runningId === item.id}

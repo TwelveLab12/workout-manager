@@ -114,3 +114,10 @@ describe("HistoryScreen", () => {
     expect(await a11yViolations(container)).toEqual([]);
   });
 });
+
+describe("historyEntries : modèles", () => {
+  it("n'affiche pas les modèles", () => {
+    const model: Workout = { ...workout("2026-10-07", 1), template: true };
+    expect(historyEntries([model, workout("2026-10-06", 1)])).toHaveLength(1);
+  });
+});

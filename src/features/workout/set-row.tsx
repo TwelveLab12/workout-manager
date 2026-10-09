@@ -29,6 +29,8 @@ interface SetRowProps {
   onDelete: () => void;
   /** Poignée de glissement (`SortableItem`), absente quand la série n'est pas déplaçable. */
   handle?: React.ReactNode;
+  /** Modèle de séance : rien à valider, la case disparaît. */
+  template?: boolean;
 }
 
 /**
@@ -49,6 +51,7 @@ export function SetRow({
   onDuplicate,
   onDelete,
   handle,
+  template,
 }: SetRowProps) {
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState(false);
@@ -152,7 +155,7 @@ export function SetRow({
             label={`Répétitions, ${where}`}
             value={String(set.reps)}
             onStep={(direction) => onChange({ reps: Math.max(0, set.reps + direction) })}
-            className={set.done ? "bg-success-muted" : undefined}
+            className={set.done && !template ? "bg-success-muted" : undefined}
           />
           <div className="flex min-w-0 flex-col gap-0.5">
             <Stepper
@@ -161,7 +164,7 @@ export function SetRow({
               onStep={(direction) =>
                 onChange({ weight: stepWeight(set.weight, direction, weightStep) })
               }
-              className={set.done ? "bg-success-muted" : undefined}
+              className={set.done && !template ? "bg-success-muted" : undefined}
             />
             {set.multiplier === 2 && (
               <p className="text-muted-foreground h-4 text-center text-xs leading-4">
@@ -169,20 +172,24 @@ export function SetRow({
               </p>
             )}
           </div>
-          <button
-            type="button"
-            aria-pressed={set.done}
-            aria-label={`Valider la ${where}`}
-            onClick={() => onChange({ done: !set.done })}
-            className={cn(
-              "mt-0.5 grid size-11 place-items-center justify-self-end rounded-[10px] border-2 text-lg",
-              set.done
-                ? "border-success bg-success text-success-foreground"
-                : "border-input bg-card text-transparent",
-            )}
-          >
-            <span aria-hidden="true">✓</span>
-          </button>
+          {template ? (
+            <span />
+          ) : (
+            <button
+              type="button"
+              aria-pressed={set.done}
+              aria-label={`Valider la ${where}`}
+              onClick={() => onChange({ done: !set.done })}
+              className={cn(
+                "mt-0.5 grid size-11 place-items-center justify-self-end rounded-[10px] border-2 text-lg",
+                set.done
+                  ? "border-success bg-success text-success-foreground"
+                  : "border-input bg-card text-transparent",
+              )}
+            >
+              <span aria-hidden="true">✓</span>
+            </button>
+          )}
         </div>
       </div>
     </div>
