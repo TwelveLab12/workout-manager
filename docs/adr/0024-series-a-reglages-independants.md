@@ -36,9 +36,12 @@ sans besoin exprimé.
 Le dropset « curl poulie → haltères alternés » se saisit donc dans **un seul exercice** : une série à
 la poulie, puis une série libellée « Haltères alternés » enchaînée à la précédente.
 
-**Interface** : le menu d'une série (le numéro) ouvre « Variante de cette série » : libellé, réglage de
-poulie (si l'exercice est à la poulie ou en a un) et « Enchaîner sans pause avec la suivante ». Le
-parcours courant (reps, poids, valider) ne change pas : la variante est un détour facultatif.
+**Interface** : chaque série a, sous sa ligne, une barre d'actions visibles (Variante, Pause,
+Dupliquer, Supprimer), sans passer par un menu ; la pause manque sur la dernière série. « Variante »
+ouvre libellé, réglage de poulie (si l'exercice est à la poulie ou en a un) et « Enchaîner sans pause
+avec la suivante ». Glisser la ligne reste un raccourci de suppression. « + Série » ouvre le même
+formulaire, prérempli avec la dernière série (reps, poids), pour créer d'emblée une série différente,
+et peut enchaîner la précédente sans pause ; « Dupliquer la série » reste la copie en un geste.
 
 **Compatibilité** : tous les champs sont optionnels, donc les données existantes, les sauvegardes
 (schéma Zod élargi, `restSec` admet `0`), l'import v3 et la synchro jsonb ([0010](0010-supabase-jsonb-sans-orm.md))

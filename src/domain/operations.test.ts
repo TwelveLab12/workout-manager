@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addExercise,
   addSet,
+  addSetWith,
   createExercise,
   createRest,
   createSet,
@@ -192,6 +193,28 @@ describe("séries", () => {
     if (item?.type !== "exercise") throw new Error("exercice attendu");
     return item.sets;
   };
+
+  it("addSetWith ajoute une série aux valeurs données et peut enchaîner la précédente", () => {
+    const base = workoutOf(
+      createExercise({
+        id: "a",
+        now: T0,
+        exercise: { name: "a" },
+        sets: [createSet("s1", { restSec: 90 })],
+      }),
+    );
+    const sets = setsOf(
+      expectOk(
+        addSetWith(base, "a", "s2", { reps: 12, weight: 10, label: "Haltères alternés" }, true, T1),
+      ),
+    );
+    expect(sets[0]?.restSec).toBe(0);
+    expect(sets[1]).toMatchObject({ id: "s2", reps: 12, weight: 10, label: "Haltères alternés" });
+    expect(sets[1]?.restSec).toBeUndefined();
+
+    const unchained = setsOf(expectOk(addSetWith(base, "a", "s2", {}, false, T1)));
+    expect(unchained[0]?.restSec).toBe(90);
+  });
 
   it("addSet reprend les valeurs de la dernière série, non cochée", () => {
     const base = workoutOf(

@@ -6,39 +6,61 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { MAX_PULLEYS, stepCablePosition } from "@/domain/cable";
+import { stepWeight } from "@/domain/weight-step";
 import type { ExerciseRef, WorkoutSet } from "@/domain/workout";
+import { formatNumber } from "@/lib/format";
 import { Stepper } from "../stepper";
 
-export type SetVariantPatch = Pick<WorkoutSet, "label" | "cablePositions" | "restSec">;
+export interface SetVariantValues {
+  reps: number;
+  weight: number;
+  label?: string;
+  cablePositions?: number[];
+  /** Édition : enchaînée à la suivante. Ajout : la série précédente s'enchaîne à celle-ci. */
+  chained: boolean;
+}
 
 interface SetVariantFormProps {
+  /** `add` : nouvelle série (reps et poids se règlent ici) ; `edit` : variante d'une série existante. */
+  mode: "add" | "edit";
   setNumber: number;
+  /** Série modifiée, ou modèle de la nouvelle (la dernière de l'exercice). */
   set: WorkoutSet;
   exercise: ExerciseRef;
-  /** Une dernière série ne s'enchaîne à rien : la pause entre exercices prend le relais. */
-  isLast: boolean;
-  onSubmit: (patch: SetVariantPatch) => void;
+  /** Pas des boutons − / + du poids. */
+  weightStep: number;
+  /**
+   * Édition : une dernière série ne s'enchaîne à rien (la pause entre exercices prend le relais).
+   * Ajout : sans série précédente, il n'y a rien à enchaîner.
+   */
+  canChain: boolean;
+  onSubmit: (values: SetVariantValues) => void;
 }
 
 /**
  * Ce qui change d'une série à l'autre au sein d'un exercice (ADR 0024) : libellé de la variante,
- * réglage de poulie et enchaînement sans pause. Le poids, les répétitions et la durée de la pause
- * se règlent ailleurs (ligne de la série, « Pause après cette série »).
+ * réglage de poulie et enchaînement sans pause. À l'ajout, on règle aussi reps et poids pour créer
+ * la série différente d'un seul geste ; à l'édition, ils se règlent sur la ligne de la série.
  */
 export function SetVariantForm({
+  mode,
   setNumber,
   set,
   exercise,
-  isLast,
+  weightStep,
+  canChain,
   onSubmit,
 }: SetVariantFormProps) {
+  const adding = mode === "add";
   const hasCable =
     exercise.equipment === "Poulie" || Boolean(exercise.cablePositions || set.cablePositions);
-  const [label, setLabel] = useState(set.label ?? "");
+  const [reps, setReps] = useState(set.reps);
+  const [weight, setWeight] = useState(set.weight);
+  const [label, setLabel] = useState(adding ? "" : (set.label ?? ""));
   const [pulleys, setPulleys] = useState<(number | undefined)[]>(
     set.cablePositions ?? exercise.cablePositions ?? [undefined],
   );
-  const [chained, setChained] = useState(set.restSec === 0);
+  const [chained, setChained] = useState(!adding && set.restSec === 0);
   const [pulleyError, setPulleyError] = useState("");
   const labelInput = useRef<HTMLInputElement>(null);
   useEffect(() => labelInput.current?.focus(), []);
@@ -59,9 +81,11 @@ export function SetVariantForm({
         ? positions
         : undefined;
     onSubmit({
+      reps,
+      weight,
       label: label.trim() || undefined,
       cablePositions: own,
-      restSec: chained && !isLast ? 0 : set.restSec ? set.restSec : undefined,
+      chained: chained && canChain,
     });
   }
 
@@ -69,10 +93,24 @@ export function SetVariantForm({
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <SheetHeader>
         <SheetTitle className="font-heading text-xl font-bold tracking-wide uppercase">
-          Variante de la série {setNumber}
+          {adding ? `Nouvelle série ${setNumber}` : `Variante de la série ${setNumber}`}
         </SheetTitle>
       </SheetHeader>
       <div className="flex flex-col gap-4 px-4">
+        {adding && (
+          <div className="grid grid-cols-2 gap-2">
+            <Stepper
+              label="Répétitions"
+              value={String(reps)}
+              onStep={(direction) => setReps((value) => Math.max(0, value + direction))}
+            />
+            <Stepper
+              label={`Poids en ${set.unit}`}
+              value={formatNumber(weight)}
+              onStep={(direction) => setWeight((value) => stepWeight(value, direction, weightStep))}
+            />
+          </div>
+        )}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="set-variant-label">
             Variante <span className="text-muted-foreground font-normal">(facultatif)</span>
@@ -130,7 +168,7 @@ export function SetVariantForm({
             </label>
           </fieldset>
         )}
-        {!isLast && (
+        {canChain && (
           <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
             <input
               type="checkbox"
@@ -139,9 +177,11 @@ export function SetVariantForm({
               className="accent-primary size-6 shrink-0"
             />
             <span className="flex flex-col">
-              Enchaîner sans pause avec la série suivante
+              {adding
+                ? "Enchaîner sans pause après la série précédente"
+                : "Enchaîner sans pause avec la série suivante"}
               <span className="text-muted-foreground text-xs font-normal">
-                Dropset : aucun chrono n&apos;est proposé après cette série.
+                Dropset : aucun chrono n&apos;est proposé entre les deux séries.
               </span>
             </span>
           </label>
@@ -155,7 +195,7 @@ export function SetVariantForm({
           type="submit"
           className="bg-primary text-primary-foreground h-12 text-base font-semibold"
         >
-          Enregistrer
+          {adding ? "Ajouter la série" : "Enregistrer"}
         </Button>
       </SheetFooter>
     </form>

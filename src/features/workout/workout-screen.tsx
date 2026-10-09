@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   addExercise,
   addSet,
+  addSetWith,
   createExercise,
   createRest,
   createSet,
@@ -24,6 +25,7 @@ import {
 import { restSlots } from "@/domain/rest-slots";
 import { countItemsSets } from "@/domain/set-count";
 import { restAfterSet } from "@/domain/set-rest";
+import { weightStepOf } from "@/domain/weight-step";
 import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
 import { formatClock, formatLongDate } from "@/lib/format";
 import { scheduleAlarm, cancelAlarm } from "@/lib/audio/rest-alarm";
@@ -49,7 +51,7 @@ import { useWakeLock } from "./use-wake-lock";
 import { useWorkoutSession } from "./use-workout-session";
 
 type SheetState =
-  | { kind: "set-menu"; exerciseId: string; setId: string }
+  | { kind: "add-set"; exerciseId: string }
   | { kind: "set-rest"; exerciseId: string; setId: string }
   | { kind: "set-variant"; exerciseId: string; setId: string }
   | { kind: "edit-exercise"; exerciseId: string }
@@ -312,46 +314,41 @@ function WorkoutSession({
   function renderSheet() {
     if (!sheet) return null;
     switch (sheet.kind) {
-      case "set-menu": {
+      case "add-set": {
         const exercise = exerciseOf(sheet.exerciseId);
-        const index = exercise?.sets.findIndex((set) => set.id === sheet.setId) ?? -1;
-        if (!exercise || index < 0) return null;
+        if (!exercise) return null;
+        const last = exercise.sets.at(-1);
         return (
-          <ActionList
-            title={`Série ${index + 1}`}
-            actions={[
-              {
-                icon: "⧉",
-                label: "Dupliquer ici",
-                onSelect: () => {
-                  apply((w) => duplicateSet(w, exercise.id, sheet.setId, uuid(), isoNow()));
-                  setSheet(null);
-                },
-              },
-              {
-                icon: "✎",
-                label: "Variante de cette série",
-                onSelect: () => open({ ...sheet, kind: "set-variant" }),
-              },
-              ...(index < exercise.sets.length - 1
-                ? [
+          <SetVariantForm
+            mode="add"
+            setNumber={exercise.sets.length + 1}
+            set={last ?? createSet("modele")}
+            exercise={exercise.exercise}
+            weightStep={weightStepOf(exercise.exercise, last?.unit ?? "kg")}
+            canChain={exercise.sets.length > 0}
+            onSubmit={({ chained, ...values }) => {
+              const { reps, weight, label, cablePositions } = values;
+              apply(
+                (w) =>
+                  addSetWith(
+                    w,
+                    exercise.id,
+                    uuid(),
                     {
-                      icon: "⏱",
-                      label: "Pause après cette série",
-                      onSelect: () => open({ ...sheet, kind: "set-rest" }),
+                      reps,
+                      weight,
+                      unit: last?.unit ?? "kg",
+                      multiplier: last?.multiplier ?? 1,
+                      label,
+                      cablePositions,
                     },
-                  ]
-                : []),
-              {
-                icon: "🗑",
-                label: "Supprimer la série",
-                destructive: true,
-                onSelect: () => {
-                  setSheet(null);
-                  deleteSet(exercise.id, sheet.setId);
-                },
-              },
-            ]}
+                    chained,
+                    isoNow(),
+                  ),
+                "Série ajoutée",
+              );
+              setSheet(null);
+            }}
           />
         );
       }
@@ -385,12 +382,19 @@ function WorkoutSession({
         if (!exercise || !set) return null;
         return (
           <SetVariantForm
+            mode="edit"
             setNumber={index + 1}
             set={set}
             exercise={exercise.exercise}
-            isLast={index === exercise.sets.length - 1}
-            onSubmit={(patch) => {
-              apply((w) => updateSet(w, exercise.id, set.id, patch, isoNow()), "Série modifiée");
+            weightStep={weightStepOf(exercise.exercise, set.unit)}
+            canChain={index < exercise.sets.length - 1}
+            onSubmit={({ label, cablePositions, chained }) => {
+              const restSec = chained ? 0 : set.restSec ? set.restSec : undefined;
+              apply(
+                (w) =>
+                  updateSet(w, exercise.id, set.id, { label, cablePositions, restSec }, isoNow()),
+                "Série modifiée",
+              );
               setSheet(null);
             }}
           />
@@ -616,9 +620,15 @@ function WorkoutSession({
                         announce("Repos réinitialisé");
                       },
                     }}
-                    onSetMenu={(setId) => open({ kind: "set-menu", exerciseId: item.id, setId })}
+                    onSetVariant={(setId) =>
+                      open({ kind: "set-variant", exerciseId: item.id, setId })
+                    }
+                    onSetRest={(setId) => open({ kind: "set-rest", exerciseId: item.id, setId })}
+                    onDuplicateSet={(setId) =>
+                      apply((w) => duplicateSet(w, item.id, setId, uuid(), isoNow()))
+                    }
                     onDeleteSet={(setId) => deleteSet(item.id, setId)}
-                    onAddSet={() => apply((w) => addSet(w, item.id, uuid(), isoNow()))}
+                    onAddSet={() => open({ kind: "add-set", exerciseId: item.id })}
                     onDuplicateLast={() => duplicateLast(item.id)}
                     onEdit={() => open({ kind: "edit-exercise", exerciseId: item.id })}
                   />
