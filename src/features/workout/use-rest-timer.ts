@@ -65,6 +65,15 @@ export function useRestTimer(onFinish?: () => void, alarm?: RestAlarm) {
     },
     [update],
   );
+  /** Lance le chrono seulement si aucun n'est actif (même en pause) ; renvoie `true` s'il a démarré. */
+  const startIfIdle = useCallback(
+    (id: string, seconds: number) => {
+      if (current.current) return false;
+      start(id, seconds);
+      return true;
+    },
+    [start],
+  );
   const pause = useCallback(() => {
     const previous = current.current;
     if (!previous || previous.paused) return;
@@ -85,5 +94,14 @@ export function useRestTimer(onFinish?: () => void, alarm?: RestAlarm) {
     alert.current?.cancel();
   }, [update]);
 
-  return { runningId, remaining: running?.remaining ?? 0, paused, start, pause, resume, stop };
+  return {
+    runningId,
+    remaining: running?.remaining ?? 0,
+    paused,
+    start,
+    startIfIdle,
+    pause,
+    resume,
+    stop,
+  };
 }
