@@ -14,10 +14,12 @@ interface AddExerciseProps {
   onPick: (exercise: ExerciseRef) => void;
   /** Le nom tapé n'existe pas : ouvre le formulaire de création. */
   onCreate: (name: string) => void;
+  /** Ajoute l'exercice du catalogue après avoir réglé ses réglages (variante). */
+  onCustomize: (exercise: ExerciseRef) => void;
 }
 
 /** Recherche parmi les exercices déjà saisis ; sinon création d'un nouvel exercice. */
-export function AddExercise({ catalog, onPick, onCreate }: AddExerciseProps) {
+export function AddExercise({ catalog, onPick, onCreate, onCustomize }: AddExerciseProps) {
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
@@ -68,11 +70,11 @@ export function AddExercise({ catalog, onPick, onCreate }: AddExerciseProps) {
       </p>
       <ul className="flex flex-col gap-2 px-4">
         {matches.map((entry) => (
-          <li key={entry.name}>
+          <li key={entry.name} className="flex gap-2">
             <button
               type="button"
               onClick={() => onPick(entry)}
-              className="bg-secondary hover:bg-border flex min-h-13 w-full items-center justify-between gap-2 rounded-xl px-4 py-2 text-left font-semibold"
+              className="bg-secondary hover:bg-border flex min-h-13 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-4 py-2 text-left font-semibold"
             >
               <span className="flex min-w-0 flex-col">
                 <span>{entry.name}</span>
@@ -87,6 +89,29 @@ export function AddExercise({ catalog, onPick, onCreate }: AddExerciseProps) {
                   {entry.equipment}
                 </span>
               )}
+            </button>
+            <button
+              type="button"
+              onClick={() => onCustomize(entry)}
+              aria-label={`Ajouter ${entry.name} avec d'autres réglages`}
+              className="border-input hover:bg-secondary flex min-h-13 w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border text-xs font-semibold"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+                <circle cx="16" cy="7" r="2" />
+                <circle cx="8" cy="17" r="2" />
+              </svg>
+              <span aria-hidden="true">Réglages</span>
             </button>
           </li>
         ))}

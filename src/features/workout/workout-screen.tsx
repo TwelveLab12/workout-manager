@@ -55,7 +55,8 @@ type SheetState =
   | { kind: "set-variant"; exerciseId: string; setId: string }
   | { kind: "edit-exercise"; exerciseId: string }
   | { kind: "add-exercise" }
-  | { kind: "new-exercise"; name: string }
+  /** Création, ou variante d'un exercice du catalogue (`variantOf`) avec ses réglages préremplis. */
+  | { kind: "new-exercise"; initial: ExerciseRef; variantOf?: boolean }
   | { kind: "rest"; restId: string | null }
   | { kind: "edit-session" }
   | { kind: "more" };
@@ -421,15 +422,16 @@ function WorkoutSession({
           <AddExercise
             catalog={catalog}
             onPick={pushExercise}
-            onCreate={(name) => open({ kind: "new-exercise", name })}
+            onCreate={(name) => open({ kind: "new-exercise", initial: { name } })}
+            onCustomize={(initial) => open({ kind: "new-exercise", initial, variantOf: true })}
           />
         );
       case "new-exercise":
         return (
           <ExerciseForm
-            title="Nouvel exercice"
+            title={sheet.variantOf ? "Ajouter avec d'autres réglages" : "Nouvel exercice"}
             submitLabel="Ajouter à la séance"
-            initial={{ name: sheet.name }}
+            initial={sheet.initial}
             onSubmit={pushExercise}
           />
         );
