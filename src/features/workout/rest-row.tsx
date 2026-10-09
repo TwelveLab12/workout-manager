@@ -10,10 +10,34 @@ interface RestRowProps {
   onToggle: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  /** Séance terminée : la durée reste affichée, sans chrono ni modification. */
+  readOnly?: boolean;
 }
 
 /** Une pause entre deux exercices : durée (modifiable), chrono et suppression. */
-export function RestRow({ rest, running, remaining, onToggle, onEdit, onDelete }: RestRowProps) {
+export function RestRow({
+  rest,
+  running,
+  remaining,
+  onToggle,
+  onEdit,
+  onDelete,
+  readOnly,
+}: RestRowProps) {
+  if (readOnly) {
+    return (
+      <div className="before:bg-border after:bg-border flex items-center gap-3 px-2 py-1 before:h-px before:flex-1 after:h-px after:flex-1">
+        <p className="bg-card border-border inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5">
+          <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+            Repos
+          </span>
+          <b className="font-heading text-xl font-semibold tracking-wide tabular-nums">
+            {formatClock(rest.durationSec)}
+          </b>
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="before:bg-border after:bg-border flex items-center gap-3 px-2 py-1 before:h-px before:flex-1 after:h-px after:flex-1">
       <div

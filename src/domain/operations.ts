@@ -1,4 +1,4 @@
-import { validateItems, type WorkoutIssue } from "./rules";
+import { validateItems, type LockIssue, type WorkoutIssue } from "./rules";
 import type {
   ExerciseItem,
   ExerciseRef,
@@ -14,7 +14,7 @@ import type {
 // qui pourrait casser les règles de `rules.ts` renvoie un échec au lieu d'un état invalide.
 
 export type OperationResult =
-  { ok: true; workout: Workout } | { ok: false; issues: WorkoutIssue[] };
+  { ok: true; workout: Workout } | { ok: false; issues: (WorkoutIssue | LockIssue)[] };
 
 /** Valeurs d'une série ajoutée sur un exercice qui n'en a pas encore (maquette de la séance). */
 export const DEFAULT_SET = { reps: 8, weight: 20, unit: "kg", multiplier: 1 } as const;
@@ -59,7 +59,13 @@ export function createSet(id: string, values: Partial<Omit<WorkoutSet, "id">> = 
   return { id, ...DEFAULT_SET, done: false, ...values };
 }
 
+/**
+ * Point de passage de toute modification du contenu (éléments, séries, validations) : une séance
+ * terminée est verrouillée, seuls son libellé, sa date et sa reprise (`reopenWorkout`) restent
+ * possibles.
+ */
 function commit(workout: Workout, items: WorkoutItem[], now: IsoDateTime): OperationResult {
+  if (workout.endedAt) return { ok: false, issues: [{ code: "workout-ended" }] };
   const issues = validateItems(items);
   if (issues.length > 0) return { ok: false, issues };
   return { ok: true, workout: { ...workout, items, updatedAt: now } };

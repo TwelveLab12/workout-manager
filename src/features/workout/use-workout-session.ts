@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { createWorkout, type OperationResult } from "@/domain/operations";
-import type { WorkoutIssue } from "@/domain/rules";
+import type { LockIssue, WorkoutIssue } from "@/domain/rules";
 import type { Workout } from "@/domain/workout";
 import { toLocalDate } from "@/lib/format";
 import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
@@ -29,7 +29,7 @@ export type SessionState =
       version: number;
       undo: UndoState | null;
       /** Problèmes du dernier changement refusé par le domaine, `null` s'il a été accepté. */
-      rejected: WorkoutIssue[] | null;
+      rejected: (WorkoutIssue | LockIssue)[] | null;
     };
 
 type Action =

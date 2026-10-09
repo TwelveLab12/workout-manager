@@ -106,6 +106,15 @@ describe("WorkoutScreen (accessibilité)", () => {
     expect(main.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("séance terminée (lecture seule) : sans violation, les valeurs et l'état validé en texte", async () => {
+    const { container, user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: /^Valider la série 1 de Squat/ }));
+    await user.click(screen.getByRole("button", { name: "Terminer" }));
+    await screen.findByRole("region", { name: "Séance terminée" });
+    expect(await a11yViolations(container)).toEqual([]);
+    expect(screen.getByRole("group", { name: "Série 1 de Squat" })).toHaveTextContent("Validée");
+  });
+
   it("bandeau du chrono : sans violation, entre l'en-tête et la séance, utilisable au clavier", async () => {
     const { container, user } = await renderLoaded();
     await user.click(screen.getByRole("button", { name: "Lancer la pause" }));

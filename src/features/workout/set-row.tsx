@@ -185,6 +185,66 @@ export function SetRow({
   );
 }
 
+interface ReadOnlySetRowProps {
+  exerciseName: string;
+  set: WorkoutSet;
+  index: number;
+  details?: React.ReactNode;
+}
+
+/**
+ * Une série d'une séance terminée : les mêmes informations que `SetRow`, en texte. L'état validé
+ * est écrit (« Validée » / « Non validée »), pas seulement porté par la couleur (RGAA 3.1).
+ */
+export function ReadOnlySetRow({ exerciseName, set, index, details }: ReadOnlySetRowProps) {
+  const number = index + 1;
+  const cell =
+    "bg-secondary grid h-12 place-items-center rounded-[10px] text-xl font-semibold tabular-nums";
+  return (
+    <div
+      role="group"
+      aria-label={`Série ${number} de ${exerciseName}`}
+      className="flex flex-col gap-1"
+    >
+      {details}
+      <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-start gap-2">
+        <span
+          aria-hidden="true"
+          className="font-heading text-muted-foreground grid h-12 place-items-center text-lg font-semibold"
+        >
+          {number}
+        </span>
+        <p className={cn(cell, set.done && "bg-success-muted")}>
+          {set.reps}
+          <span className="sr-only"> répétitions</span>
+        </p>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className={cn(cell, set.done && "bg-success-muted")}>
+            {formatNumber(set.weight)}
+            <span className="sr-only"> {set.unit}</span>
+          </p>
+          {set.multiplier === 2 && (
+            <p className="text-muted-foreground h-4 text-center text-xs leading-4">
+              Total <b className="tabular-nums">{formatNumber(totalWeight(set))}</b> {set.unit}
+            </p>
+          )}
+        </div>
+        <p
+          className={cn(
+            "mt-0.5 grid size-11 place-items-center justify-self-end rounded-[10px] border-2 text-lg",
+            set.done
+              ? "border-success bg-success text-success-foreground"
+              : "border-input text-muted-foreground",
+          )}
+        >
+          <span aria-hidden="true">{set.done ? "✓" : "–"}</span>
+          <span className="sr-only">{set.done ? "Validée" : "Non validée"}</span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function ActionButton({
   onClick,
   label,

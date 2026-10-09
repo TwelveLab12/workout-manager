@@ -88,6 +88,7 @@ export function SessionHeader({
             <button
               type="button"
               onClick={onFinish}
+              data-focus="finish"
               className="bg-foreground text-background h-12 shrink-0 rounded-[10px] px-4 font-semibold"
             >
               Terminer

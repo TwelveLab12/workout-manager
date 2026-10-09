@@ -776,6 +776,59 @@ describe("fin de séance", () => {
     expect(screen.getByRole("button", { name: "Terminer" })).toBeInTheDocument();
   });
 
+  it("verrouille la séance terminée : valeurs en texte, aucune action de modification", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: /^Valider la série 1 de Squat/ }));
+    await user.click(screen.getByRole("button", { name: "Terminer" }));
+    await screen.findByText("Séance terminée");
+
+    for (const name of [
+      /^Modifier l'exercice/,
+      /^Modifier la série/,
+      /^Supprimer/,
+      /^Dupliquer/,
+      /^Valider la série/,
+      /^Répétitions/,
+      /^Poids/,
+      /^Pause après/,
+      /^Chrono du repos/,
+      /^Série : ajouter|^\+ Série/,
+      /^\+ Exercice/,
+      /^\+ Repos/,
+      /^Modifier la durée de la pause/,
+      "Annuler",
+    ]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole("region", { name: "Actions de la séance" })).not.toBeInTheDocument();
+    // Les informations restent lisibles, y compris l'état validé écrit en texte.
+    expect(screen.getByRole("heading", { name: "Squat" })).toBeInTheDocument();
+    const first = screen.getByRole("group", { name: "Série 1 de Squat" });
+    expect(within(first).getByText("Validée")).toBeInTheDocument();
+    const second = screen.getByRole("group", { name: "Série 2 de Squat" });
+    expect(within(second).getByText("Non validée")).toBeInTheDocument();
+    expect(screen.getByText("2:00")).toBeInTheDocument();
+    // Restent actifs : libellé et date, reprise, menu.
+    expect(screen.getByRole("button", { name: "Modifier le libellé et la date" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Menu de l'application" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reprendre" })).toBeEnabled();
+  });
+
+  it("place le focus sur l'état « terminée » puis sur « Terminer » à la reprise", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Terminer" }));
+    await waitFor(() =>
+      expect(screen.getByRole("region", { name: "Séance terminée" })).toHaveFocus(),
+    );
+    await user.click(screen.getByRole("button", { name: "Reprendre" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Terminer" })).toHaveFocus());
+    expect(screen.getByRole("button", { name: /^Valider la série 1 de Squat/ })).toBeEnabled();
+  });
+
   it("« Nouvelle séance » repart d'une séance vide, la précédente reste dans l'historique", async () => {
     const first = await seedToday();
     const user = await renderToday();

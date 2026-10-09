@@ -304,6 +304,38 @@ describe("finishWorkout et reopenWorkout", () => {
   });
 });
 
+describe("séance terminée", () => {
+  const finished = () => finishWorkout(workoutOf(ex("a", ["s1"]), rest("r"), ex("b")), T1);
+
+  it("refuse toute modification du contenu", () => {
+    const w = finished();
+    const results = [
+      addExercise(w, ex("c"), T1),
+      insertRestAfter(w, "b", rest("r2"), T1),
+      updateRestDuration(w, "r", 60, T1),
+      removeRest(w, "r", T1),
+      removeExercise(w, "a", T1),
+      moveItem(w, "a", 2, T1),
+      updateExerciseRef(w, "a", { name: "X" }, T1),
+      addSet(w, "a", "s2", T1),
+      addSetWith(w, "a", "s2", {}, false, T1),
+      duplicateSet(w, "a", "s1", "s2", T1),
+      updateSet(w, "a", "s1", { done: true }, T1),
+      setExerciseMultiplier(w, "a", 2, T1),
+      removeSet(w, "a", "s1", T1),
+    ];
+    for (const result of results) expect(issueCodes(result)).toEqual(["workout-ended"]);
+  });
+
+  it("garde le libellé, la date et la reprise possibles", () => {
+    const w = finished();
+    expect(updateWorkoutInfo(w, { name: "Jambes", date: w.date }, T1).name).toBe("Jambes");
+    expect(
+      expectOk(updateSet(reopenWorkout(w, T1), "a", "s1", { done: true }, T1)).items,
+    ).toBeTruthy();
+  });
+});
+
 describe("setExerciseMultiplier", () => {
   const base = workoutOf(ex("a", ["s1", "s2"]), rest("r"), ex("b", ["s3"]));
 
