@@ -38,6 +38,7 @@ import { AddExercise } from "./sheets/add-exercise";
 import { ActionList } from "./sheets/action-list";
 import { ExerciseForm } from "./sheets/exercise-form";
 import { RestForm } from "./sheets/rest-form";
+import { SetVariantForm } from "./sheets/set-variant-form";
 import { SessionInfoForm } from "./sheets/session-info-form";
 import { WorkoutSheet } from "./sheets/workout-sheet";
 import { UndoToast } from "./undo-toast";
@@ -50,6 +51,7 @@ import { useWorkoutSession } from "./use-workout-session";
 type SheetState =
   | { kind: "set-menu"; exerciseId: string; setId: string }
   | { kind: "set-rest"; exerciseId: string; setId: string }
+  | { kind: "set-variant"; exerciseId: string; setId: string }
   | { kind: "edit-exercise"; exerciseId: string }
   | { kind: "add-exercise" }
   | { kind: "new-exercise"; name: string }
@@ -326,6 +328,11 @@ function WorkoutSession({
                   setSheet(null);
                 },
               },
+              {
+                icon: "✎",
+                label: "Variante de cette série",
+                onSelect: () => open({ ...sheet, kind: "set-variant" }),
+              },
               ...(index < exercise.sets.length - 1
                 ? [
                     {
@@ -361,13 +368,31 @@ function WorkoutSession({
           <RestForm
             mode={{
               kind: "set",
-              durationSec: set.restSec ?? exercise.exercise.restSec ?? 90,
+              durationSec: set.restSec || exercise.exercise.restSec || 90,
               setNumber: index + 1,
               overridden: set.restSec !== undefined,
             }}
             onAddExercise={openAddExercise}
             onSubmit={({ durationSec }) => patch(durationSec)}
             onReset={() => patch(undefined)}
+          />
+        );
+      }
+      case "set-variant": {
+        const exercise = exerciseOf(sheet.exerciseId);
+        const index = exercise?.sets.findIndex((set) => set.id === sheet.setId) ?? -1;
+        const set = exercise?.sets[index];
+        if (!exercise || !set) return null;
+        return (
+          <SetVariantForm
+            setNumber={index + 1}
+            set={set}
+            exercise={exercise.exercise}
+            isLast={index === exercise.sets.length - 1}
+            onSubmit={(patch) => {
+              apply((w) => updateSet(w, exercise.id, set.id, patch, isoNow()), "Série modifiée");
+              setSheet(null);
+            }}
           />
         );
       }

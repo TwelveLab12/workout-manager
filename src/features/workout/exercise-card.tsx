@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import type { ExerciseItem, WorkoutSet } from "@/domain/workout";
 import { Button } from "@/components/ui/button";
-import { restAfterSet } from "@/domain/set-rest";
+import { isChainedToNext, restAfterSet } from "@/domain/set-rest";
 import { weightStepOf } from "@/domain/weight-step";
 import { formatCablePositions } from "@/domain/cable";
 import { formatClock } from "@/lib/format";
@@ -126,6 +126,26 @@ export function ExerciseCard({
                 onMenu={() => onSetMenu(set.id)}
                 onDelete={() => onDeleteSet(set.id)}
               />
+              {(set.label || set.cablePositions) && (
+                <p className="bg-accent text-accent-foreground -mt-1 rounded-md px-2 py-1 text-sm font-semibold">
+                  {set.label}
+                  {set.label && set.cablePositions && " · "}
+                  {set.cablePositions && (
+                    <>
+                      {set.cablePositions.length > 1 ? "Poulies" : "Poulie"} :{" "}
+                      <span className="tabular-nums">
+                        {formatCablePositions(set.cablePositions)}
+                      </span>
+                    </>
+                  )}
+                </p>
+              )}
+              {isChainedToNext(exercise, index) && (
+                <p className="text-muted-foreground text-center text-xs font-semibold">
+                  <span aria-hidden="true">↓ </span>Enchaînée sans pause
+                  <span className="sr-only"> avec la série {index + 2}</span>
+                </p>
+              )}
               {restAfterSet(exercise, index) > 0 && (
                 <SetRestRow
                   setId={set.id}

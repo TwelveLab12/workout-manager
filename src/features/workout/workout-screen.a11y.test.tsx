@@ -197,6 +197,22 @@ describe("WorkoutScreen : feuilles (modale, focus, clavier)", () => {
     expect(trigger).toHaveFocus();
   });
 
+  it("édite la variante d'une série : sans violation, focus dans la feuille, rendu à Échap", async () => {
+    const { user } = await renderLoaded();
+    const trigger = screen.getByRole("button", { name: "Actions de la série 1 de Squat" });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("button", { name: "Variante de cette série" }));
+    const dialog = await screen.findByRole("dialog", { name: "Variante de la série 1" });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    expect(await a11yViolations(dialog)).toEqual([]);
+    expect(
+      within(dialog).getByRole("checkbox", { name: /Enchaîner sans pause/ }),
+    ).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
   it("édite le libellé et la date au clavier, focus dans la feuille puis rendu à Échap", async () => {
     const { user } = await renderLoaded();
     const trigger = screen.getByRole("button", { name: "Modifier le libellé et la date" });

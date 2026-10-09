@@ -397,6 +397,37 @@ describe("exercices et pauses", () => {
     });
   });
 
+  it("saisit un dropset : variante libellée, enchaînée sans pause avec la suivante", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Modifier l'exercice Squat" }));
+    await user.click(await screen.findByRole("radio", { name: "1:30" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await screen.findByText("Pause entre séries : 1:30");
+    expect(screen.getByRole("group", { name: "Repos après la série 1" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Actions de la série 1 de Squat" }));
+    await user.click(await screen.findByRole("button", { name: "Variante de cette série" }));
+    const dialog = await sheet();
+    await user.type(within(dialog).getByRole("textbox", { name: /Variante/ }), "Haltères alternés");
+    await user.click(
+      within(dialog).getByRole("checkbox", { name: /Enchaîner sans pause avec la série suivante/ }),
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText("Haltères alternés")).toBeInTheDocument();
+    expect(screen.getByText(/Enchaînée sans pause/)).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Repos après la série 1" })).not.toBeInTheDocument();
+    await waitFor(async () => {
+      const first = (await stored())?.items[0];
+      expect(first?.type === "exercise" && first.sets[0]).toMatchObject({
+        label: "Haltères alternés",
+        restSec: 0,
+      });
+    });
+  });
+
   it("charge 2 éléments : poids par élément et total affiché", async () => {
     await seedToday();
     const user = await renderToday();
