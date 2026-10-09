@@ -12,6 +12,9 @@ export type WorkoutIssue =
   | { code: "item-not-found"; itemId: string }
   | { code: "set-not-found"; itemId: string; setId: string };
 
+/** Une séance terminée est verrouillée : il faut la reprendre avant de modifier son contenu. */
+export type LockIssue = { code: "workout-ended" };
+
 export function isSetValid(set: WorkoutSet): boolean {
   return (
     Number.isInteger(set.reps) &&
