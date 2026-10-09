@@ -173,6 +173,22 @@ describe("WorkoutScreen (accessibilité)", () => {
     expect(await a11yViolations(dialog)).toEqual([]);
   });
 
+  it("mode série par série : sans violation, dialogue nommé, utilisable au clavier", async () => {
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Mode série par série" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await a11yViolations(dialog)).toEqual([]);
+    const next = within(dialog).getByRole("button", { name: /Suivante/ });
+    next.focus();
+    await user.keyboard("{Enter}");
+    // Le bouton garde le focus à chaque étape, même arrivé en bout de liste (aria-disabled).
+    expect(next).toHaveFocus();
+    await user.keyboard("{Enter}{Enter}");
+    expect(next).toHaveFocus();
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    expect(await a11yViolations(dialog)).toEqual([]);
+  });
+
   it("bandeau du chrono : sans violation, entre l'en-tête et la séance, utilisable au clavier", async () => {
     const { container, user } = await renderLoaded();
     await user.click(screen.getByRole("button", { name: "Lancer la pause" }));
