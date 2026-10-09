@@ -295,9 +295,17 @@ function WorkoutSession({
     apply((w) => removeRest(w, restId, isoNow()), "Pause supprimée");
   }
 
+  /** Le bouton « Terminer » (ou « Reprendre ») disparaît : le focus passe à l'état qui le remplace. */
   function finish() {
     timer.stop();
     apply((w) => finishWorkout(w, isoNow()));
+    moveFocusTo(["session-ended"]);
+  }
+
+  function resume() {
+    apply((w) => reopenWorkout(w, isoNow()));
+    announce("Séance reprise");
+    moveFocusTo(["finish"]);
   }
 
   function renderSheet() {
@@ -522,7 +530,10 @@ function WorkoutSession({
           }}
         />
       )}
-      <main id="contenu" className="mx-auto flex w-full max-w-md flex-1 flex-col gap-3 px-4 pb-40">
+      <main
+        id="contenu"
+        className={`mx-auto flex w-full max-w-md flex-1 flex-col gap-3 px-4 ${ended ? "pb-10" : "pb-40"}`}
+      >
         {saveError && (
           <p role="alert" className="text-destructive font-semibold">
             Les modifications n&apos;ont pas pu être enregistrées sur cet appareil. Exporte tes
@@ -531,19 +542,23 @@ function WorkoutSession({
         )}
         {rejected && (
           <p role="alert" className="text-destructive font-semibold">
-            Cette modification n&apos;est pas possible : une pause doit rester entre deux exercices.
+            {rejected.some((issue) => issue.code === "workout-ended")
+              ? "Cette séance est terminée : reprends-la pour la modifier."
+              : "Cette modification n’est pas possible : une pause doit rester entre deux exercices."}
           </p>
         )}
         {ended && (
           <section
             aria-label="Séance terminée"
-            className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-3.5"
+            tabIndex={-1}
+            data-focus="session-ended"
+            className="border-border bg-card focus-visible:border-ring flex flex-col gap-3 rounded-2xl border p-3.5 outline-none focus-visible:ring-2"
           >
             <p className="font-heading text-xl font-bold">Séance terminée</p>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => apply((w) => reopenWorkout(w, isoNow()))}
+                onClick={resume}
                 className="border-border bg-card hover:bg-secondary h-12 rounded-xl border font-semibold"
               >
                 Reprendre
@@ -584,6 +599,7 @@ function WorkoutSession({
                 <li key={item.id}>
                   <ExerciseCard
                     exercise={item}
+                    readOnly={ended}
                     onChangeSet={(setId, patch) => changeSet(item, setId, patch)}
                     rest={{
                       // Le chrono est unique : une autre carte n'affiche pas son temps.
@@ -626,6 +642,7 @@ function WorkoutSession({
                 <li key={item.id}>
                   <RestRow
                     rest={item}
+                    readOnly={ended}
                     running={timer.runningId === item.id}
                     remaining={timer.remaining}
                     onToggle={() =>
@@ -641,16 +658,20 @@ function WorkoutSession({
             )}
           </ul>
         )}
-        <p className="text-muted-foreground text-center text-sm">
-          Glisse une série vers la gauche, ou touche « Supprimer », pour la retirer. Touche le
-          crayon d&apos;un exercice pour le modifier ou le supprimer. Une pause ne s&apos;insère
-          qu&apos;entre deux exercices : touche sa durée pour la changer.
-        </p>
+        {!ended && (
+          <p className="text-muted-foreground text-center text-sm">
+            Glisse une série vers la gauche, ou touche « Supprimer », pour la retirer. Touche le
+            crayon d&apos;un exercice pour le modifier ou le supprimer. Une pause ne s&apos;insère
+            qu&apos;entre deux exercices : touche sa durée pour la changer.
+          </p>
+        )}
       </main>
-      <BottomBar
-        onAddExercise={openAddExercise}
-        onAddRest={() => open({ kind: "rest", restId: null })}
-      />
+      {!ended && (
+        <BottomBar
+          onAddExercise={openAddExercise}
+          onAddRest={() => open({ kind: "rest", restId: null })}
+        />
+      )}
       <UndoToast undo={undoState} onUndo={undoLast} onDismiss={dismissUndo} />
       <p role="status" className="sr-only">
         {announcement}

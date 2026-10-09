@@ -6,7 +6,7 @@ import { weightStepOf } from "@/domain/weight-step";
 import { formatCablePositions } from "@/domain/cable";
 import { formatClock } from "@/lib/format";
 import { SetRestRow } from "./set-rest-row";
-import { SetRow } from "./set-row";
+import { ReadOnlySetRow, SetRow } from "./set-row";
 
 interface ExerciseCardProps {
   exercise: ExerciseItem;
@@ -18,6 +18,8 @@ interface ExerciseCardProps {
   onAddSet: () => void;
   /** Ouvre l'édition de l'exercice. */
   onEdit: () => void;
+  /** Séance terminée : tout est affiché en texte, aucune action de modification. */
+  readOnly?: boolean;
   /** Chrono des pauses entre séries : une seule pause tourne à la fois, dans toute la séance. */
   rest: {
     runningId: string | null;
@@ -39,6 +41,7 @@ export function ExerciseCard({
   onDeleteSet,
   onAddSet,
   onEdit,
+  readOnly,
   rest,
 }: ExerciseCardProps) {
   const { name, equipment, description } = exercise.exercise;
@@ -48,6 +51,19 @@ export function ExerciseCard({
   const unilateral = Boolean(exercise.exercise.unilateral);
   const unit = sets[0]?.unit ?? "kg";
   const weightStep = weightStepOf(exercise.exercise, unit);
+  const setDetails = (set: WorkoutSet) =>
+    (set.label || set.cablePositions) && (
+      <p className="bg-accent text-accent-foreground -mt-1 rounded-md px-2 py-1 text-sm font-semibold">
+        {set.label}
+        {set.label && set.cablePositions && " · "}
+        {set.cablePositions && (
+          <>
+            {set.cablePositions.length > 1 ? "Poulies" : "Poulie"} :{" "}
+            <span className="tabular-nums">{formatCablePositions(set.cablePositions)}</span>
+          </>
+        )}
+      </p>
+    );
 
   return (
     <article className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-3.5">
@@ -82,15 +98,17 @@ export function ExerciseCard({
               {equipment}
             </span>
           )}
-          <button
-            type="button"
-            onClick={onEdit}
-            data-focus={`exercise:${exercise.id}`}
-            aria-label={`Modifier l'exercice ${name}`}
-            className="text-foreground hover:bg-secondary grid size-11 place-items-center rounded-[10px]"
-          >
-            <PencilIcon />
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={onEdit}
+              data-focus={`exercise:${exercise.id}`}
+              aria-label={`Modifier l'exercice ${name}`}
+              className="text-foreground hover:bg-secondary grid size-11 place-items-center rounded-[10px]"
+            >
+              <PencilIcon />
+            </button>
+          )}
         </div>
       </div>
 
@@ -114,76 +132,78 @@ export function ExerciseCard({
         )}
         {sets.length === 0 ? (
           <p className="text-muted-foreground py-2 text-center text-sm">
-            Aucune série. Ajoutes-en une ci-dessous.
+            {readOnly ? "Aucune série." : "Aucune série. Ajoutes-en une ci-dessous."}
           </p>
         ) : (
           sets.map((set, index) => (
             <Fragment key={set.id}>
-              <SetRow
-                exerciseName={name}
-                set={set}
-                weightStep={weightStep}
-                index={index}
-                onChange={(patch) => onChangeSet(set.id, patch)}
-                isLast={index === sets.length - 1}
-                details={
-                  (set.label || set.cablePositions) && (
-                    <p className="bg-accent text-accent-foreground -mt-1 rounded-md px-2 py-1 text-sm font-semibold">
-                      {set.label}
-                      {set.label && set.cablePositions && " · "}
-                      {set.cablePositions && (
-                        <>
-                          {set.cablePositions.length > 1 ? "Poulies" : "Poulie"} :{" "}
-                          <span className="tabular-nums">
-                            {formatCablePositions(set.cablePositions)}
-                          </span>
-                        </>
-                      )}
-                    </p>
-                  )
-                }
-                onVariant={() => onSetVariant(set.id)}
-                onRest={() => onSetRest(set.id)}
-                onDuplicate={() => onDuplicateSet(set.id)}
-                onDelete={() => onDeleteSet(set.id)}
-              />
+              {readOnly ? (
+                <ReadOnlySetRow
+                  exerciseName={name}
+                  set={set}
+                  index={index}
+                  details={setDetails(set)}
+                />
+              ) : (
+                <SetRow
+                  exerciseName={name}
+                  set={set}
+                  weightStep={weightStep}
+                  index={index}
+                  onChange={(patch) => onChangeSet(set.id, patch)}
+                  isLast={index === sets.length - 1}
+                  details={setDetails(set)}
+                  onVariant={() => onSetVariant(set.id)}
+                  onRest={() => onSetRest(set.id)}
+                  onDuplicate={() => onDuplicateSet(set.id)}
+                  onDelete={() => onDeleteSet(set.id)}
+                />
+              )}
               {isChainedToNext(exercise, index) && (
                 <p className="text-muted-foreground text-center text-xs font-semibold">
                   <span aria-hidden="true">↓ </span>Enchaînée sans pause
                   <span className="sr-only"> avec la série {index + 2}</span>
                 </p>
               )}
-              {restAfterSet(exercise, index) > 0 && (
-                <SetRestRow
-                  setId={set.id}
-                  setNumber={index + 1}
-                  durationSec={restAfterSet(exercise, index)}
-                  running={rest.runningId === set.id}
-                  paused={rest.runningId === set.id && rest.paused}
-                  remaining={rest.remaining}
-                  onStart={() => rest.onStart(set.id, restAfterSet(exercise, index))}
-                  onPause={rest.onPause}
-                  onResume={rest.onResume}
-                  onReset={rest.onReset}
-                />
-              )}
+              {restAfterSet(exercise, index) > 0 &&
+                (readOnly ? (
+                  <p className="text-muted-foreground text-center text-sm">
+                    Repos après la série {index + 1} :{" "}
+                    <b className="tabular-nums">{formatClock(restAfterSet(exercise, index))}</b>
+                  </p>
+                ) : (
+                  <SetRestRow
+                    setId={set.id}
+                    setNumber={index + 1}
+                    durationSec={restAfterSet(exercise, index)}
+                    running={rest.runningId === set.id}
+                    paused={rest.runningId === set.id && rest.paused}
+                    remaining={rest.remaining}
+                    onStart={() => rest.onStart(set.id, restAfterSet(exercise, index))}
+                    onPause={rest.onPause}
+                    onResume={rest.onResume}
+                    onReset={rest.onReset}
+                  />
+                ))}
             </Fragment>
           ))
         )}
       </div>
 
-      <div className="grid">
-        <Button
-          variant="outline"
-          className="border-input h-auto min-h-12 border-dashed py-2 font-semibold"
-          onClick={onAddSet}
-          data-focus={`add-set:${exercise.id}`}
-        >
-          <span aria-hidden="true">+ </span>
-          Série
-          <span className="sr-only"> : ajouter</span>
-        </Button>
-      </div>
+      {!readOnly && (
+        <div className="grid">
+          <Button
+            variant="outline"
+            className="border-input h-auto min-h-12 border-dashed py-2 font-semibold"
+            onClick={onAddSet}
+            data-focus={`add-set:${exercise.id}`}
+          >
+            <span aria-hidden="true">+ </span>
+            Série
+            <span className="sr-only"> : ajouter</span>
+          </Button>
+        </div>
+      )}
     </article>
   );
 }
