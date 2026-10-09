@@ -34,7 +34,7 @@ import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository"
 import { usePreferences } from "@/features/preferences/use-preferences";
 import { BottomBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
-import { buildCatalog } from "./exercise-catalog";
+import { buildCatalog, type CatalogEntry } from "./exercise-catalog";
 import { RestRow } from "./rest-row";
 import { SessionHeader } from "./session-header";
 import { SortableItem, SortableList } from "./sortable";
@@ -59,7 +59,7 @@ type SheetState =
   | { kind: "edit-exercise"; exerciseId: string }
   | { kind: "add-exercise" }
   /** Création, ou variante d'un exercice du catalogue (`variantOf`) avec ses réglages préremplis. */
-  | { kind: "new-exercise"; initial: ExerciseRef; variantOf?: boolean }
+  | { kind: "new-exercise"; initial: ExerciseRef; variantOf?: boolean; doubled?: boolean }
   | { kind: "rest"; restId: string | null }
   | { kind: "edit-session" }
   | { kind: "more" };
@@ -101,7 +101,7 @@ function WorkoutSession({
     workoutId,
   });
   const [sheet, setSheet] = useState<SheetState | null>(null);
-  const [catalog, setCatalog] = useState<ExerciseRef[] | null>(null);
+  const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
   const { message: announcement, announce } = useAnnouncer();
   const returnFocus = useRef<HTMLElement | null>(null);
   /** Repères (`data-focus`) où poser le focus après une suppression, du plus au moins précis. */
@@ -456,7 +456,9 @@ function WorkoutSession({
             catalog={catalog}
             onPick={pushExercise}
             onCreate={(name) => open({ kind: "new-exercise", initial: { name } })}
-            onCustomize={(initial) => open({ kind: "new-exercise", initial, variantOf: true })}
+            onCustomize={(initial, { doubled }) =>
+              open({ kind: "new-exercise", initial, variantOf: true, doubled })
+            }
           />
         );
       case "new-exercise":
@@ -465,6 +467,7 @@ function WorkoutSession({
             title={sheet.variantOf ? "Ajouter avec d'autres réglages" : "Nouvel exercice"}
             submitLabel="Ajouter à la séance"
             initial={sheet.initial}
+            doubled={sheet.doubled}
             onSubmit={pushExercise}
           />
         );

@@ -6,17 +6,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { ExerciseRef } from "@/domain/workout";
-import { searchCatalog } from "../exercise-catalog";
+import { searchCatalog, splitEntry, type CatalogEntry } from "../exercise-catalog";
 
 interface AddExerciseProps {
   /** `null` tant que les exercices déjà saisis se chargent. */
-  catalog: ExerciseRef[] | null;
-  onPick: (exercise: ExerciseRef) => void;
+  catalog: CatalogEntry[] | null;
+  /** `options.doubled` : l'exercice se charge avec 2 éléments, la première série démarre en ×2. */
+  onPick: (exercise: ExerciseRef, options: { doubled: boolean }) => void;
   /** Le nom tapé n'existe pas : ouvre le formulaire de création. */
   onCreate: (name: string) => void;
   /** Ajoute l'exercice du catalogue après avoir réglé ses réglages (variante). */
-  onCustomize: (exercise: ExerciseRef) => void;
+  onCustomize: (exercise: ExerciseRef, options: { doubled: boolean }) => void;
 }
+
+const pick = (entry: CatalogEntry) => {
+  const { exercise, options } = splitEntry(entry);
+  return [exercise, options] as const;
+};
 
 /** Recherche parmi les exercices déjà saisis ; sinon création d'un nouvel exercice. */
 export function AddExercise({ catalog, onPick, onCreate, onCustomize }: AddExerciseProps) {
@@ -40,7 +46,7 @@ export function AddExercise({ catalog, onPick, onCreate, onCustomize }: AddExerc
     event.preventDefault();
     if (!typed) return;
     const target = exact ?? (matches.length === 1 ? matches[0] : undefined);
-    if (target) onPick(target);
+    if (target) onPick(...pick(target));
     else onCreate(typed);
   }
 
@@ -73,7 +79,7 @@ export function AddExercise({ catalog, onPick, onCreate, onCustomize }: AddExerc
           <li key={entry.name} className="flex gap-2">
             <button
               type="button"
-              onClick={() => onPick(entry)}
+              onClick={() => onPick(...pick(entry))}
               className="bg-secondary hover:bg-border flex min-h-13 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-4 py-2 text-left font-semibold"
             >
               <span className="flex min-w-0 flex-col">
@@ -92,7 +98,7 @@ export function AddExercise({ catalog, onPick, onCreate, onCustomize }: AddExerc
             </button>
             <button
               type="button"
-              onClick={() => onCustomize(entry)}
+              onClick={() => onCustomize(...pick(entry))}
               aria-label={`Ajouter ${entry.name} avec d'autres réglages`}
               className="border-input hover:bg-secondary flex min-h-13 w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border text-xs font-semibold"
             >

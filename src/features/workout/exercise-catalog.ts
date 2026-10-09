@@ -15,23 +15,40 @@ export function normalize(text: string): string {
   return text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 }
 
+/** Un exercice du catalogue, avec ce qu'on en déduit de sa dernière séance. */
+export interface CatalogEntry extends ExerciseRef {
+  /** Fait avec 2 éléments chargés (toutes les séries en ×2) la dernière fois ; absent sinon. */
+  doubled?: true;
+}
+
+/** Sépare la fiche de l'exercice (qui s'enregistre) de ce que le catalogue en déduit. */
+export function splitEntry(entry: CatalogEntry): {
+  exercise: ExerciseRef;
+  options: { doubled: boolean };
+} {
+  const { doubled = false, ...exercise } = entry;
+  return { exercise, options: { doubled } };
+}
+
 /**
- * Les exercices déjà saisis, le plus récent d'abord, sans doublon de nom : l'équipement et la
- * description retenus sont ceux de la dernière fois.
+ * Les exercices déjà saisis, le plus récent d'abord, sans doublon de nom : l'équipement, la
+ * description et le nombre d'éléments chargés retenus sont ceux de la dernière fois (ADR 0015 :
+ * le réglage vit sur les séries, on le déduit sans changer le modèle).
  */
-export function buildCatalog(workouts: readonly Workout[]): ExerciseRef[] {
+export function buildCatalog(workouts: readonly Workout[]): CatalogEntry[] {
   const newestFirst = [...workouts].sort(
     (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
   );
   const seen = new Set<string>();
-  const catalog: ExerciseRef[] = [];
+  const catalog: CatalogEntry[] = [];
   for (const workout of newestFirst) {
     for (const item of [...workout.items].reverse()) {
       if (item.type !== "exercise") continue;
       const key = normalize(item.exercise.name);
       if (!key || seen.has(key)) continue;
       seen.add(key);
-      catalog.push(item.exercise);
+      const doubled = item.sets.length > 0 && item.sets.every((set) => set.multiplier === 2);
+      catalog.push(doubled ? { ...item.exercise, doubled } : item.exercise);
     }
   }
   return catalog;
@@ -40,13 +57,13 @@ export function buildCatalog(workouts: readonly Workout[]): ExerciseRef[] {
 export const MAX_SUGGESTIONS = 8;
 
 export interface SearchResult {
-  matches: ExerciseRef[];
+  matches: CatalogEntry[];
   /** Un exercice du catalogue porte exactement ce nom. */
-  exact: ExerciseRef | undefined;
+  exact: CatalogEntry | undefined;
 }
 
 /** Sans saisie : les plus récents. Avec saisie : les noms qui la contiennent. */
-export function searchCatalog(catalog: readonly ExerciseRef[], query: string): SearchResult {
+export function searchCatalog(catalog: readonly CatalogEntry[], query: string): SearchResult {
   const term = normalize(query);
   if (!term) return { matches: catalog.slice(0, 6), exact: undefined };
   const matches = catalog.filter((entry) => normalize(entry.name).includes(term));
