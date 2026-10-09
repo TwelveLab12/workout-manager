@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { countItemsSets } from "@/domain/set-count";
+import { summarizeWorkout } from "@/domain/session-summary";
 import type { Workout } from "@/domain/workout";
 import { BackupActions } from "@/features/backup/backup-actions";
+import { formatTotals, SessionDetail } from "./session-detail";
 import { formatLongDate } from "@/lib/format";
 import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
 import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
@@ -21,10 +22,69 @@ export function historyEntries(workouts: readonly Workout[]): Workout[] {
 }
 
 function summary(workout: Workout): string {
-  const exercises = workout.items.filter((item) => item.type === "exercise");
-  const sets = countItemsSets(workout.items);
+  const { exercises, totalSets, volume } = summarizeWorkout(workout);
   const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
-  return `${plural(exercises.length, "exercice")} · ${plural(sets, "série")}`;
+  const volumeText = Object.keys(volume).length > 0 ? ` · ${formatTotals(volume)}` : "";
+  return `${plural(exercises.length, "exercice")} · ${plural(totalSets, "série")}${volumeText}`;
+}
+
+/**
+ * Une séance de la liste : le résumé (date, libellé, exercices, séries, volume) reste visible, et
+ * un `<details>` natif déplie la synthèse et les tableaux. Le détail n'est construit qu'à
+ * l'ouverture pour garder une longue liste légère.
+ */
+function SessionEntry({ workout }: { workout: Workout }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className="border-border bg-card group rounded-2xl border"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="hover:bg-secondary flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl p-3.5 [&::-webkit-details-marker]:hidden">
+        <span className="flex min-w-0 flex-col">
+          <time dateTime={workout.date} className="font-heading text-xl font-bold">
+            {formatLongDate(workout.date)}
+          </time>
+          <span className="text-muted-foreground text-sm">
+            {workout.name ? `${workout.name} · ` : ""}
+            {summary(workout)}
+          </span>
+        </span>
+        {/* Sépare le résumé de l'état dans le nom accessible du résumé repliable. */}
+        <span className="sr-only">, </span>
+        <span className="flex shrink-0 items-center gap-2">
+          <span
+            className={
+              workout.endedAt
+                ? "text-muted-foreground text-sm font-semibold"
+                : "bg-accent text-accent-foreground rounded-md px-2 py-1 text-xs font-semibold tracking-wider uppercase"
+            }
+          >
+            {workout.endedAt ? "Terminée" : "En cours"}
+          </span>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="group-open:rotate-180 motion-safe:transition-transform"
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </span>
+      </summary>
+      {open && (
+        <div className="px-3.5 pb-3.5">
+          <SessionDetail workout={workout} />
+        </div>
+      )}
+    </details>
+  );
 }
 
 export function HistoryScreen({
@@ -75,35 +135,16 @@ export function HistoryScreen({
               exercice.
             </p>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {loaded.workouts.map((workout) => (
-                <li key={workout.id}>
-                  <Link
-                    href={`/?seance=${workout.id}`}
-                    className="border-border bg-card hover:bg-secondary flex min-h-14 items-center justify-between gap-3 rounded-2xl border p-3.5"
-                  >
-                    <span className="flex flex-col">
-                      <time dateTime={workout.date} className="font-heading text-xl font-bold">
-                        {formatLongDate(workout.date)}
-                      </time>
-                      <span className="text-muted-foreground text-sm">
-                        {workout.name ? `${workout.name} · ` : ""}
-                        {summary(workout)}
-                      </span>
-                    </span>
-                    <span
-                      className={
-                        workout.endedAt
-                          ? "text-muted-foreground text-sm font-semibold"
-                          : "bg-accent text-accent-foreground rounded-md px-2 py-1 text-xs font-semibold tracking-wider uppercase"
-                      }
-                    >
-                      {workout.endedAt ? "Terminée" : "En cours"}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <>
+              <h2 className="sr-only">Séances</h2>
+              <ul className="flex flex-col gap-2">
+                {loaded.workouts.map((workout) => (
+                  <li key={workout.id}>
+                    <SessionEntry workout={workout} />
+                  </li>
+                ))}
+              </ul>
+            </>
           ))}
         <BackupActions repository={repository} onImported={() => setReload((n) => n + 1)} />
       </main>
