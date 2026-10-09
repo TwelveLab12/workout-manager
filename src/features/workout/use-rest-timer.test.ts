@@ -90,4 +90,52 @@ describe("useRestTimer", () => {
     });
     expect(result.current.remaining).toBe(15);
   });
+
+  describe("alerte sonore", () => {
+    const makeAlarm = () => ({ schedule: vi.fn(), cancel: vi.fn() });
+
+    it("se programme au départ avec la durée du repos", () => {
+      const alarm = makeAlarm();
+      const { result } = renderHook(() => useRestTimer(undefined, alarm));
+      act(() => result.current.start("r1", 90));
+      expect(alarm.schedule).toHaveBeenCalledExactlyOnceWith(90);
+    });
+
+    it("s'annule en pause et se reprogramme avec le temps restant à la reprise", () => {
+      const alarm = makeAlarm();
+      const { result } = renderHook(() => useRestTimer(undefined, alarm));
+      act(() => result.current.start("r1", 60));
+      act(() => void vi.advanceTimersByTime(20_000));
+      act(() => result.current.pause());
+      expect(alarm.cancel).toHaveBeenCalledTimes(1);
+
+      act(() => result.current.resume());
+      expect(alarm.schedule).toHaveBeenLastCalledWith(40);
+    });
+
+    it("s'annule à l'arrêt", () => {
+      const alarm = makeAlarm();
+      const { result } = renderHook(() => useRestTimer(undefined, alarm));
+      act(() => result.current.start("r1", 60));
+      act(() => result.current.stop());
+      expect(alarm.cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it("n'est pas annulée à l'échéance : c'est elle qui sonne", () => {
+      const alarm = makeAlarm();
+      const { result } = renderHook(() => useRestTimer(undefined, alarm));
+      act(() => result.current.start("r1", 5));
+      act(() => void vi.advanceTimersByTime(6_000));
+      expect(result.current.runningId).toBeNull();
+      expect(alarm.cancel).not.toHaveBeenCalled();
+    });
+
+    it("ne se programme pas à la reprise d'un chrono qui ne tourne pas en pause", () => {
+      const alarm = makeAlarm();
+      const { result } = renderHook(() => useRestTimer(undefined, alarm));
+      act(() => result.current.start("r1", 60));
+      act(() => result.current.resume());
+      expect(alarm.schedule).toHaveBeenCalledTimes(1);
+    });
+  });
 });

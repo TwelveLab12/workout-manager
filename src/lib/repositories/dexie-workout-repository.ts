@@ -23,11 +23,18 @@ export interface SyncMetaRow {
   value: string;
 }
 
+/** Réglage de l'appareil (ADR 0021) : clé unique, valeur lue de façon défensive par `parsePreferences`. */
+export interface PreferencesRow {
+  key: string;
+  value: unknown;
+}
+
 export class WorkoutDatabase extends Dexie {
   // `declare` : un champ de classe émis (ES2022) écraserait la table que Dexie pose lui-même.
   declare workouts: EntityTable<Workout, "id">;
   declare syncState: Table<SyncStateRow, [string, string]>;
   declare syncMeta: EntityTable<SyncMetaRow, "key">;
+  declare preferences: EntityTable<PreferencesRow, "key">;
 
   constructor(name: string = DEFAULT_DATABASE_NAME) {
     super(name);
@@ -39,6 +46,13 @@ export class WorkoutDatabase extends Dexie {
       workouts: "id, date, updatedAt",
       syncState: "[userId+workoutId], userId",
       syncMeta: "key",
+    });
+    // Version 3 : réglages de l'appareil (son de fin de repos…), jamais synchronisés.
+    this.version(3).stores({
+      workouts: "id, date, updatedAt",
+      syncState: "[userId+workoutId], userId",
+      syncMeta: "key",
+      preferences: "key",
     });
   }
 }

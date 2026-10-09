@@ -16,11 +16,20 @@ import {
   DexieWorkoutRepository,
   WorkoutDatabase,
 } from "@/lib/repositories/dexie-workout-repository";
+import { DEFAULT_PREFERENCES } from "@/domain/preferences";
+import { savePreferences } from "@/lib/preferences/preferences-store";
 import { WorkoutScreen } from "./workout-screen";
 
-const holder = vi.hoisted(() => ({ repository: undefined as unknown }));
+const alarm = vi.hoisted(() => ({ scheduleAlarm: vi.fn(), cancelAlarm: vi.fn() }));
+vi.mock("@/lib/audio/rest-alarm", () => alarm);
+
+const holder = vi.hoisted(() => ({
+  repository: undefined as unknown,
+  database: undefined as unknown,
+}));
 vi.mock("@/lib/repositories/get-workout-repository", () => ({
   getWorkoutRepository: () => holder.repository,
+  getWorkoutDatabase: () => holder.database,
 }));
 
 const T = "2026-10-07T12:00:00.000Z";
@@ -32,7 +41,10 @@ beforeEach(() => {
   databases.push(db);
   repository = new DexieWorkoutRepository(db);
   holder.repository = repository;
+  holder.database = db;
   window.scrollTo = vi.fn();
+  alarm.scheduleAlarm.mockClear();
+  alarm.cancelAlarm.mockClear();
 });
 afterEach(() => {
   for (const db of databases.splice(0)) db.close();
@@ -659,5 +671,48 @@ describe("fin de séance", () => {
       "href",
       "/historique",
     );
+  });
+});
+
+describe("alerte sonore de fin de repos", () => {
+  async function startRestOfSet1(user: ReturnType<typeof userEvent.setup>) {
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Modifier l'exercice Squat" }));
+    await user.click(await screen.findByRole("radio", { name: "1:30" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await screen.findByText("Pause entre séries : 1:30");
+    await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
+  }
+
+  it("programme la sonnerie en validant une série, l'annule en pause et la reprogramme à la reprise", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await startRestOfSet1(user);
+    expect(alarm.scheduleAlarm).toHaveBeenCalledExactlyOnceWith(90, "classic");
+
+    const toggle = screen.getByRole("button", { name: "Chrono du repos après la série 1" });
+    await user.click(toggle);
+    expect(alarm.cancelAlarm).toHaveBeenCalledTimes(1);
+    await user.click(toggle);
+    expect(alarm.scheduleAlarm).toHaveBeenCalledTimes(2);
+  });
+
+  it("annule la sonnerie en dévalidant la série", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await startRestOfSet1(user);
+    await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
+    expect(alarm.cancelAlarm).toHaveBeenCalled();
+  });
+
+  it("ne programme rien quand le son est coupé dans les réglages", async () => {
+    await seedToday();
+    await savePreferences(holder.database as WorkoutDatabase, {
+      ...DEFAULT_PREFERENCES,
+      soundEnabled: false,
+    });
+    const user = await renderToday();
+    await startRestOfSet1(user);
+    expect(alarm.scheduleAlarm).not.toHaveBeenCalled();
   });
 });

@@ -26,7 +26,9 @@ import { countItemsSets } from "@/domain/set-count";
 import { restAfterSet } from "@/domain/set-rest";
 import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
 import { formatClock, formatLongDate } from "@/lib/format";
+import { scheduleAlarm, cancelAlarm } from "@/lib/audio/rest-alarm";
 import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
+import { usePreferences } from "@/features/preferences/use-preferences";
 import { BottomBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
 import { buildCatalog } from "./exercise-catalog";
@@ -41,6 +43,7 @@ import { WorkoutSheet } from "./sheets/workout-sheet";
 import { UndoToast } from "./undo-toast";
 import { useAnnouncer } from "./use-announcer";
 import { useRestTimer } from "./use-rest-timer";
+import { useWakeLock } from "./use-wake-lock";
 import { useWorkoutSession } from "./use-workout-session";
 
 type SheetState =
@@ -96,10 +99,22 @@ function WorkoutSession({
   /** Repères (`data-focus`) où poser le focus après une suppression, du plus au moins précis. */
   const pendingFocus = useRef<string[] | null>(null);
   const undoFocus = useRef<string[]>([]);
-  const timer = useRestTimer(() => {
-    announce("Repos terminé");
-    navigator.vibrate?.([200, 100, 200]);
-  });
+  const { preferences } = usePreferences();
+  // Le son vient de l'alerte programmée au départ du repos (il sonne écran verrouillé) ; ici, seuls
+  // l'annonce et la vibration, pour quand l'application est au premier plan.
+  const timer = useRestTimer(
+    () => {
+      announce("Repos terminé");
+      navigator.vibrate?.([200, 100, 200]);
+    },
+    {
+      schedule: (seconds) => {
+        if (preferences.soundEnabled) scheduleAlarm(seconds, preferences.ringtone);
+      },
+      cancel: cancelAlarm,
+    },
+  );
+  useWakeLock(preferences.keepScreenAwake && timer.runningId !== null && !timer.paused);
 
   const readyWorkout = state.status === "ready" ? state.workout : null;
   const readyDate = readyWorkout?.date;
