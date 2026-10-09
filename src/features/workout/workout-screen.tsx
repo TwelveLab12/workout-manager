@@ -42,6 +42,7 @@ import { SessionInfoForm } from "./sheets/session-info-form";
 import { WorkoutSheet } from "./sheets/workout-sheet";
 import { UndoToast } from "./undo-toast";
 import { useAnnouncer } from "./use-announcer";
+import { TimerBanner } from "./timer-banner";
 import { useRestTimer } from "./use-rest-timer";
 import { useWakeLock } from "./use-wake-lock";
 import { useWorkoutSession } from "./use-workout-session";
@@ -482,6 +483,26 @@ function WorkoutSession({
         onEdit={() => open({ kind: "edit-session" })}
         onMenu={() => open({ kind: "more" })}
       />
+      {timer.runningId !== null && (
+        <TimerBanner
+          remaining={timer.remaining}
+          paused={timer.paused}
+          onPause={() => {
+            timer.pause();
+            announce("Repos en pause");
+          }}
+          onResume={() => {
+            timer.resume();
+            announce("Repos repris");
+          }}
+          onStop={() => {
+            // Le bandeau disparaît avec le chrono : le focus retourne à la ligne de repos.
+            moveFocusTo([`set-rest:${timer.runningId}`, `rest:${timer.runningId}`]);
+            timer.stop();
+            announce("Repos arrêté");
+          }}
+        />
+      )}
       <main id="contenu" className="mx-auto flex w-full max-w-md flex-1 flex-col gap-3 px-4 pb-40">
         {saveError && (
           <p role="alert" className="text-destructive font-semibold">
