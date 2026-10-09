@@ -16,7 +16,6 @@ interface ExerciseCardProps {
   onDuplicateSet: (setId: string) => void;
   onDeleteSet: (setId: string) => void;
   onAddSet: () => void;
-  onDuplicateLast: () => void;
   /** Ouvre l'édition de l'exercice. */
   onEdit: () => void;
   /** Chrono des pauses entre séries : une seule pause tourne à la fois, dans toute la séance. */
@@ -39,7 +38,6 @@ export function ExerciseCard({
   onDuplicateSet,
   onDeleteSet,
   onAddSet,
-  onDuplicateLast,
   onEdit,
   rest,
 }: ExerciseCardProps) {
@@ -174,14 +172,7 @@ export function ExerciseCard({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          variant="secondary"
-          className="border-primary bg-accent text-accent-foreground h-auto min-h-12 border py-2 leading-tight font-semibold whitespace-normal"
-          onClick={onDuplicateLast}
-        >
-          <span aria-hidden="true">⧉ </span>Dupliquer la série
-        </Button>
+      <div className="grid">
         <Button
           variant="outline"
           className="border-input h-auto min-h-12 border-dashed py-2 font-semibold"

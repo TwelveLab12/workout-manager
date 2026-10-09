@@ -207,14 +207,12 @@ describe("séries", () => {
     expect(screen.getByRole("banner")).toHaveTextContent("0 série validée");
   });
 
-  it("« Dupliquer la série » ajoute une copie non cochée de la dernière", async () => {
+  it("« Dupliquer » ajoute une copie non cochée de la série, juste après elle", async () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
     await user.click(screen.getByRole("button", { name: "Valider la série 2 de Squat" }));
-    await user.click(
-      screen.getAllByRole("button", { name: "Dupliquer la série" })[0] as HTMLElement,
-    );
+    await user.click(screen.getByRole("button", { name: "Dupliquer la série 2 de Squat" }));
 
     expect(screen.getByRole("button", { name: "Valider la série 3 de Squat" })).toHaveAttribute(
       "aria-pressed",
@@ -363,9 +361,7 @@ describe("exercices et pauses", () => {
     await user.click(await screen.findByRole("radio", { name: "1:30" }));
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     await screen.findByText("Pause entre séries : 1:30");
-    await user.click(
-      screen.getAllByRole("button", { name: "Dupliquer la série" })[0] as HTMLElement,
-    );
+    await user.click(screen.getByRole("button", { name: "Dupliquer la série 2 de Squat" }));
 
     await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
     const first = screen.getByRole("group", { name: "Repos après la série 1" });

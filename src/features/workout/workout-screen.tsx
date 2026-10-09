@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   addExercise,
-  addSet,
   addSetWith,
   createExercise,
   createRest,
@@ -293,17 +292,6 @@ function WorkoutSession({
     undoFocus.current = [`rest:${restId}`];
     moveFocusTo([...(before ? [`exercise:${before.id}`] : []), "add-rest"]);
     apply((w) => removeRest(w, restId, isoNow()), "Pause supprimée");
-  }
-
-  function duplicateLast(exerciseId: string) {
-    apply((w) => {
-      const last = (
-        w.items.find((item) => item.id === exerciseId) as ExerciseItem | undefined
-      )?.sets.at(-1);
-      return last
-        ? duplicateSet(w, exerciseId, last.id, uuid(), isoNow())
-        : addSet(w, exerciseId, uuid(), isoNow());
-    });
   }
 
   function finish() {
@@ -629,7 +617,6 @@ function WorkoutSession({
                     }
                     onDeleteSet={(setId) => deleteSet(item.id, setId)}
                     onAddSet={() => open({ kind: "add-set", exerciseId: item.id })}
-                    onDuplicateLast={() => duplicateLast(item.id)}
                     onEdit={() => open({ kind: "edit-exercise", exerciseId: item.id })}
                   />
                 </li>
@@ -653,8 +640,8 @@ function WorkoutSession({
           </ul>
         )}
         <p className="text-muted-foreground text-center text-sm">
-          Glisse une série vers la gauche, ou touche son numéro, pour la supprimer. Touche «
-          Modifier » sur un exercice pour le modifier ou le supprimer. Une pause ne s&apos;insère
+          Glisse une série vers la gauche, ou touche « Supprimer », pour la retirer. Touche le
+          crayon d&apos;un exercice pour le modifier ou le supprimer. Une pause ne s&apos;insère
           qu&apos;entre deux exercices : touche sa durée pour la changer.
         </p>
       </main>

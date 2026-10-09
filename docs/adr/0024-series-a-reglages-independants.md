@@ -36,12 +36,14 @@ sans besoin exprimé.
 Le dropset « curl poulie → haltères alternés » se saisit donc dans **un seul exercice** : une série à
 la poulie, puis une série libellée « Haltères alternés » enchaînée à la précédente.
 
-**Interface** : chaque série a, au-dessus de sa ligne, une barre d'actions visibles (suivie de son libellé et de sa poulie s'ils sont propres à la série) (Modifier, Pause,
-Dupliquer, Supprimer), sans passer par un menu ; la pause manque sur la dernière série. « Modifier »
-ouvre libellé, réglage de poulie (si l'exercice est à la poulie ou en a un) et « Enchaîner sans pause
-avec la suivante ». Glisser la ligne reste un raccourci de suppression. « + Série » ouvre le même
-formulaire, prérempli avec la dernière série (reps, poids), pour créer d'emblée une série différente,
-et peut enchaîner la précédente sans pause ; « Dupliquer la série » reste la copie en un geste.
+**Interface** : chaque série a, au-dessus de sa ligne, une barre d'actions visibles : Modifier, Pause,
+Dupliquer, Supprimer (icône et étiquette), sans passer par un menu ; la pause manque sur la dernière
+série. Sous la barre, le libellé et la poulie propres à la série s'ils existent. « Modifier » ouvre
+libellé, réglage de poulie (si l'exercice est à la poulie ou en a un) et « Enchaîner sans pause avec la
+suivante ». Glisser la ligne reste un raccourci de suppression. « + Série » ouvre le même formulaire,
+prérempli avec la dernière série (reps, poids), pour créer d'emblée une série différente, et peut
+enchaîner la précédente sans pause. Il n'y a pas de bouton « Dupliquer la série » sous l'exercice : il
+doublerait celui de chaque série.
 
 **Compatibilité** : tous les champs sont optionnels, donc les données existantes, les sauvegardes
 (schéma Zod élargi, `restSec` admet `0`), l'import v3 et la synchro jsonb ([0010](0010-supabase-jsonb-sans-orm.md))
