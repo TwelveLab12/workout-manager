@@ -25,8 +25,15 @@ export interface WorkoutSet {
    */
   multiplier: 1 | 2;
   done: boolean;
-  /** Pause (s) après cette série, qui l'emporte sur celle de l'exercice (ADR 0014). */
+  /**
+   * Pause (s) après cette série, qui l'emporte sur celle de l'exercice (ADR 0014). `0` : la série
+   * s'enchaîne sans pause avec la suivante (dropset, ADR 0024).
+   */
   restSec?: number;
+  /** Variante propre à la série (« Haltères alternés ») ; absent = celle de l'exercice (ADR 0024). */
+  label?: string;
+  /** Réglage de poulie propre à la série, qui l'emporte sur celui de l'exercice (ADR 0024). */
+  cablePositions?: number[];
 }
 
 export interface ExerciseRef {

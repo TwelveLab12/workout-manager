@@ -210,6 +210,26 @@ export function addSet(
   });
 }
 
+/**
+ * Ajoute une série aux valeurs données (reps, poids, variante, poulie…) à la fin de l'exercice.
+ * `chainPrevious` règle la série précédente sur « sans pause » : le dropset commence là.
+ */
+export function addSetWith(
+  workout: Workout,
+  exerciseId: string,
+  setId: string,
+  values: Partial<Omit<WorkoutSet, "id" | "done">>,
+  chainPrevious: boolean,
+  now: IsoDateTime,
+): OperationResult {
+  return updateExercise(workout, exerciseId, now, (item) => {
+    const sets = chainPrevious
+      ? item.sets.map((set, i) => (i === item.sets.length - 1 ? { ...set, restSec: 0 } : set))
+      : item.sets;
+    return { ...item, sets: [...sets, createSet(setId, values)] };
+  });
+}
+
 /** Duplique une série juste après elle (non cochée). */
 export function duplicateSet(
   workout: Workout,

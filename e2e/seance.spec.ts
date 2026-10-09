@@ -37,7 +37,7 @@ test("crée une séance complète et la retrouve après rechargement", async ({ 
   ).toContainText("22,5");
 
   await page.getByRole("button", { name: "Valider la série 1 de Développé couché" }).click();
-  await page.getByRole("button", { name: "Dupliquer la série" }).click();
+  await page.getByRole("button", { name: "Dupliquer la série 1 de Développé couché" }).click();
   await expect(
     page.getByRole("button", { name: "Valider la série 2 de Développé couché" }),
   ).toBeVisible();
@@ -101,7 +101,7 @@ test("une pause ne se place qu'entre deux exercices", async ({ page }) => {
 test("supprime une série en la faisant glisser, puis l'annule au clavier", async ({ page }) => {
   await openToday(page);
   await addExercise(page, "Squat");
-  await page.getByRole("button", { name: "Dupliquer la série" }).click();
+  await page.getByRole("button", { name: "Dupliquer la série 1 de Squat" }).click();
   await expect(page.getByRole("button", { name: "Valider la série 2 de Squat" })).toBeVisible();
 
   // Glissement réel à la souris sur la valeur des répétitions (hors boutons), vers la gauche.
@@ -117,14 +117,17 @@ test("supprime une série en la faisant glisser, puis l'annule au clavier", asyn
   await page.mouse.move(box.x - 140, y, { steps: 5 });
   await page.mouse.up();
 
-  const remove = page.getByRole("button", { name: "Supprimer la série 2 de Squat" });
+  // Le bouton du glissement est un raccourci masqué aux technologies d'assistance (aria-hidden).
+  const remove = value
+    .locator("xpath=ancestor::div[contains(@class,'touch-pan-y')]")
+    .locator("button[aria-hidden='true']");
   await expect(remove).toBeVisible();
   await remove.click();
   await expect(page.getByRole("button", { name: "Valider la série 2 de Squat" })).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Série supprimée" })).toBeVisible();
 
   // Le focus est passé à la série voisine, et Ctrl+Z annule sans atteindre le bouton.
-  await expect(page.getByRole("button", { name: "Actions de la série 1 de Squat" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Modifier la série 1 de Squat" })).toBeFocused();
   await page.keyboard.press("Control+z");
   await expect(page.getByRole("button", { name: "Valider la série 2 de Squat" })).toBeVisible();
 });

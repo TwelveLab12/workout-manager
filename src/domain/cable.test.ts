@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCablePositions, stepCablePosition } from "./cable";
+import { cablePositionsOf, formatCablePositions, stepCablePosition } from "./cable";
 
 describe("stepCablePosition", () => {
   it("part du cran 1 et ne descend pas dessous", () => {
@@ -23,5 +23,13 @@ describe("formatCablePositions", () => {
     expect(formatCablePositions([7])).toBe("7");
     expect(formatCablePositions([7, 9])).toBe("7 et 9");
     expect(formatCablePositions(undefined)).toBe("");
+  });
+});
+
+describe("cablePositionsOf", () => {
+  it("préfère le réglage de la série à celui de l'exercice", () => {
+    expect(cablePositionsOf({ cablePositions: [7] }, { cablePositions: [9, 9] })).toEqual([9, 9]);
+    expect(cablePositionsOf({ cablePositions: [7] }, {})).toEqual([7]);
+    expect(cablePositionsOf({}, {})).toBeUndefined();
   });
 });

@@ -207,14 +207,12 @@ describe("séries", () => {
     expect(screen.getByRole("banner")).toHaveTextContent("0 série validée");
   });
 
-  it("« Dupliquer la série » ajoute une copie non cochée de la dernière", async () => {
+  it("« Dupliquer » ajoute une copie non cochée de la série, juste après elle", async () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
     await user.click(screen.getByRole("button", { name: "Valider la série 2 de Squat" }));
-    await user.click(
-      screen.getAllByRole("button", { name: /Dupliquer la série/ })[0] as HTMLElement,
-    );
+    await user.click(screen.getByRole("button", { name: "Dupliquer la série 2 de Squat" }));
 
     expect(screen.getByRole("button", { name: "Valider la série 3 de Squat" })).toHaveAttribute(
       "aria-pressed",
@@ -225,12 +223,11 @@ describe("séries", () => {
     );
   });
 
-  it("supprime une série par le menu de son numéro, puis l'annule", async () => {
+  it("supprime une série par son bouton, puis l'annule", async () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Actions de la série 2 de Squat" }));
-    await user.click(await screen.findByRole("button", { name: "Supprimer la série" }));
+    await user.click(screen.getByRole("button", { name: "Supprimer la série 2 de Squat" }));
 
     expect(
       screen.queryByRole("button", { name: "Valider la série 2 de Squat" }),
@@ -246,12 +243,11 @@ describe("séries", () => {
     });
   });
 
-  it("duplique une série à sa suite depuis son menu", async () => {
+  it("duplique une série à sa suite depuis ses actions", async () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Actions de la série 1 de Squat" }));
-    await user.click(await screen.findByRole("button", { name: "Dupliquer ici" }));
+    await user.click(screen.getByRole("button", { name: "Dupliquer la série 1 de Squat" }));
     expect(screen.getAllByRole("button", { name: /Valider la série/ })).toHaveLength(4);
   });
 });
@@ -365,9 +361,7 @@ describe("exercices et pauses", () => {
     await user.click(await screen.findByRole("radio", { name: "1:30" }));
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     await screen.findByText("Pause entre séries : 1:30");
-    await user.click(
-      screen.getAllByRole("button", { name: /Dupliquer la série/ })[0] as HTMLElement,
-    );
+    await user.click(screen.getByRole("button", { name: "Dupliquer la série 2 de Squat" }));
 
     await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
     const first = screen.getByRole("group", { name: "Repos après la série 1" });
@@ -384,8 +378,7 @@ describe("exercices et pauses", () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Actions de la série 1 de Squat" }));
-    await user.click(await screen.findByRole("button", { name: "Pause après cette série" }));
+    await user.click(screen.getByRole("button", { name: "Pause après la série 1 de Squat" }));
     const dialog = await sheet();
     await user.click(within(dialog).getByRole("button", { name: "Ajouter 15 secondes" }));
     await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
@@ -394,6 +387,65 @@ describe("exercices et pauses", () => {
     await waitFor(async () => {
       const first = (await stored())?.items[0];
       expect(first?.type === "exercise" && first.sets[0]?.restSec).toBe(105);
+    });
+  });
+
+  it("saisit un dropset : variante libellée, enchaînée sans pause avec la suivante", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Modifier l'exercice Squat" }));
+    await user.click(await screen.findByRole("radio", { name: "1:30" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await screen.findByText("Pause entre séries : 1:30");
+    expect(screen.getByRole("group", { name: "Repos après la série 1" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Modifier la série 1 de Squat" }));
+    const dialog = await sheet();
+    await user.type(within(dialog).getByRole("textbox", { name: /Variante/ }), "Haltères alternés");
+    await user.click(
+      within(dialog).getByRole("checkbox", { name: /Enchaîner sans pause avec la série suivante/ }),
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText("Haltères alternés")).toBeInTheDocument();
+    expect(screen.getByText(/Enchaînée sans pause/)).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Repos après la série 1" })).not.toBeInTheDocument();
+    await waitFor(async () => {
+      const first = (await stored())?.items[0];
+      expect(first?.type === "exercise" && first.sets[0]).toMatchObject({
+        label: "Haltères alternés",
+        restSec: 0,
+      });
+    });
+  });
+
+  it("« + Série » ouvre le formulaire : reps, poids et variante réglés dès l'ajout", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(
+      screen.getAllByRole("button", { name: /Série\s*: ajouter/ })[0] as HTMLElement,
+    );
+    const dialog = await sheet();
+    expect(within(dialog).getByRole("group", { name: "Répétitions" })).toHaveTextContent("5");
+    await user.click(within(dialog).getByRole("button", { name: "Poids en kg : moins" }));
+    await user.type(within(dialog).getByRole("textbox", { name: /Variante/ }), "Haltères alternés");
+    await user.click(
+      within(dialog).getByRole("checkbox", {
+        name: /Enchaîner sans pause après la série précédente/,
+      }),
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Ajouter la série" }));
+
+    expect(screen.getByRole("button", { name: "Valider la série 3 de Squat" })).toBeInTheDocument();
+    expect(await screen.findByText("Haltères alternés")).toBeInTheDocument();
+    await waitFor(async () => {
+      const first = (await stored())?.items[0];
+      if (first?.type !== "exercise") throw new Error("exercice attendu");
+      expect(first.sets).toHaveLength(3);
+      expect(first.sets[1]?.restSec).toBe(0);
+      expect(first.sets[2]).toMatchObject({ reps: 5, weight: 97.5, label: "Haltères alternés" });
     });
   });
 

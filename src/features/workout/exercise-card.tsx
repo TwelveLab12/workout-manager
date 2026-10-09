@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import type { ExerciseItem, WorkoutSet } from "@/domain/workout";
 import { Button } from "@/components/ui/button";
-import { restAfterSet } from "@/domain/set-rest";
+import { isChainedToNext, restAfterSet } from "@/domain/set-rest";
 import { weightStepOf } from "@/domain/weight-step";
 import { formatCablePositions } from "@/domain/cable";
 import { formatClock } from "@/lib/format";
@@ -11,10 +11,11 @@ import { SetRow } from "./set-row";
 interface ExerciseCardProps {
   exercise: ExerciseItem;
   onChangeSet: (setId: string, patch: Partial<Omit<WorkoutSet, "id">>) => void;
-  onSetMenu: (setId: string) => void;
+  onSetVariant: (setId: string) => void;
+  onSetRest: (setId: string) => void;
+  onDuplicateSet: (setId: string) => void;
   onDeleteSet: (setId: string) => void;
   onAddSet: () => void;
-  onDuplicateLast: () => void;
   /** Ouvre l'édition de l'exercice. */
   onEdit: () => void;
   /** Chrono des pauses entre séries : une seule pause tourne à la fois, dans toute la séance. */
@@ -32,10 +33,11 @@ interface ExerciseCardProps {
 export function ExerciseCard({
   exercise,
   onChangeSet,
-  onSetMenu,
+  onSetVariant,
+  onSetRest,
+  onDuplicateSet,
   onDeleteSet,
   onAddSet,
-  onDuplicateLast,
   onEdit,
   rest,
 }: ExerciseCardProps) {
@@ -123,9 +125,34 @@ export function ExerciseCard({
                 weightStep={weightStep}
                 index={index}
                 onChange={(patch) => onChangeSet(set.id, patch)}
-                onMenu={() => onSetMenu(set.id)}
+                isLast={index === sets.length - 1}
+                details={
+                  (set.label || set.cablePositions) && (
+                    <p className="bg-accent text-accent-foreground -mt-1 rounded-md px-2 py-1 text-sm font-semibold">
+                      {set.label}
+                      {set.label && set.cablePositions && " · "}
+                      {set.cablePositions && (
+                        <>
+                          {set.cablePositions.length > 1 ? "Poulies" : "Poulie"} :{" "}
+                          <span className="tabular-nums">
+                            {formatCablePositions(set.cablePositions)}
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  )
+                }
+                onVariant={() => onSetVariant(set.id)}
+                onRest={() => onSetRest(set.id)}
+                onDuplicate={() => onDuplicateSet(set.id)}
                 onDelete={() => onDeleteSet(set.id)}
               />
+              {isChainedToNext(exercise, index) && (
+                <p className="text-muted-foreground text-center text-xs font-semibold">
+                  <span aria-hidden="true">↓ </span>Enchaînée sans pause
+                  <span className="sr-only"> avec la série {index + 2}</span>
+                </p>
+              )}
               {restAfterSet(exercise, index) > 0 && (
                 <SetRestRow
                   setId={set.id}
@@ -145,14 +172,7 @@ export function ExerciseCard({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          variant="secondary"
-          className="border-primary bg-accent text-accent-foreground h-auto min-h-12 border py-2 leading-tight font-semibold whitespace-normal"
-          onClick={onDuplicateLast}
-        >
-          <span aria-hidden="true">⧉ </span>Dupliquer la série
-        </Button>
+      <div className="grid">
         <Button
           variant="outline"
           className="border-input h-auto min-h-12 border-dashed py-2 font-semibold"

@@ -19,7 +19,12 @@ export function isSetValid(set: WorkoutSet): boolean {
     Number.isFinite(set.weight) &&
     set.weight >= 0 &&
     (set.multiplier === 1 || set.multiplier === 2) &&
-    (set.restSec === undefined || (Number.isInteger(set.restSec) && set.restSec > 0))
+    (set.restSec === undefined || (Number.isInteger(set.restSec) && set.restSec >= 0)) &&
+    (set.label === undefined || set.label.trim().length > 0) &&
+    (set.cablePositions === undefined ||
+      (set.cablePositions.length >= 1 &&
+        set.cablePositions.length <= 2 &&
+        set.cablePositions.every((position) => Number.isInteger(position) && position >= 1)))
   );
 }
 

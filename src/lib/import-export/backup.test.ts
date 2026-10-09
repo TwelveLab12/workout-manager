@@ -71,6 +71,28 @@ describe("exportBackup / parseBackup", () => {
     expect(parseBackup(exportBackup([finished], T1))).toEqual({ ok: true, workouts: [finished] });
   });
 
+  it("conserve les variantes de série (libellé, poulie, enchaînement sans pause)", () => {
+    const base = sampleWorkout();
+    const first = base.items[0];
+    if (first?.type !== "exercise") throw new Error("fixture");
+    const variant = {
+      ...base,
+      items: [
+        {
+          ...first,
+          sets: first.sets.map((set) => ({
+            ...set,
+            label: "Haltères alternés",
+            cablePositions: [7, 9],
+            restSec: 0,
+          })),
+        },
+        ...base.items.slice(1),
+      ],
+    };
+    expect(parseBackup(exportBackup([variant], T1))).toEqual({ ok: true, workouts: [variant] });
+  });
+
   it("écrit l'application, la version et la date d'export", () => {
     expect(JSON.parse(exportBackup([], T1))).toEqual({
       app: "workout-manager",

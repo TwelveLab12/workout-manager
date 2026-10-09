@@ -19,13 +19,20 @@ interface SetRowProps {
   /** Position de la série dans l'exercice, à partir de 0. */
   index: number;
   onChange: (patch: Partial<Omit<WorkoutSet, "id">>) => void;
-  onMenu: () => void;
+  /** Pas de « Pause » pour la dernière série : la pause entre exercices prend le relais. */
+  isLast: boolean;
+  /** Libellé et poulie propres à la série, affichés entre les actions et la ligne. */
+  details?: React.ReactNode;
+  onVariant: () => void;
+  onRest: () => void;
+  onDuplicate: () => void;
   onDelete: () => void;
 }
 
 /**
- * Une série : numéro (ouvre son menu), répétitions, poids, validation. Glisser la ligne vers la
- * gauche découvre « Supprimer » ; le menu du numéro offre la même action sans geste (WCAG 2.5.1).
+ * Une série : numéro, répétitions, poids, validation, puis ses actions (variante, pause, duplication,
+ * suppression) sous la ligne. Glisser la ligne vers la gauche découvre « Supprimer » : raccourci au
+ * doigt, le bouton « Supprimer » de la barre d'actions est l'accès sans geste (WCAG 2.5.1).
  */
 export function SetRow({
   exerciseName,
@@ -33,7 +40,11 @@ export function SetRow({
   weightStep,
   index,
   onChange,
-  onMenu,
+  isLast,
+  details,
+  onVariant,
+  onRest,
+  onDuplicate,
   onDelete,
 }: SetRowProps) {
   const [offset, setOffset] = useState(0);
@@ -70,78 +81,181 @@ export function SetRow({
   }
 
   return (
-    <div
-      className="relative touch-pan-y overflow-hidden rounded-[10px]"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
-    >
-      <button
-        type="button"
-        onClick={onDelete}
-        // `inert` : hors de la vue, du parcours clavier et de l'arbre d'accessibilité tant que la
-        // ligne n'est pas glissée ; le menu du numéro de série reste l'accès clavier et lecteur d'écran.
-        inert={!open}
-        className="bg-destructive text-destructive-foreground absolute inset-y-0 right-0 flex items-center justify-center rounded-[10px] text-sm font-semibold"
-        style={{ width: REVEAL }}
-      >
-        <span>
-          Supprimer <span className="sr-only">la {where}</span>
-        </span>
-      </button>
-      <div
-        className={cn(
-          "bg-card relative grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-start gap-2",
-          !dragging && "motion-safe:transition-transform motion-safe:duration-200",
+    <div className="flex flex-col gap-1">
+      <div role="group" aria-label={`Actions de la ${where}`} className="flex gap-1">
+        <ActionButton
+          onClick={onVariant}
+          label={`Modifier la ${where}`}
+          focus={`set:${set.id}`}
+          icon={<PencilIcon />}
+        >
+          Modifier
+        </ActionButton>
+        {!isLast && (
+          <ActionButton onClick={onRest} label={`Pause après la ${where}`} icon={<TimerIcon />}>
+            Pause
+          </ActionButton>
         )}
-        style={{ transform: `translateX(${offset}px)` }}
+        <ActionButton onClick={onDuplicate} label={`Dupliquer la ${where}`} icon={<CopyIcon />}>
+          Dupliquer
+        </ActionButton>
+        <ActionButton
+          onClick={onDelete}
+          label={`Supprimer la ${where}`}
+          destructive
+          icon={<TrashIcon />}
+        >
+          Supprimer
+        </ActionButton>
+      </div>
+      {details}
+      <div
+        className="relative touch-pan-y overflow-hidden rounded-[10px]"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
       >
         <button
           type="button"
-          onClick={onMenu}
-          data-focus={`set:${set.id}`}
-          aria-label={`Actions de la ${where}`}
-          className="font-heading text-muted-foreground hover:bg-secondary h-12 rounded-[10px] text-lg font-semibold"
+          onClick={onDelete}
+          // Raccourci gestuel seulement : hors de l'arbre d'accessibilité et du parcours clavier, le
+          // bouton « Supprimer » de la barre d'actions fait le même travail.
+          aria-hidden="true"
+          tabIndex={-1}
+          inert={!open}
+          className="bg-destructive text-destructive-foreground absolute inset-y-0 right-0 flex items-center justify-center rounded-[10px] text-sm font-semibold"
+          style={{ width: REVEAL }}
         >
-          {number}
+          <span>
+            Supprimer <span className="sr-only">la {where}</span>
+          </span>
         </button>
-        <Stepper
-          label={`Répétitions, ${where}`}
-          value={String(set.reps)}
-          onStep={(direction) => onChange({ reps: Math.max(0, set.reps + direction) })}
-          className={set.done ? "bg-success-muted" : undefined}
-        />
-        <div className="flex min-w-0 flex-col gap-0.5">
+        <div
+          className={cn(
+            "bg-card relative grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-start gap-2",
+            !dragging && "motion-safe:transition-transform motion-safe:duration-200",
+          )}
+          style={{ transform: `translateX(${offset}px)` }}
+        >
+          <span
+            aria-hidden="true"
+            className="font-heading text-muted-foreground grid h-12 place-items-center text-lg font-semibold"
+          >
+            {number}
+          </span>
           <Stepper
-            label={`Poids en ${set.unit}, ${where}`}
-            value={formatNumber(set.weight)}
-            onStep={(direction) =>
-              onChange({ weight: stepWeight(set.weight, direction, weightStep) })
-            }
+            label={`Répétitions, ${where}`}
+            value={String(set.reps)}
+            onStep={(direction) => onChange({ reps: Math.max(0, set.reps + direction) })}
             className={set.done ? "bg-success-muted" : undefined}
           />
-          {set.multiplier === 2 && (
-            <p className="text-muted-foreground h-4 text-center text-xs leading-4">
-              Total <b className="tabular-nums">{formatNumber(totalWeight(set))}</b> {set.unit}
-            </p>
-          )}
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <Stepper
+              label={`Poids en ${set.unit}, ${where}`}
+              value={formatNumber(set.weight)}
+              onStep={(direction) =>
+                onChange({ weight: stepWeight(set.weight, direction, weightStep) })
+              }
+              className={set.done ? "bg-success-muted" : undefined}
+            />
+            {set.multiplier === 2 && (
+              <p className="text-muted-foreground h-4 text-center text-xs leading-4">
+                Total <b className="tabular-nums">{formatNumber(totalWeight(set))}</b> {set.unit}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            aria-pressed={set.done}
+            aria-label={`Valider la ${where}`}
+            onClick={() => onChange({ done: !set.done })}
+            className={cn(
+              "mt-0.5 grid size-11 place-items-center justify-self-end rounded-[10px] border-2 text-lg",
+              set.done
+                ? "border-success bg-success text-success-foreground"
+                : "border-input bg-card text-transparent",
+            )}
+          >
+            <span aria-hidden="true">✓</span>
+          </button>
         </div>
-        <button
-          type="button"
-          aria-pressed={set.done}
-          aria-label={`Valider la ${where}`}
-          onClick={() => onChange({ done: !set.done })}
-          className={cn(
-            "mt-0.5 grid size-11 place-items-center justify-self-end rounded-[10px] border-2 text-lg",
-            set.done
-              ? "border-success bg-success text-success-foreground"
-              : "border-input bg-card text-transparent",
-          )}
-        >
-          <span aria-hidden="true">✓</span>
-        </button>
       </div>
     </div>
   );
 }
+
+function ActionButton({
+  onClick,
+  label,
+  focus,
+  destructive,
+  icon,
+  children,
+}: {
+  onClick: () => void;
+  label: string;
+  focus?: string;
+  destructive?: boolean;
+  icon: React.ReactNode;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      data-focus={focus}
+      className={cn(
+        "hover:bg-secondary flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 text-xs font-semibold",
+        destructive ? "text-destructive" : "text-foreground",
+      )}
+    >
+      {icon}
+      {/* Le nom accessible est `aria-label` (il contient ce texte, WCAG 2.5.3) ; l'icône est décorative. */}
+      <span aria-hidden="true">{children}</span>
+    </button>
+  );
+}
+
+function Icon({ children }: { children: React.ReactNode }) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+const PencilIcon = () => (
+  <Icon>
+    <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+    <path d="M13.5 6.5l4 4" />
+  </Icon>
+);
+const TimerIcon = () => (
+  <Icon>
+    <circle cx="12" cy="13" r="8" />
+    <path d="M12 9v4l2.5 2.5M9.5 2.5h5" />
+  </Icon>
+);
+const CopyIcon = () => (
+  <Icon>
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+  </Icon>
+);
+const TrashIcon = () => (
+  <Icon>
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </Icon>
+);
