@@ -96,8 +96,20 @@ export interface LoadOptions {
 }
 
 /**
- * Charge la séance demandée, ou la séance du jour : la plus récente de ce jour qui n'est pas
- * terminée, sinon une séance neuve. Une séance neuve n'est enregistrée qu'à son premier
+ * Séance « en cours » aujourd'hui : non terminée, et soit datée d'aujourd'hui, soit modifiée
+ * aujourd'hui (on lui a donné une autre date). Une séance non terminée oubliée depuis la veille ne
+ * l'est pas : elle ne capte pas la journée.
+ */
+export function isRunningToday(workout: Workout, today: string): boolean {
+  return (
+    !workout.endedAt &&
+    (workout.date === today || toLocalDate(new Date(workout.updatedAt)) === today)
+  );
+}
+
+/**
+ * Charge la séance demandée, ou la séance du jour : la plus récente en cours aujourd'hui (voir
+ * `isRunningToday`), sinon une séance neuve. Une séance neuve n'est enregistrée qu'à son premier
  * changement, pour ne pas remplir l'historique de séances vides.
  */
 export async function loadSession({
@@ -112,7 +124,7 @@ export async function loadSession({
   const now = clock();
   const today = toLocalDate(now);
   const running = (await repository.list())
-    .filter((workout) => workout.date === today && !workout.endedAt)
+    .filter((workout) => isRunningToday(workout, today))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   return {
     type: "loaded",

@@ -85,9 +85,32 @@ describe("useWorkoutSession : chargement", () => {
     const repository = setup();
     const older = seeded({ createdAt: "2026-10-07T07:00:00.000Z" });
     const newer = seeded({ createdAt: "2026-10-07T11:00:00.000Z" });
-    const yesterday = seeded({ date: "2026-10-06", createdAt: "2026-10-07T13:00:00.000Z" });
+    const yesterday = seeded({
+      date: "2026-10-06",
+      createdAt: "2026-10-07T13:00:00.000Z",
+      updatedAt: "2026-10-06T13:00:00.000Z",
+    });
     for (const w of [older, newer, yesterday]) await repository.save(w);
     expect((await ready(render(repository))).workout.id).toBe(newer.id);
+  });
+
+  it("reprend la séance en cours dont on a changé la date, après un rechargement", async () => {
+    const repository = setup();
+    const moved = seeded({ date: "2026-10-01", items: [exercise("Squat")] });
+    await repository.save(moved);
+    expect((await ready(render(repository))).workout.id).toBe(moved.id);
+  });
+
+  it("ne reprend pas une séance non terminée oubliée depuis la veille", async () => {
+    const repository = setup();
+    const forgotten = seeded({
+      date: "2026-10-06",
+      createdAt: "2026-10-06T10:00:00.000Z",
+      updatedAt: "2026-10-06T11:00:00.000Z",
+    });
+    await repository.save(forgotten);
+    const state = await ready(render(repository));
+    expect(state.workout.id).not.toBe(forgotten.id);
   });
 
   it("ouvre une nouvelle séance quand celle du jour est terminée", async () => {
