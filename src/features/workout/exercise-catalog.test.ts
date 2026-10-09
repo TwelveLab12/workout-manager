@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createExercise, createRest, createWorkout } from "@/domain/operations";
+import { createExercise, createRest, createSet, createWorkout } from "@/domain/operations";
 import type { Workout, WorkoutItem } from "@/domain/workout";
-import { buildCatalog, MAX_SUGGESTIONS, normalize, searchCatalog } from "./exercise-catalog";
+import {
+  buildCatalog,
+  MAX_SUGGESTIONS,
+  normalize,
+  searchCatalog,
+  splitEntry,
+} from "./exercise-catalog";
 
 const T = "2026-10-07T12:00:00.000Z";
 const ex = (name: string, equipment?: string, description?: string) =>
@@ -45,6 +51,43 @@ describe("buildCatalog", () => {
   it("ignore les pauses", () => {
     const rest = createRest({ id: crypto.randomUUID(), now: T, durationSec: 60 });
     expect(buildCatalog([workout("2026-10-07", [ex("A"), rest, ex("B")])])).toHaveLength(2);
+  });
+});
+
+describe("buildCatalog : exercice chargé avec 2 éléments", () => {
+  const withSets = (name: string, multipliers: (1 | 2)[]) =>
+    createExercise({
+      id: crypto.randomUUID(),
+      now: T,
+      exercise: { name },
+      sets: multipliers.map((multiplier) => createSet(crypto.randomUUID(), { multiplier })),
+    });
+
+  it("retient le ×2 de la dernière séance, et seulement si toutes les séries le portent", () => {
+    const old = workout("2026-10-01", [withSets("Curl", [1])]);
+    const recent = workout("2026-10-07", [withSets("Curl", [2, 2]), withSets("Dips", [2, 1])]);
+    const [dips, curl] = [
+      buildCatalog([old, recent]).find((e) => e.name === "Dips"),
+      buildCatalog([old, recent]).find((e) => e.name === "Curl"),
+    ];
+    expect(curl?.doubled).toBe(true);
+    expect(dips?.doubled).toBeUndefined();
+    // Retombe à 1 élément si la dernière fois c'était à 1.
+    expect(buildCatalog([recent, old]).find((e) => e.name === "Curl")?.doubled).toBe(true);
+    const later = workout("2026-10-09", [withSets("Curl", [1])]);
+    expect(buildCatalog([recent, later]).find((e) => e.name === "Curl")?.doubled).toBeUndefined();
+  });
+
+  it("sépare la fiche enregistrée du réglage déduit", () => {
+    const entry = buildCatalog([workout("2026-10-07", [withSets("Curl", [2])])])[0]!;
+    expect(splitEntry(entry)).toEqual({
+      exercise: { name: "Curl" },
+      options: { doubled: true },
+    });
+    expect(splitEntry({ name: "Squat" })).toEqual({
+      exercise: { name: "Squat" },
+      options: { doubled: false },
+    });
   });
 });
 

@@ -169,6 +169,67 @@ describe("séance vide", () => {
     });
   });
 
+  it("reprend un exercice déjà fait à 2 éléments directement en ×2, sans recocher l'option", async () => {
+    const earlier = createWorkout({
+      id: crypto.randomUUID(),
+      date: "2026-09-30",
+      now: T,
+    });
+    const curl = createExercise({
+      id: crypto.randomUUID(),
+      now: T,
+      exercise: { name: "Curl", equipment: "Haltère" },
+      sets: [createSet(crypto.randomUUID(), { multiplier: 2, weight: 12 })],
+    });
+    const added = addExercise(earlier, curl, T);
+    if (!added.ok) throw new Error("fixture");
+    await repository.save({ ...added.workout, endedAt: T });
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "+ Exercice" }));
+    const dialog = await sheet();
+    await user.type(within(dialog).getByLabelText("Nom de l'exercice"), "curl");
+    await user.click(await within(dialog).findByRole("button", { name: /^Curl/ }));
+
+    await waitFor(async () => {
+      const added = (await stored())?.items.find(
+        (item) => item.type === "exercise" && item.exercise.name === "Curl",
+      );
+      expect(added?.type === "exercise" ? added.sets.map((s) => s.multiplier) : []).toEqual([2]);
+      // Le réglage reste porté par les séries : la fiche de l'exercice n'en garde pas la trace.
+      expect(added?.type === "exercise" ? added.exercise : null).toEqual({
+        name: "Curl",
+        equipment: "Haltère",
+      });
+    });
+    expect(screen.getByText("×2")).toBeInTheDocument();
+  });
+
+  it("préremplit « 2 éléments chargés » quand on règle un exercice déjà fait à 2 éléments", async () => {
+    const earlier = createWorkout({ id: crypto.randomUUID(), date: "2026-09-30", now: T });
+    const curl = createExercise({
+      id: crypto.randomUUID(),
+      now: T,
+      exercise: { name: "Curl" },
+      sets: [createSet(crypto.randomUUID(), { multiplier: 2 })],
+    });
+    const added = addExercise(earlier, curl, T);
+    if (!added.ok) throw new Error("fixture");
+    await repository.save({ ...added.workout, endedAt: T });
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "+ Exercice" }));
+    const dialog = await sheet();
+    await user.click(
+      await within(dialog).findByRole("button", { name: "Ajouter Curl avec d'autres réglages" }),
+    );
+    expect(
+      await within(dialog).findByRole("checkbox", { name: /2 éléments chargés/ }),
+    ).toBeChecked();
+  });
+
   it("propose les exercices déjà saisis et en ajoute un en un geste", async () => {
     const earlier = await seedToday();
     await repository.save({ ...earlier, id: crypto.randomUUID(), date: "2026-09-30", endedAt: T });
