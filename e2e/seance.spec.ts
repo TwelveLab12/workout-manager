@@ -6,6 +6,7 @@ import {
   freezeTransitions,
   openToday,
   waitForAllWorkoutsEnded,
+  waitForExerciseOrderStored,
   waitForValidatedSetStored,
   wcagViolations,
 } from "./support";
@@ -212,8 +213,14 @@ test("réordonne les exercices au clavier et au glissement, l'ordre survit au re
   await page.keyboard.press("Space");
   const live = page.getByRole("status").filter({ hasText: /position \d sur 3/ });
   await expect(live).toContainText("Squat, position 1 sur 3");
-  await page.keyboard.press("ArrowDown");
-  await expect(live).toContainText("Squat, position 2 sur 3");
+  // dnd-kit attache son écouteur de touches un instant après la saisie : on n'appuie que tant que la
+  // position n'a pas changé (sans risque de doubler le déplacement).
+  await expect(async () => {
+    if (/position 1 sur 3/.test((await live.textContent()) ?? "")) {
+      await page.keyboard.press("ArrowDown");
+    }
+    await expect(live).toContainText("Squat, position 2 sur 3", { timeout: 500 });
+  }).toPass();
   await page.keyboard.press("Space");
   await expect(titles()).toHaveText(["Tirage horizontal", "Squat", "Curl"]);
   await expect(page.getByRole("button", { name: "Déplacer l'exercice Squat" })).toBeFocused();
@@ -228,6 +235,7 @@ test("réordonne les exercices au clavier et au glissement, l'ordre survit au re
   await page.mouse.up();
   await expect(titles()).toHaveText(["Curl", "Tirage horizontal", "Squat"]);
 
+  await waitForExerciseOrderStored(page, ["Curl", "Tirage horizontal", "Squat"]);
   await page.reload();
   await expect(titles()).toHaveText(["Curl", "Tirage horizontal", "Squat"]);
 
@@ -353,6 +361,8 @@ test("la synthèse d'une séance se lit dans l'historique, à 320 px, sans ouvri
   await page.getByRole("button", { name: "Valider la série 1 de Curl" }).click();
   await waitForValidatedSetStored(page);
   await page.getByRole("button", { name: "Terminer" }).click();
+  await expect(page.getByText("Séance terminée", { exact: true })).toBeVisible();
+  await waitForAllWorkoutsEnded(page);
   await page.goto("/historique");
 
   const entry = historyEntries(page).first();
