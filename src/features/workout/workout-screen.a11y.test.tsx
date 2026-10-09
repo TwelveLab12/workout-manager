@@ -18,9 +18,13 @@ import {
 } from "@/lib/repositories/dexie-workout-repository";
 import { WorkoutScreen } from "./workout-screen";
 
-const holder = vi.hoisted(() => ({ repository: undefined as unknown }));
+const holder = vi.hoisted(() => ({
+  repository: undefined as unknown,
+  database: undefined as unknown,
+}));
 vi.mock("@/lib/repositories/get-workout-repository", () => ({
   getWorkoutRepository: () => holder.repository,
+  getWorkoutDatabase: () => holder.database,
 }));
 
 const T = "2026-10-07T12:00:00.000Z";
@@ -32,6 +36,7 @@ beforeEach(async () => {
   databases.push(db);
   repository = new DexieWorkoutRepository(db);
   holder.repository = repository;
+  holder.database = db;
   window.scrollTo = vi.fn();
 
   const exercise = (name: string) =>
