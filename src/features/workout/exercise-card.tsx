@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import type { ExerciseItem, WorkoutSet } from "@/domain/workout";
 import { Button } from "@/components/ui/button";
 import { isChainedToNext, restAfterSet } from "@/domain/set-rest";
@@ -7,6 +6,7 @@ import { formatCablePositions } from "@/domain/cable";
 import { formatClock } from "@/lib/format";
 import { SetRestRow } from "./set-rest-row";
 import { ReadOnlySetRow, SetRow } from "./set-row";
+import { SortableItem, SortableList } from "./sortable";
 
 interface ExerciseCardProps {
   exercise: ExerciseItem;
@@ -16,6 +16,10 @@ interface ExerciseCardProps {
   onDuplicateSet: (setId: string) => void;
   onDeleteSet: (setId: string) => void;
   onAddSet: () => void;
+  /** Déplace une série à la position `toIndex` (glissement). */
+  onMoveSet: (setId: string, toIndex: number) => void;
+  /** Poignée de glissement de la carte (`SortableItem`), absente en lecture seule. */
+  handle?: React.ReactNode;
   /** Ouvre l'édition de l'exercice. */
   onEdit: () => void;
   /** Séance terminée : tout est affiché en texte, aucune action de modification. */
@@ -40,6 +44,8 @@ export function ExerciseCard({
   onDuplicateSet,
   onDeleteSet,
   onAddSet,
+  onMoveSet,
+  handle,
   onEdit,
   readOnly,
   rest,
@@ -98,6 +104,7 @@ export function ExerciseCard({
               {equipment}
             </span>
           )}
+          {!readOnly && handle}
           {!readOnly && (
             <button
               type="button"
@@ -135,58 +142,77 @@ export function ExerciseCard({
             {readOnly ? "Aucune série." : "Aucune série. Ajoutes-en une ci-dessous."}
           </p>
         ) : (
-          sets.map((set, index) => (
-            <Fragment key={set.id}>
-              {readOnly ? (
-                <ReadOnlySetRow
-                  exerciseName={name}
-                  set={set}
-                  index={index}
-                  details={setDetails(set)}
-                />
-              ) : (
-                <SetRow
-                  exerciseName={name}
-                  set={set}
-                  weightStep={weightStep}
-                  index={index}
-                  onChange={(patch) => onChangeSet(set.id, patch)}
-                  isLast={index === sets.length - 1}
-                  details={setDetails(set)}
-                  onVariant={() => onSetVariant(set.id)}
-                  onRest={() => onSetRest(set.id)}
-                  onDuplicate={() => onDuplicateSet(set.id)}
-                  onDelete={() => onDeleteSet(set.id)}
-                />
-              )}
-              {isChainedToNext(exercise, index) && (
-                <p className="text-muted-foreground text-center text-xs font-semibold">
-                  <span aria-hidden="true">↓ </span>Enchaînée sans pause
-                  <span className="sr-only"> avec la série {index + 2}</span>
-                </p>
-              )}
-              {restAfterSet(exercise, index) > 0 &&
-                (readOnly ? (
-                  <p className="text-muted-foreground text-center text-sm">
-                    Repos après la série {index + 1} :{" "}
-                    <b className="tabular-nums">{formatClock(restAfterSet(exercise, index))}</b>
-                  </p>
-                ) : (
-                  <SetRestRow
-                    setId={set.id}
-                    setNumber={index + 1}
-                    durationSec={restAfterSet(exercise, index)}
-                    running={rest.runningId === set.id}
-                    paused={rest.runningId === set.id && rest.paused}
-                    remaining={rest.remaining}
-                    onStart={() => rest.onStart(set.id, restAfterSet(exercise, index))}
-                    onPause={rest.onPause}
-                    onResume={rest.onResume}
-                    onReset={rest.onReset}
-                  />
-                ))}
-            </Fragment>
-          ))
+          <SortableList
+            ids={sets.map((set) => set.id)}
+            labelOf={(id) => `Série ${sets.findIndex((set) => set.id === id) + 1} de ${name}`}
+            onMove={onMoveSet}
+          >
+            {sets.map((set, index) => (
+              <SortableItem
+                key={set.id}
+                id={set.id}
+                handleLabel={`Déplacer la série ${index + 1} de ${name}`}
+                disabled={readOnly}
+                className="flex flex-col gap-2"
+              >
+                {(grip) => (
+                  <>
+                    {readOnly ? (
+                      <ReadOnlySetRow
+                        exerciseName={name}
+                        set={set}
+                        index={index}
+                        details={setDetails(set)}
+                      />
+                    ) : (
+                      <SetRow
+                        exerciseName={name}
+                        set={set}
+                        weightStep={weightStep}
+                        index={index}
+                        onChange={(patch) => onChangeSet(set.id, patch)}
+                        isLast={index === sets.length - 1}
+                        details={setDetails(set)}
+                        onVariant={() => onSetVariant(set.id)}
+                        onRest={() => onSetRest(set.id)}
+                        onDuplicate={() => onDuplicateSet(set.id)}
+                        onDelete={() => onDeleteSet(set.id)}
+                        handle={grip}
+                      />
+                    )}
+                    {isChainedToNext(exercise, index) && (
+                      <p className="text-muted-foreground text-center text-xs font-semibold">
+                        <span aria-hidden="true">↓ </span>Enchaînée sans pause
+                        <span className="sr-only"> avec la série {index + 2}</span>
+                      </p>
+                    )}
+                    {restAfterSet(exercise, index) > 0 &&
+                      (readOnly ? (
+                        <p className="text-muted-foreground text-center text-sm">
+                          Repos après la série {index + 1} :{" "}
+                          <b className="tabular-nums">
+                            {formatClock(restAfterSet(exercise, index))}
+                          </b>
+                        </p>
+                      ) : (
+                        <SetRestRow
+                          setId={set.id}
+                          setNumber={index + 1}
+                          durationSec={restAfterSet(exercise, index)}
+                          running={rest.runningId === set.id}
+                          paused={rest.runningId === set.id && rest.paused}
+                          remaining={rest.remaining}
+                          onStart={() => rest.onStart(set.id, restAfterSet(exercise, index))}
+                          onPause={rest.onPause}
+                          onResume={rest.onResume}
+                          onReset={rest.onReset}
+                        />
+                      ))}
+                  </>
+                )}
+              </SortableItem>
+            ))}
+          </SortableList>
         )}
       </div>
 

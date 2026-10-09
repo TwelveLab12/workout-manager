@@ -14,6 +14,7 @@ import { formatClock, formatNumber } from "@/lib/format";
 import { Chip } from "../chip";
 import { EQUIPMENT } from "../exercise-catalog";
 import { Stepper } from "../stepper";
+import { MoveButtons } from "./move-buttons";
 
 interface ExerciseFormProps {
   title: string;
@@ -26,6 +27,8 @@ interface ExerciseFormProps {
   onSubmit: (exercise: ExerciseRef, options: { doubled: boolean }) => void;
   /** Renseigné à la modification : ajoute « Supprimer l'exercice » sous les boutons d'envoi. */
   onDelete?: () => void;
+  /** Modification : position de l'exercice et déplacement d'un cran (alternative au glissement). */
+  position?: { index: number; count: number; onMove: (direction: -1 | 1) => void };
 }
 
 /** Nom, équipement et description : sert à modifier un exercice et à en créer un nouveau. */
@@ -37,6 +40,7 @@ export function ExerciseForm({
   doubled: initialDoubled,
   onSubmit,
   onDelete,
+  position,
 }: ExerciseFormProps) {
   const [name, setName] = useState(initial.name);
   const [equipment, setEquipment] = useState(initial.equipment ?? "");
@@ -302,6 +306,7 @@ export function ExerciseForm({
             className="border-input text-base md:text-base"
           />
         </div>
+        {position && <MoveButtons what="l'exercice" {...position} />}
       </div>
       <SheetFooter className="grid grid-cols-2">
         <SheetClose render={<Button type="button" variant="outline" className="h-12 text-base" />}>

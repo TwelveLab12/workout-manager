@@ -115,6 +115,49 @@ describe("WorkoutScreen (accessibilité)", () => {
     expect(screen.getByRole("group", { name: "Série 1 de Squat" })).toHaveTextContent("Validée");
   });
 
+  it("poignées de déplacement : nom constant, atteignables au clavier, saisie annoncée en français", async () => {
+    const { container, user } = await renderLoaded();
+    const handle = screen.getByRole("button", { name: "Déplacer l'exercice Squat" });
+    expect(handle).toHaveAttribute("tabindex", "0");
+    expect(handle).toHaveAttribute("aria-roledescription", "élément réordonnable");
+    expect(await a11yViolations(container)).toEqual([]);
+
+    handle.focus();
+    await user.keyboard(" ");
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("status")
+          .some((region) => /Squat, position 1 sur 2/.test(region.textContent ?? "")),
+      ).toBe(true),
+    );
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("status")
+          .some((region) => /Déplacement annulé/.test(region.textContent ?? "")),
+      ).toBe(true),
+    );
+    expect(handle).toHaveFocus();
+  });
+
+  it("Monter / Descendre : utilisables au clavier, focus conservé, sans violation", async () => {
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Modifier l'exercice Squat" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await a11yViolations(dialog)).toEqual([]);
+    const down = within(dialog).getByRole("button", { name: "Descendre l'exercice" });
+    down.focus();
+    await user.keyboard("{Enter}");
+    // Arrivé en dernière place, le bouton reste focalisable (aria-disabled) : le focus ne se perd pas.
+    expect(down).toHaveFocus();
+    expect(down).toHaveAttribute("aria-disabled", "true");
+    await waitFor(() =>
+      expect(within(dialog).getByRole("status")).toHaveTextContent("Position 2 sur 2, enregistrée"),
+    );
+  });
+
   it("bandeau du chrono : sans violation, entre l'en-tête et la séance, utilisable au clavier", async () => {
     const { container, user } = await renderLoaded();
     await user.click(screen.getByRole("button", { name: "Lancer la pause" }));

@@ -27,6 +27,8 @@ interface SetRowProps {
   onRest: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  /** Poignée de glissement (`SortableItem`), absente quand la série n'est pas déplaçable. */
+  handle?: React.ReactNode;
 }
 
 /**
@@ -46,6 +48,7 @@ export function SetRow({
   onRest,
   onDuplicate,
   onDelete,
+  handle,
 }: SetRowProps) {
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState(false);
@@ -107,6 +110,7 @@ export function SetRow({
         >
           Supprimer
         </ActionButton>
+        {handle}
       </div>
       {details}
       <div
@@ -267,13 +271,15 @@ function ActionButton({
       aria-label={label}
       data-focus={focus}
       className={cn(
-        "hover:bg-secondary flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 text-xs font-semibold",
+        "hover:bg-secondary flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 text-xs font-semibold",
         destructive ? "text-destructive" : "text-foreground",
       )}
     >
       {icon}
       {/* Le nom accessible est `aria-label` (il contient ce texte, WCAG 2.5.3) ; l'icône est décorative. */}
-      <span aria-hidden="true">{children}</span>
+      <span aria-hidden="true" className="max-[360px]:hidden">
+        {children}
+      </span>
     </button>
   );
 }
