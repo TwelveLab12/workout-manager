@@ -19,7 +19,7 @@ const TONE_CLASS = {
 export function SyncStatusLine() {
   const { state } = useAccount();
   const link =
-    "inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold underline-offset-2 hover:underline";
+    "inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold underline-offset-2 hover:underline";
 
   if (state.status === "consent") {
     return (

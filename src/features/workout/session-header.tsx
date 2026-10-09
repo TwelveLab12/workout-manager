@@ -29,23 +29,28 @@ export function SessionHeader({
   return (
     <header className="px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-3">
       <div className="mx-auto flex w-full max-w-md flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          {template ? (
-            <Link
-              href="/modeles"
-              className="border-border bg-card hover:bg-secondary inline-flex h-12 items-center rounded-xl border px-4 font-semibold"
-            >
-              Modèles
-            </Link>
-          ) : (
-            <span />
-          )}
+        <div className="flex items-center justify-end gap-3">
+          {/* Statut de synchro (et, sur un modèle, retour à la liste) à gauche du bouton de menu :
+              même ligne, dans l'ordre du DOM. Rien d'affiché, ni ligne vide, sans statut. */}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+            {template && (
+              <Link
+                href="/modeles"
+                className="border-border bg-card hover:bg-secondary inline-flex h-12 items-center rounded-xl border px-4 font-semibold"
+              >
+                Modèles
+              </Link>
+            )}
+            <div className="min-w-0 empty:hidden">
+              <SyncStatusLine />
+            </div>
+          </div>
           <button
             type="button"
             onClick={onMenu}
             data-focus="app-menu"
             aria-label="Menu de l'application"
-            className="border-border bg-card hover:bg-secondary grid size-12 place-items-center rounded-[10px] border"
+            className="border-border bg-card hover:bg-secondary grid size-12 shrink-0 place-items-center rounded-[10px] border"
           >
             <svg
               width="22"
@@ -103,9 +108,6 @@ export function SessionHeader({
                 </>
               )}
             </p>
-            <div className="empty:hidden">
-              <SyncStatusLine />
-            </div>
           </div>
           {onFinish && (
             <button
