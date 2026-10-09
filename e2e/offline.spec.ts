@@ -94,7 +94,11 @@ test.describe("hors ligne", () => {
     await page.getByRole("link", { name: "Historique des séances" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Historique" })).toBeVisible();
 
-    await page.getByRole("listitem").first().getByRole("link").click();
+    // Le détail de la séance se déplie dans l'historique, lu hors ligne depuis IndexedDB.
+    const entry = page.getByRole("listitem").first();
+    await entry.getByText("En cours").click();
+    await expect(entry.getByRole("table", { name: /Séries de Tractions/ })).toBeVisible();
+    await entry.getByRole("link", { name: /Ouvrir la séance/ }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Séance passée" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Tractions" })).toBeVisible();
 

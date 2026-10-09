@@ -103,3 +103,34 @@ export async function waitForAllWorkoutsEnded(page: Page) {
     )
     .toBe(true);
 }
+
+/** Attend que l'ordre des exercices de la séance soit écrit dans IndexedDB (avant de recharger). */
+export async function waitForExerciseOrderStored(page: Page, names: string[]) {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<string[]>((resolve) => {
+            const open = indexedDB.open("workout-manager");
+            open.onsuccess = () => {
+              const db = open.result;
+              const all = db.transaction("workouts").objectStore("workouts").getAll();
+              all.onsuccess = () => {
+                db.close();
+                const workout = (
+                  all.result as {
+                    items: { type: string; exercise?: { name: string } }[];
+                  }[]
+                )[0];
+                resolve(
+                  (workout?.items ?? [])
+                    .filter((item) => item.type === "exercise")
+                    .map((item) => item.exercise?.name ?? ""),
+                );
+              };
+            };
+          }),
+      ),
+    )
+    .toEqual(names);
+}

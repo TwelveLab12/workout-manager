@@ -62,7 +62,17 @@ describe("HistoryScreen", () => {
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent("Haut du corps · 2 exercices · 4 séries");
     expect(items[1]).toHaveTextContent("1 exercice · 3 séries");
-    expect(within(items[0] as HTMLElement).getByRole("link")).toHaveAttribute(
+  });
+
+  it("déplie la séance sur son détail et mène à l'écran de séance", async () => {
+    const repository = repo();
+    await repository.save(workout("2026-10-07", 1));
+    const user = userEvent.setup();
+    render(<HistoryScreen repository={repository} />);
+    const item = (await screen.findAllByRole("listitem"))[0] as HTMLElement;
+    expect(within(item).queryByRole("link")).not.toBeInTheDocument();
+    await user.click(within(item).getByText(/7 oct/));
+    expect(await within(item).findByRole("link", { name: /Ouvrir la séance/ })).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/\?seance=/),
     );

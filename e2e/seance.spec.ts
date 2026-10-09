@@ -6,6 +6,7 @@ import {
   freezeTransitions,
   openToday,
   waitForAllWorkoutsEnded,
+  waitForExerciseOrderStored,
   waitForValidatedSetStored,
   wcagViolations,
 } from "./support";
@@ -171,7 +172,8 @@ test("termine la séance, la retrouve dans l'historique et la reprend", async ({
   await expect(entry).toContainText("1 exercice · 1 série");
   await expect(entry).toContainText("Terminée");
 
-  await entry.getByRole("link").click();
+  await entry.getByText("Terminée").click();
+  await entry.getByRole("link", { name: /Ouvrir la séance/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Séance passée" })).toBeVisible();
   await page.getByRole("button", { name: "Reprendre" }).click();
   await expect(page.getByRole("button", { name: "Terminer" })).toBeVisible();
@@ -211,8 +213,14 @@ test("réordonne les exercices au clavier et au glissement, l'ordre survit au re
   await page.keyboard.press("Space");
   const live = page.getByRole("status").filter({ hasText: /position \d sur 3/ });
   await expect(live).toContainText("Squat, position 1 sur 3");
-  await page.keyboard.press("ArrowDown");
-  await expect(live).toContainText("Squat, position 2 sur 3");
+  // dnd-kit attache son écouteur de touches un instant après la saisie : on n'appuie que tant que la
+  // position n'a pas changé (sans risque de doubler le déplacement).
+  await expect(async () => {
+    if (/position 1 sur 3/.test((await live.textContent()) ?? "")) {
+      await page.keyboard.press("ArrowDown");
+    }
+    await expect(live).toContainText("Squat, position 2 sur 3", { timeout: 500 });
+  }).toPass();
   await page.keyboard.press("Space");
   await expect(titles()).toHaveText(["Tirage horizontal", "Squat", "Curl"]);
   await expect(page.getByRole("button", { name: "Déplacer l'exercice Squat" })).toBeFocused();
@@ -227,6 +235,7 @@ test("réordonne les exercices au clavier et au glissement, l'ordre survit au re
   await page.mouse.up();
   await expect(titles()).toHaveText(["Curl", "Tirage horizontal", "Squat"]);
 
+  await waitForExerciseOrderStored(page, ["Curl", "Tirage horizontal", "Squat"]);
   await page.reload();
   await expect(titles()).toHaveText(["Curl", "Tirage horizontal", "Squat"]);
 
@@ -340,6 +349,38 @@ test("parcourt la séance série par série en plein écran, à 320 px, au gliss
   await expect(page.getByRole("banner")).toContainText("1 série validée");
 });
 
+test("la synthèse d'une séance se lit dans l'historique, à 320 px, sans ouvrir la séance", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openToday(page);
+  await addExercise(page, "Curl", "Haltère");
+  await page.getByRole("button", { name: "Modifier l'exercice Curl" }).click();
+  await page.getByRole("checkbox", { name: /Deux haltères/ }).check();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await page.getByRole("button", { name: "Valider la série 1 de Curl" }).click();
+  await waitForValidatedSetStored(page);
+  await page.getByRole("button", { name: "Terminer" }).click();
+  await expect(page.getByText("Séance terminée", { exact: true })).toBeVisible();
+  await waitForAllWorkoutsEnded(page);
+  await page.goto("/historique");
+
+  const entry = historyEntries(page).first();
+  // Le volume figure déjà dans le résumé replié : 8 reps × (20 kg × 2) = 320 kg.
+  await expect(entry).toContainText("1 exercice · 1 série · 320 kg");
+  await entry.getByText("Terminée").click();
+
+  const table = entry.getByRole("table", { name: /Séries de Curl/ });
+  await expect(table).toBeVisible();
+  await expect(table.getByRole("row").nth(1)).toContainText("20 kg × 2 = 40 kg");
+  await expect(table.getByRole("row").nth(1)).toContainText("8 × 40 kg = 320 kg");
+  await expect(entry.getByRole("definition").first()).toContainText("320 kg");
+  expect(await wcagViolations(page)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+});
+
 test("exporte les séances puis les importe dans un autre navigateur", async ({
   page,
   browser,
@@ -368,7 +409,11 @@ test("exporte les séances puis les importe dans un autre navigateur", async ({
   await other.locator('input[type="file"]').setInputFiles(file);
   await expect(other.getByRole("status").filter({ hasText: "1 ajoutée" })).toBeVisible();
   await expect(historyEntries(other)).toHaveCount(1);
-  await historyEntries(other).first().getByRole("link").click();
+  await historyEntries(other).first().getByText("En cours").click();
+  await historyEntries(other)
+    .first()
+    .getByRole("link", { name: /Ouvrir la séance/ })
+    .click();
   await expect(other.getByRole("heading", { level: 2, name: "Squat" })).toBeVisible();
   await expect(other.getByRole("button", { name: "Valider la série 1 de Squat" })).toHaveAttribute(
     "aria-pressed",
