@@ -21,6 +21,8 @@ interface SetRowProps {
   onChange: (patch: Partial<Omit<WorkoutSet, "id">>) => void;
   /** Pas de « Pause » pour la dernière série : la pause entre exercices prend le relais. */
   isLast: boolean;
+  /** Libellé et poulie propres à la série, affichés entre les actions et la ligne. */
+  details?: React.ReactNode;
   onVariant: () => void;
   onRest: () => void;
   onDuplicate: () => void;
@@ -39,6 +41,7 @@ export function SetRow({
   index,
   onChange,
   isLast,
+  details,
   onVariant,
   onRest,
   onDuplicate,
@@ -79,6 +82,23 @@ export function SetRow({
 
   return (
     <div className="flex flex-col gap-1">
+      <div role="group" aria-label={`Actions de la ${where}`} className="flex gap-1">
+        <ActionButton onClick={onVariant} label={`Modifier la ${where}`} focus={`set:${set.id}`}>
+          Modifier
+        </ActionButton>
+        {!isLast && (
+          <ActionButton onClick={onRest} label={`Pause après la ${where}`}>
+            Pause
+          </ActionButton>
+        )}
+        <ActionButton onClick={onDuplicate} label={`Dupliquer la ${where}`}>
+          Dupliquer
+        </ActionButton>
+        <ActionButton onClick={onDelete} label={`Supprimer la ${where}`} destructive>
+          Supprimer
+        </ActionButton>
+      </div>
+      {details}
       <div
         className="relative touch-pan-y overflow-hidden rounded-[10px]"
         onPointerDown={onPointerDown}
@@ -150,22 +170,6 @@ export function SetRow({
             <span aria-hidden="true">✓</span>
           </button>
         </div>
-      </div>
-      <div role="group" aria-label={`Actions de la ${where}`} className="flex gap-1">
-        <ActionButton onClick={onVariant} label={`Variante de la ${where}`} focus={`set:${set.id}`}>
-          Variante
-        </ActionButton>
-        {!isLast && (
-          <ActionButton onClick={onRest} label={`Pause après la ${where}`}>
-            Pause
-          </ActionButton>
-        )}
-        <ActionButton onClick={onDuplicate} label={`Dupliquer la ${where}`}>
-          Dupliquer
-        </ActionButton>
-        <ActionButton onClick={onDelete} label={`Supprimer la ${where}`} destructive>
-          Supprimer
-        </ActionButton>
       </div>
     </div>
   );

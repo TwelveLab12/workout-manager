@@ -93,7 +93,7 @@ export function SetVariantForm({
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <SheetHeader>
         <SheetTitle className="font-heading text-xl font-bold tracking-wide uppercase">
-          {adding ? `Nouvelle série ${setNumber}` : `Variante de la série ${setNumber}`}
+          {adding ? `Nouvelle série ${setNumber}` : `Modifier la série ${setNumber}`}
         </SheetTitle>
       </SheetHeader>
       <div className="flex flex-col gap-4 px-4">

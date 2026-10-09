@@ -199,8 +199,8 @@ describe("WorkoutScreen : feuilles (modale, focus, clavier)", () => {
 
   it("édite la variante d'une série : sans violation, focus dans la feuille, rendu à Échap", async () => {
     const { user } = await renderLoaded();
-    await user.click(screen.getByRole("button", { name: "Variante de la série 1 de Squat" }));
-    const dialog = await screen.findByRole("dialog", { name: "Variante de la série 1" });
+    await user.click(screen.getByRole("button", { name: "Modifier la série 1 de Squat" }));
+    const dialog = await screen.findByRole("dialog", { name: "Modifier la série 1" });
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     expect(await a11yViolations(dialog)).toEqual([]);
     expect(
@@ -285,7 +285,7 @@ describe("WorkoutScreen : focus après une suppression (WCAG 2.4.3)", () => {
     await user.click(screen.getByRole("button", { name: "Supprimer la série 2 de Squat" }));
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Variante de la série 1 de Squat" })).toHaveFocus(),
+      expect(screen.getByRole("button", { name: "Modifier la série 1 de Squat" })).toHaveFocus(),
     );
   });
 
@@ -300,7 +300,7 @@ describe("WorkoutScreen : focus après une suppression (WCAG 2.4.3)", () => {
     fireEvent.click(within(row).getByText("Supprimer", { selector: "button span" }));
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Variante de la série 1 de Squat" })).toHaveFocus(),
+      expect(screen.getByRole("button", { name: "Modifier la série 1 de Squat" })).toHaveFocus(),
     );
   });
 
@@ -338,7 +338,7 @@ describe("WorkoutScreen : focus après une suppression (WCAG 2.4.3)", () => {
     await user.click(await screen.findByRole("button", { name: "Annuler" }));
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Variante de la série 2 de Squat" })).toHaveFocus(),
+      expect(screen.getByRole("button", { name: "Modifier la série 2 de Squat" })).toHaveFocus(),
     );
   });
 

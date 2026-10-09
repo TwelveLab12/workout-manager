@@ -36,8 +36,8 @@ sans besoin exprimé.
 Le dropset « curl poulie → haltères alternés » se saisit donc dans **un seul exercice** : une série à
 la poulie, puis une série libellée « Haltères alternés » enchaînée à la précédente.
 
-**Interface** : chaque série a, sous sa ligne, une barre d'actions visibles (Variante, Pause,
-Dupliquer, Supprimer), sans passer par un menu ; la pause manque sur la dernière série. « Variante »
+**Interface** : chaque série a, au-dessus de sa ligne, une barre d'actions visibles (suivie de son libellé et de sa poulie s'ils sont propres à la série) (Modifier, Pause,
+Dupliquer, Supprimer), sans passer par un menu ; la pause manque sur la dernière série. « Modifier »
 ouvre libellé, réglage de poulie (si l'exercice est à la poulie ou en a un) et « Enchaîner sans pause
 avec la suivante ». Glisser la ligne reste un raccourci de suppression. « + Série » ouvre le même
 formulaire, prérempli avec la dernière série (reps, poids), pour créer d'emblée une série différente,

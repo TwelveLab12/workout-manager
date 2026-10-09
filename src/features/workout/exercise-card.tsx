@@ -128,25 +128,27 @@ export function ExerciseCard({
                 index={index}
                 onChange={(patch) => onChangeSet(set.id, patch)}
                 isLast={index === sets.length - 1}
+                details={
+                  (set.label || set.cablePositions) && (
+                    <p className="bg-accent text-accent-foreground -mt-1 rounded-md px-2 py-1 text-sm font-semibold">
+                      {set.label}
+                      {set.label && set.cablePositions && " · "}
+                      {set.cablePositions && (
+                        <>
+                          {set.cablePositions.length > 1 ? "Poulies" : "Poulie"} :{" "}
+                          <span className="tabular-nums">
+                            {formatCablePositions(set.cablePositions)}
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  )
+                }
                 onVariant={() => onSetVariant(set.id)}
                 onRest={() => onSetRest(set.id)}
                 onDuplicate={() => onDuplicateSet(set.id)}
                 onDelete={() => onDeleteSet(set.id)}
               />
-              {(set.label || set.cablePositions) && (
-                <p className="bg-accent text-accent-foreground -mt-1 rounded-md px-2 py-1 text-sm font-semibold">
-                  {set.label}
-                  {set.label && set.cablePositions && " · "}
-                  {set.cablePositions && (
-                    <>
-                      {set.cablePositions.length > 1 ? "Poulies" : "Poulie"} :{" "}
-                      <span className="tabular-nums">
-                        {formatCablePositions(set.cablePositions)}
-                      </span>
-                    </>
-                  )}
-                </p>
-              )}
               {isChainedToNext(exercise, index) && (
                 <p className="text-muted-foreground text-center text-xs font-semibold">
                   <span aria-hidden="true">↓ </span>Enchaînée sans pause

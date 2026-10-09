@@ -404,7 +404,7 @@ describe("exercices et pauses", () => {
     await screen.findByText("Pause entre séries : 1:30");
     expect(screen.getByRole("group", { name: "Repos après la série 1" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Variante de la série 1 de Squat" }));
+    await user.click(screen.getByRole("button", { name: "Modifier la série 1 de Squat" }));
     const dialog = await sheet();
     await user.type(within(dialog).getByRole("textbox", { name: /Variante/ }), "Haltères alternés");
     await user.click(
