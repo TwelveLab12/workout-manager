@@ -357,6 +357,29 @@ describe("exercices et pauses", () => {
     expect(screen.queryByRole("group", { name: "Repos après la série 2" })).not.toBeInTheDocument();
   });
 
+  it("valider une autre série ne relance pas le chrono déjà en route", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Modifier l'exercice Squat" }));
+    await user.click(await screen.findByRole("radio", { name: "1:30" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await screen.findByText("Pause entre séries : 1:30");
+    await user.click(
+      screen.getAllByRole("button", { name: /Dupliquer la série/ })[0] as HTMLElement,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
+    const first = screen.getByRole("group", { name: "Repos après la série 1" });
+    expect(first).toHaveTextContent("En cours");
+
+    await user.click(screen.getByRole("button", { name: "Valider la série 2 de Squat" }));
+    expect(first).toHaveTextContent("En cours");
+    expect(screen.getByRole("group", { name: "Repos après la série 2" })).not.toHaveTextContent(
+      "En cours",
+    );
+  });
+
   it("règle la pause d'une seule série, qui l'emporte sur celle de l'exercice", async () => {
     await seedToday();
     const user = await renderToday();

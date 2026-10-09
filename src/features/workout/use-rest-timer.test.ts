@@ -80,6 +80,30 @@ describe("useRestTimer", () => {
     expect(result.current).toMatchObject({ runningId: "r2", remaining: 120 });
   });
 
+  it("startIfIdle ne touche pas un chrono actif, qu'il tourne ou soit en pause", () => {
+    const { result } = renderHook(() => useRestTimer());
+    act(() => void result.current.startIfIdle("r1", 60));
+    act(() => void vi.advanceTimersByTime(10_000));
+
+    let started = true;
+    act(() => void (started = result.current.startIfIdle("r2", 120)));
+    expect(started).toBe(false);
+    expect(result.current).toMatchObject({ runningId: "r1", remaining: 50 });
+
+    act(() => result.current.pause());
+    act(() => void (started = result.current.startIfIdle("r2", 120)));
+    expect(started).toBe(false);
+    expect(result.current).toMatchObject({ runningId: "r1", remaining: 50, paused: true });
+  });
+
+  it("startIfIdle démarre quand aucun chrono n'est actif", () => {
+    const { result } = renderHook(() => useRestTimer());
+    let started = false;
+    act(() => void (started = result.current.startIfIdle("r1", 60)));
+    expect(started).toBe(true);
+    expect(result.current).toMatchObject({ runningId: "r1", remaining: 60 });
+  });
+
   it("reste juste quand les minuteries sont retardées (onglet en arrière-plan)", () => {
     const { result } = renderHook(() => useRestTimer());
     act(() => result.current.start("r1", 60));

@@ -254,7 +254,7 @@ function WorkoutSession({
     apply((w) => removeSet(w, exerciseId, setId, isoNow()), "Série supprimée");
   }
 
-  /** Valider une série lance sa pause (ADR 0014) ; la dévalider coupe celle qui tourne. */
+  /** Valider une série lance sa pause si aucune ne court déjà (ADR 0014) ; la dévalider coupe celle qui tourne. */
   function changeSet(
     exercise: ExerciseItem,
     setId: string,
@@ -266,8 +266,7 @@ function WorkoutSession({
         exercise,
         exercise.sets.findIndex((set) => set.id === setId),
       );
-      if (seconds > 0) {
-        timer.start(setId, seconds);
+      if (seconds > 0 && timer.startIfIdle(setId, seconds)) {
         announce(`Pause de ${formatClock(seconds)} lancée`);
       }
     } else if (patch.done === false && timer.runningId === setId) {
