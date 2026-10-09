@@ -51,7 +51,7 @@ function clearMediaSession(): void {
   }
 }
 
-function play(ringtoneId: RingtoneId, silenceSec: number): void {
+function play(ringtoneId: RingtoneId, silenceSec: number, withMediaSession: boolean): void {
   const audio = getPlayer();
   if (!audio) return;
   cancelAlarm();
@@ -61,7 +61,7 @@ function play(ringtoneId: RingtoneId, silenceSec: number): void {
     audio.src = objectUrl;
     // Refusé tant que la page n'a reçu aucun geste : l'alerte est alors perdue, sans erreur à montrer.
     audio.play().catch(() => {});
-    setMediaSession();
+    if (withMediaSession) setMediaSession();
   } catch {
     release();
   }
@@ -72,12 +72,12 @@ function play(ringtoneId: RingtoneId, silenceSec: number): void {
  * série, lancer le chrono) : le navigateur n'accepte de lire de l'audio qu'à cette condition.
  */
 export function scheduleAlarm(seconds: number, ringtoneId: RingtoneId): void {
-  play(ringtoneId, seconds);
+  play(ringtoneId, seconds, true);
 }
 
-/** Joue la sonnerie tout de suite (bouton « Écouter »). */
+/** Joue la sonnerie tout de suite (bouton « Écouter »), sans se présenter comme un repos en cours. */
 export function previewRingtone(ringtoneId: RingtoneId): void {
-  play(ringtoneId, 0);
+  play(ringtoneId, 0, false);
 }
 
 /** Annule l'alerte programmée ou en cours. */

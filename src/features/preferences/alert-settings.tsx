@@ -15,17 +15,17 @@ export function AlertSettings() {
       </h2>
       {/* Case décochée par défaut tant que la lecture n'est pas finie : évite d'afficher un état faux. */}
       <fieldset disabled={!loaded} className="flex flex-col gap-1">
-        <legend className="sr-only">Réglages de l&apos;alerte</legend>
         <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
           <input
             type="checkbox"
             checked={preferences.soundEnabled}
             onChange={(event) => update({ soundEnabled: event.target.checked })}
+            aria-describedby="sound-hint"
             className="accent-primary size-6 shrink-0"
           />
           <span>
             Jouer un son à la fin du repos
-            <span className="text-muted-foreground block font-normal">
+            <span id="sound-hint" className="text-muted-foreground block font-normal">
               Il sonne aussi quand le téléphone est verrouillé. Le volume média du téléphone
               s&apos;applique.
             </span>
@@ -36,11 +36,12 @@ export function AlertSettings() {
             type="checkbox"
             checked={preferences.keepScreenAwake}
             onChange={(event) => update({ keepScreenAwake: event.target.checked })}
+            aria-describedby="awake-hint"
             className="accent-primary size-6 shrink-0"
           />
           <span>
             Garder l&apos;écran allumé pendant le repos
-            <span className="text-muted-foreground block font-normal">
+            <span id="awake-hint" className="text-muted-foreground block font-normal">
               Consomme plus de batterie.
             </span>
           </span>
@@ -48,6 +49,7 @@ export function AlertSettings() {
       </fieldset>
       <Button
         variant="outline"
+        disabled={!loaded}
         className="h-auto min-h-12 py-2 text-base whitespace-normal"
         onClick={() => previewRingtone(preferences.ringtone)}
       >
