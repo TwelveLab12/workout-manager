@@ -191,6 +191,31 @@ export function moveItem(
   return commit(workout, items, now);
 }
 
+/**
+ * Déplace un exercice à la position `toIndex` parmi les exercices (0 = le premier). Les pauses
+ * gardent leur place entre les mêmes positions : seuls les exercices permutent, la règle des pauses
+ * reste donc toujours respectée.
+ */
+export function moveExercise(
+  workout: Workout,
+  exerciseId: string,
+  toIndex: number,
+  now: IsoDateTime,
+): OperationResult {
+  const exercises = workout.items.filter((item): item is ExerciseItem => item.type === "exercise");
+  const from = exercises.findIndex((item) => item.id === exerciseId);
+  const moved = exercises[from];
+  if (!moved || toIndex < 0 || toIndex >= exercises.length) {
+    return { ok: false, issues: [{ code: "item-not-found", itemId: exerciseId }] };
+  }
+  if (from === toIndex) return { ok: true, workout };
+  const order = exercises.filter((_, i) => i !== from);
+  order.splice(toIndex, 0, moved);
+  let next = 0;
+  const items = workout.items.map((item) => (item.type === "exercise" ? order[next++]! : item));
+  return commit(workout, items, now);
+}
+
 export function updateExerciseRef(
   workout: Workout,
   exerciseId: string,
@@ -269,6 +294,27 @@ export function updateSet(
       ...item,
       sets: item.sets.map((set) => (set.id === setId ? { ...set, ...patch } : set)),
     };
+  });
+}
+
+/** Déplace une série à la position `toIndex` de son exercice (0 = la première), avec ses réglages. */
+export function moveSet(
+  workout: Workout,
+  exerciseId: string,
+  setId: string,
+  toIndex: number,
+  now: IsoDateTime,
+): OperationResult {
+  return updateExercise(workout, exerciseId, now, (item) => {
+    const from = item.sets.findIndex((set) => set.id === setId);
+    const moved = item.sets[from];
+    if (!moved) return { code: "set-not-found", itemId: exerciseId, setId };
+    if (toIndex < 0 || toIndex >= item.sets.length) {
+      return { code: "set-not-found", itemId: exerciseId, setId };
+    }
+    const sets = item.sets.filter((_, i) => i !== from);
+    sets.splice(toIndex, 0, moved);
+    return { ...item, sets };
   });
 }
 

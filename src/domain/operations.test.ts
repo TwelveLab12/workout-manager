@@ -11,7 +11,9 @@ import {
   duplicateSet,
   finishWorkout,
   insertRestAfter,
+  moveExercise,
   moveItem,
+  moveSet,
   removeExercise,
   removeRest,
   removeSet,
@@ -304,6 +306,46 @@ describe("finishWorkout et reopenWorkout", () => {
   });
 });
 
+describe("moveExercise", () => {
+  it("réordonne les exercices sans déplacer les pauses", () => {
+    const w = workoutOf(ex("a"), rest("r1"), ex("b"), rest("r2"), ex("c"));
+    expect(ids(expectOk(moveExercise(w, "c", 0, T1)))).toEqual(["c", "r1", "a", "r2", "b"]);
+    expect(ids(expectOk(moveExercise(w, "a", 2, T1)))).toEqual(["b", "r1", "c", "r2", "a"]);
+    expect(ids(expectOk(moveExercise(w, "b", 1, T1)))).toEqual(ids(w));
+  });
+
+  it("met updatedAt à jour, et refuse un exercice ou une position inconnus", () => {
+    const w = workoutOf(ex("a"), ex("b"));
+    expect(expectOk(moveExercise(w, "b", 0, T1)).updatedAt).toBe(T1);
+    expect(issueCodes(moveExercise(w, "zzz", 0, T1))).toEqual(["item-not-found"]);
+    expect(issueCodes(moveExercise(w, "a", 2, T1))).toEqual(["item-not-found"]);
+    expect(issueCodes(moveExercise(w, "a", -1, T1))).toEqual(["item-not-found"]);
+  });
+});
+
+describe("moveSet", () => {
+  const setIds = (workout: Workout) =>
+    (workout.items[0] as Extract<WorkoutItem, { type: "exercise" }>).sets.map((s) => s.id);
+
+  it("déplace une série avec ses réglages, les autres gardent leur ordre", () => {
+    const w = workoutOf(ex("a", ["s1", "s2", "s3"]));
+    expect(setIds(expectOk(moveSet(w, "a", "s3", 0, T1)))).toEqual(["s3", "s1", "s2"]);
+    expect(setIds(expectOk(moveSet(w, "a", "s1", 2, T1)))).toEqual(["s2", "s3", "s1"]);
+    const withRest = updateSet(w, "a", "s2", { restSec: 45 }, T0);
+    const moved = expectOk(moveSet(expectOk(withRest), "a", "s2", 0, T1));
+    expect((moved.items[0] as Extract<WorkoutItem, { type: "exercise" }>).sets[0]).toMatchObject({
+      id: "s2",
+      restSec: 45,
+    });
+  });
+
+  it("refuse une série ou une position inconnues", () => {
+    const w = workoutOf(ex("a", ["s1", "s2"]));
+    expect(issueCodes(moveSet(w, "a", "zzz", 0, T1))).toEqual(["set-not-found"]);
+    expect(issueCodes(moveSet(w, "a", "s1", 2, T1))).toEqual(["set-not-found"]);
+  });
+});
+
 describe("séance terminée", () => {
   const finished = () => finishWorkout(workoutOf(ex("a", ["s1"]), rest("r"), ex("b")), T1);
 
@@ -316,6 +358,8 @@ describe("séance terminée", () => {
       removeRest(w, "r", T1),
       removeExercise(w, "a", T1),
       moveItem(w, "a", 2, T1),
+      moveExercise(w, "a", 1, T1),
+      moveSet(w, "a", "s1", 0, T1),
       updateExerciseRef(w, "a", { name: "X" }, T1),
       addSet(w, "a", "s2", T1),
       addSetWith(w, "a", "s2", {}, false, T1),
