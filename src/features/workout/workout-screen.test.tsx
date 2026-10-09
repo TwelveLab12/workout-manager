@@ -971,6 +971,158 @@ describe("modèles", () => {
   });
 });
 
+describe("mode série par série", () => {
+  const open = async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Mode série par série" }));
+    const dialog = await screen.findByRole("dialog");
+    return { user, dialog };
+  };
+
+  it("parcourt les séries une à une, avec « Série n / total » et des bornes sans piège", async () => {
+    const { user, dialog } = await open();
+    await waitFor(() =>
+      expect(within(dialog).getByRole("heading", { name: "Série 1 / 3" })).toHaveFocus(),
+    );
+    expect(within(dialog).getByRole("heading", { level: 3, name: "Squat" })).toBeInTheDocument();
+    const previous = within(dialog).getByRole("button", { name: /Précédente/ });
+    const next = within(dialog).getByRole("button", { name: /Suivante/ });
+    expect(previous).toHaveAttribute("aria-disabled", "true");
+
+    await user.click(next);
+    expect(within(dialog).getByRole("heading", { name: "Série 2 / 3" })).toBeInTheDocument();
+    await user.click(next);
+    expect(within(dialog).getByRole("heading", { name: "Série 3 / 3" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { level: 3, name: "Tirage" })).toBeInTheDocument();
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    await user.click(next);
+    expect(within(dialog).getByRole("heading", { name: "Série 3 / 3" })).toBeInTheDocument();
+    expect(
+      within(dialog)
+        .getAllByRole("status")
+        .some((r) => /Série 3 sur 3, Tirage/.test(r.textContent ?? "")),
+    ).toBe(true);
+    await user.click(previous);
+    expect(within(dialog).getByRole("heading", { name: "Série 2 / 3" })).toBeInTheDocument();
+  });
+
+  it("saute au premier et au dernier exercice", async () => {
+    const { user, dialog } = await open();
+    await user.click(within(dialog).getByRole("button", { name: "Dernier exercice" }));
+    expect(within(dialog).getByRole("heading", { level: 3, name: "Tirage" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Série 3 / 3" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Premier exercice" }));
+    expect(within(dialog).getByRole("heading", { level: 3, name: "Squat" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Série 1 / 3" })).toBeInTheDocument();
+  });
+
+  it("change de série au glissement horizontal, pas au défilement vertical ni à un petit geste", async () => {
+    const { dialog } = await open();
+    const area = within(dialog).getByRole("group", { name: "Série en cours" });
+    const swipe = (from: [number, number], to: [number, number]) => {
+      fireEvent.pointerDown(area, { isPrimary: true, clientX: from[0], clientY: from[1] });
+      fireEvent.pointerUp(area, { isPrimary: true, clientX: to[0], clientY: to[1] });
+    };
+    swipe([100, 100], [90, 100]);
+    expect(within(dialog).getByRole("heading", { name: "Série 1 / 3" })).toBeInTheDocument();
+    swipe([200, 100], [190, 400]);
+    expect(within(dialog).getByRole("heading", { name: "Série 1 / 3" })).toBeInTheDocument();
+    swipe([250, 100], [100, 110]);
+    expect(await within(dialog).findByRole("heading", { name: "Série 2 / 3" })).toBeInTheDocument();
+    const second = within(dialog).getByRole("group", { name: "Série en cours" });
+    fireEvent.pointerDown(second, { isPrimary: true, clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(second, { isPrimary: true, clientX: 250, clientY: 100 });
+    expect(await within(dialog).findByRole("heading", { name: "Série 1 / 3" })).toBeInTheDocument();
+  });
+
+  it("annonce le chrono dans le dialogue et rend le focus à l'arrêt", async () => {
+    const squat = createExercise({
+      id: crypto.randomUUID(),
+      now: T,
+      exercise: { name: "Squat", restSec: 90 },
+      sets: [createSet(crypto.randomUUID()), createSet(crypto.randomUUID())],
+    });
+    const added = addExercise(
+      createWorkout({ id: crypto.randomUUID(), date: today(), now: T }),
+      squat,
+      T,
+    );
+    if (!added.ok) throw new Error("fixture");
+    await repository.save(added.workout);
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Mode série par série" }));
+    const dialog = await screen.findByRole("dialog");
+
+    // La validation lance la pause : l'annonce vit dans le dialogue, le reste de l'écran est inerte.
+    await user.click(within(dialog).getByRole("button", { name: "Valider la série 1 de Squat" }));
+    await waitFor(() =>
+      expect(
+        within(dialog)
+          .getAllByRole("status")
+          .some((region) => /Pause de 1:30 lancée/.test(region.textContent ?? "")),
+      ).toBe(true),
+    );
+    // « Arrêter » disparaît avec le bandeau : le focus passe au chrono de la série.
+    await user.click(within(dialog).getByRole("button", { name: /^Arrêter/ }));
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole("button", { name: /^Chrono du repos après la série 1/ }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("valide la série et règle reps et poids, comme sur l'écran de séance", async () => {
+    const { user, dialog } = await open();
+    await user.click(
+      within(dialog).getByRole("button", { name: "Répétitions, série 1 de Squat : plus" }),
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Valider la série 1 de Squat" }));
+    expect(
+      within(dialog).getByRole("button", { name: "Valider la série 1 de Squat" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await waitFor(async () => {
+      const first = (await stored())?.items[0];
+      expect(first?.type === "exercise" ? first.sets[0] : null).toMatchObject({
+        reps: 6,
+        done: true,
+      });
+    });
+  });
+
+  it("se quitte par le bouton ou Échap et rend le focus à son déclencheur", async () => {
+    const { user, dialog } = await open();
+    await user.click(within(dialog).getByRole("button", { name: /Quitter/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Mode série par série" })).toHaveFocus(),
+    );
+    await user.click(screen.getByRole("button", { name: "Mode série par série" }));
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    // Rouvert, il repart de la première série.
+    await user.click(screen.getByRole("button", { name: "Mode série par série" }));
+    expect(await screen.findByRole("heading", { name: "Série 1 / 3" })).toBeInTheDocument();
+  });
+
+  it("n'est proposé ni sans série, ni sur une séance terminée", async () => {
+    const user = await renderToday();
+    await screen.findByText("Aucun exercice");
+    expect(screen.queryByRole("button", { name: "Mode série par série" })).toBeNull();
+    cleanup();
+    await seedToday();
+    const second = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await second.click(screen.getByRole("button", { name: "Terminer" }));
+    await screen.findByText("Séance terminée");
+    expect(screen.queryByRole("button", { name: "Mode série par série" })).toBeNull();
+    void user;
+  });
+});
+
 describe("fin de séance", () => {
   it("termine la séance, propose d'en commencer une autre, puis de la reprendre", async () => {
     await seedToday();

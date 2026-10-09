@@ -298,6 +298,48 @@ test("enregistre une séance comme modèle, la démarre depuis la liste et modif
   await expect(historyEntries(page)).toHaveCount(2);
 });
 
+test("parcourt la séance série par série en plein écran, à 320 px, au glissement et aux boutons", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openToday(page);
+  await addExercise(page, "Squat");
+  await addExercise(page, "Tirage horizontal");
+  await page.getByRole("button", { name: "Mode série par série" }).click();
+
+  // Le dialogue est nommé par son titre « Série n / total ».
+  await expect(page.getByRole("dialog", { name: "Série 1 / 2" })).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Série 1 / 2" })).toBeFocused();
+  expect(await wcagViolations(page)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+
+  // Glissement à gauche = série suivante ; à droite = précédente.
+  const card = dialog.getByRole("group", { name: "Série en cours" });
+  const box = await card.boundingBox();
+  if (!box) throw new Error("carte introuvable");
+  const y = box.y + 20;
+  await page.mouse.move(box.x + box.width - 20, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 20, y, { steps: 8 });
+  await page.mouse.up();
+  await expect(dialog.getByRole("heading", { name: "Série 2 / 2" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { level: 3, name: "Tirage horizontal" })).toBeVisible();
+
+  await dialog.getByRole("button", { name: /Précédente/ }).click();
+  await expect(dialog.getByRole("heading", { name: "Série 1 / 2" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Valider la série 1 de Squat" }).click();
+  await dialog.getByRole("button", { name: "Dernier exercice" }).click();
+  await expect(dialog.getByRole("heading", { level: 3, name: "Tirage horizontal" })).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Mode série par série" })).toBeFocused();
+  await expect(page.getByRole("banner")).toContainText("1 série validée");
+});
+
 test("exporte les séances puis les importe dans un autre navigateur", async ({
   page,
   browser,

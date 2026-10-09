@@ -35,6 +35,7 @@ import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository"
 import { usePreferences } from "@/features/preferences/use-preferences";
 import { BottomBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
+import { FullscreenSession } from "./fullscreen-session";
 import { buildCatalog, type CatalogEntry } from "./exercise-catalog";
 import { RestRow } from "./rest-row";
 import { SessionHeader } from "./session-header";
@@ -104,6 +105,8 @@ function WorkoutSession({
     workoutId,
   });
   const [sheet, setSheet] = useState<SheetState | null>(null);
+  /** Mode « série par série » plein écran (#68). */
+  const [fullscreen, setFullscreen] = useState(false);
   /** Enregistrement comme modèle : nom du modèle créé (`null` avant) et échec d'écriture. */
   const [savedTemplate, setSavedTemplate] = useState<string | null>(null);
   const [templateFailed, setTemplateFailed] = useState(false);
@@ -183,6 +186,7 @@ function WorkoutSession({
   const ended = Boolean(workout.endedAt);
   const isTemplate = Boolean(workout.template);
   const doneSets = countItemsSets(workout.items, true);
+  const doneSetsTotal = countItemsSets(workout.items);
   const exerciseIds = workout.items.filter((item) => item.type === "exercise").map((i) => i.id);
 
   function open(next: SheetState) {
@@ -683,6 +687,17 @@ function WorkoutSession({
             )}
           </section>
         )}
+        {!ended && !isTemplate && doneSetsTotal > 0 && (
+          <button
+            type="button"
+            data-focus="fullscreen"
+            onClick={() => setFullscreen(true)}
+            className="border-border bg-card hover:bg-secondary inline-flex min-h-13 items-center justify-center gap-2 rounded-xl border font-semibold"
+          >
+            <span aria-hidden="true">⛶</span>
+            Mode série par série
+          </button>
+        )}
         {workout.items.length === 0 ? (
           <div className="border-border text-muted-foreground flex flex-col items-center gap-2 rounded-2xl border border-dashed p-6 text-center">
             <p className="font-heading text-foreground text-xl font-bold">Aucun exercice</p>
@@ -802,6 +817,39 @@ function WorkoutSession({
       <p role="status" className="sr-only">
         {announcement}
       </p>
+      <FullscreenSession
+        open={fullscreen}
+        announcement={announcement}
+        onClose={() => setFullscreen(false)}
+        getReturnFocus={() => findFocusTarget(["fullscreen"])}
+        exercises={workout.items.filter((item): item is ExerciseItem => item.type === "exercise")}
+        onChangeSet={changeSet}
+        timer={{
+          runningId: timer.runningId,
+          remaining: timer.remaining,
+          paused: timer.paused,
+          onStart: (setId, seconds) => {
+            timer.start(setId, seconds);
+            announce(`Pause de ${formatClock(seconds)} lancée`);
+          },
+          onPause: () => {
+            timer.pause();
+            announce("Repos en pause");
+          },
+          onResume: () => {
+            timer.resume();
+            announce("Repos repris");
+          },
+          onReset: () => {
+            timer.stop();
+            announce("Repos réinitialisé");
+          },
+          onStop: () => {
+            timer.stop();
+            announce("Repos arrêté");
+          },
+        }}
+      />
       <WorkoutSheet
         open={sheet !== null}
         onClose={() => setSheet(null)}

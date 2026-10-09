@@ -1,0 +1,390 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import { cn } from "cn";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { formatCablePositions } from "@/domain/cable";
+import { restAfterSet } from "@/domain/set-rest";
+import { stepWeight, totalWeight, weightStepOf } from "@/domain/weight-step";
+import type { ExerciseItem, WorkoutSet } from "@/domain/workout";
+import { formatNumber } from "@/lib/format";
+import { SetRestRow } from "./set-rest-row";
+import { Stepper } from "./stepper";
+import { TimerBanner } from "./timer-banner";
+
+/** Distance horizontale (px) à partir de laquelle un glissement change de série. */
+const SWIPE_THRESHOLD = 60;
+
+interface Position {
+  exercise: ExerciseItem;
+  set: WorkoutSet;
+  /** Rang de la série dans son exercice, à partir de 0. */
+  rank: number;
+}
+
+/** Les séries de la séance à plat, dans l'ordre : c'est ce que le mode parcourt une à une. */
+export function flattenSets(exercises: readonly ExerciseItem[]): Position[] {
+  return exercises.flatMap((exercise) =>
+    exercise.sets.map((set, rank) => ({ exercise, set, rank })),
+  );
+}
+
+/** Position de la première série de l'exercice à l'indice `exerciseIndex` (borné), dans `positions`. */
+export function firstSetOfExercise(
+  exercises: readonly ExerciseItem[],
+  positions: readonly Position[],
+  exerciseIndex: number,
+): number {
+  const target = exercises.filter((exercise) => exercise.sets.length > 0).at(exerciseIndex);
+  return Math.max(
+    0,
+    positions.findIndex((position) => position.exercise.id === target?.id),
+  );
+}
+
+interface FullscreenSessionProps {
+  open: boolean;
+  /**
+   * Annonces de l'écran de séance (chrono, fin de repos) : sa région `status` est derrière le
+   * dialogue modal, donc inerte. Le dialogue en porte une copie tant qu'il est ouvert.
+   */
+  announcement: string;
+  onClose: () => void;
+  /** Élément à refocaliser à la fermeture : le bouton qui a ouvert le mode. */
+  getReturnFocus: () => HTMLElement | null;
+  exercises: readonly ExerciseItem[];
+  onChangeSet: (
+    exercise: ExerciseItem,
+    setId: string,
+    patch: Partial<Omit<WorkoutSet, "id">>,
+  ) => void;
+  /** Chrono des pauses : le même que celui de l'écran de séance. */
+  timer: {
+    runningId: string | null;
+    remaining: number;
+    paused: boolean;
+    onStart: (setId: string, seconds: number) => void;
+    onPause: () => void;
+    onResume: () => void;
+    onReset: () => void;
+    onStop: () => void;
+  };
+}
+
+/**
+ * Les séries une à une, en plein écran (#68). Navigation au glissement horizontal (raccourci au
+ * doigt) et par les boutons « Précédente » / « Suivante », qui sont l'accès sans geste (WCAG
+ * 2.5.1, 2.5.7). L'indicateur « Série n / total » est le titre du dialogue, et reçoit le focus à
+ * l'ouverture.
+ */
+export function FullscreenSession({
+  open,
+  announcement: screenAnnouncement,
+  onClose,
+  getReturnFocus,
+  exercises,
+  onChangeSet,
+  timer,
+}: FullscreenSessionProps) {
+  const positions = useMemo(() => flattenSets(exercises), [exercises]);
+  const [requested, setIndex] = useState(0);
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [announcement, setAnnouncement] = useState("");
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  const total = positions.length;
+  // Une série supprimée ailleurs ne laisse pas la position hors liste.
+  const index = Math.min(requested, Math.max(0, total - 1));
+  const current = positions[index];
+
+  // Chaque ouverture repart de la première série (ajustement pendant le rendu, pas dans un effet).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setIndex(0);
+      setAnnouncement("");
+    }
+  }
+
+  function go(next: number, say?: string) {
+    const bounded = Math.min(Math.max(next, 0), total - 1);
+    if (bounded === index) return;
+    // La carte change : un contrôle qui avait le focus disparaît avec elle, le titre le reprend.
+    if (panel.current?.contains(document.activeElement)) {
+      requestAnimationFrame(() => heading.current?.focus());
+    }
+    setDirection(bounded > index ? 1 : -1);
+    setIndex(bounded);
+    const target = positions[bounded];
+    setAnnouncement(
+      say ??
+        (target
+          ? `Série ${bounded + 1} sur ${total}, ${target.exercise.exercise.name}, série ${target.rank + 1} sur ${target.exercise.sets.length}`
+          : ""),
+    );
+  }
+
+  /** « Arrêter » disparaît avec le bandeau : le focus passe au chrono de la série, sinon au titre. */
+  function stopTimer() {
+    const toggle = current
+      ? container.current?.querySelector<HTMLElement>(`[data-focus="set-rest:${current.set.id}"]`)
+      : null;
+    timer.onStop();
+    requestAnimationFrame(() => (toggle ?? heading.current)?.focus());
+  }
+
+  function onPointerDown(event: React.PointerEvent) {
+    // Un second doigt (pincement) ne démarre pas un autre glissement.
+    if (event.isPrimary === false) return;
+    swipe.current = { x: event.clientX, y: event.clientY };
+  }
+
+  function onPointerUp(event: React.PointerEvent) {
+    if (event.isPrimary === false) return;
+    const start = swipe.current;
+    swipe.current = null;
+    if (!start) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    // Un geste surtout vertical est un défilement, pas un changement de série.
+    if (Math.abs(dx) < SWIPE_THRESHOLD || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    go(index + (dx < 0 ? 1 : -1));
+  }
+
+  const nav =
+    "border-border bg-card hover:bg-secondary inline-flex min-h-14 flex-1 items-center justify-center rounded-xl border px-3 text-base font-semibold aria-disabled:opacity-50";
+
+  return (
+    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
+      <SheetContent
+        side="bottom"
+        showCloseButton={false}
+        finalFocus={getReturnFocus}
+        initialFocus={heading}
+        className="bg-background inset-0 h-dvh max-h-none w-full max-w-none scroll-pt-24 gap-0 overflow-y-auto rounded-none border-0 data-[side=bottom]:inset-0 data-[side=bottom]:h-dvh motion-reduce:transition-none"
+      >
+        {timer.runningId !== null && (
+          <TimerBanner
+            remaining={timer.remaining}
+            paused={timer.paused}
+            onPause={timer.onPause}
+            onResume={timer.onResume}
+            onStop={stopTimer}
+          />
+        )}
+        <div
+          ref={container}
+          className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <SheetTitle
+              ref={heading}
+              tabIndex={-1}
+              className="font-heading text-2xl font-bold tracking-wide uppercase outline-none"
+            >
+              {current ? `Série ${index + 1} / ${total}` : "Aucune série"}
+            </SheetTitle>
+            <SheetClose className="border-border bg-card hover:bg-secondary inline-flex h-12 items-center rounded-xl border px-4 font-semibold">
+              Quitter <span className="sr-only">le mode série par série</span>
+            </SheetClose>
+          </div>
+          <p role="status" className="sr-only">
+            {announcement}
+          </p>
+          <p role="status" className="sr-only">
+            {screenAnnouncement}
+          </p>
+
+          {current ? (
+            <div
+              ref={panel}
+              role="group"
+              aria-label="Série en cours"
+              onPointerDown={onPointerDown}
+              onPointerUp={onPointerUp}
+              onPointerCancel={() => (swipe.current = null)}
+              className="flex flex-1 touch-pan-y flex-col gap-4"
+            >
+              <SetPanel
+                // Une carte neuve par série : l'animation d'entrée repart, et le glissement aussi.
+                key={current.set.id}
+                direction={direction}
+                position={current}
+                onChange={(patch) => onChangeSet(current.exercise, current.set.id, patch)}
+                timer={timer}
+              />
+            </div>
+          ) : (
+            <p className="text-muted-foreground">
+              Ajoute des séries à la séance pour les parcourir.
+            </p>
+          )}
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              aria-disabled={index === 0}
+              onClick={() => go(index - 1)}
+              className={nav}
+            >
+              <span aria-hidden="true">← </span>Précédente
+            </button>
+            <button
+              type="button"
+              aria-disabled={index >= total - 1}
+              onClick={() => go(index + 1)}
+              className={nav}
+            >
+              Suivante<span aria-hidden="true"> →</span>
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const target = firstSetOfExercise(exercises, positions, 0);
+                const name = positions[target]?.exercise.exercise.name ?? "";
+                go(target, `Premier exercice, ${name}`);
+                if (target === index) setAnnouncement(`Déjà sur le premier exercice, ${name}`);
+              }}
+              className={cn(nav, "min-h-12 text-sm")}
+            >
+              Premier exercice
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const target = firstSetOfExercise(exercises, positions, -1);
+                const name = positions[target]?.exercise.exercise.name ?? "";
+                go(target, `Dernier exercice, ${name}`);
+                if (target === index) setAnnouncement(`Déjà sur le dernier exercice, ${name}`);
+              }}
+              className={cn(nav, "min-h-12 text-sm")}
+            >
+              Dernier exercice
+            </button>
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function SetPanel({
+  position,
+  direction,
+  onChange,
+  timer,
+}: {
+  position: Position;
+  direction: 1 | -1;
+  onChange: (patch: Partial<Omit<WorkoutSet, "id">>) => void;
+  timer: FullscreenSessionProps["timer"];
+}) {
+  const { exercise, set, rank } = position;
+  const { name, equipment, description, cablePositions, unilateral } = exercise.exercise;
+  const where = `série ${rank + 1} de ${name}`;
+  const rest = restAfterSet(exercise, rank);
+  const detailCables = set.cablePositions ?? cablePositions;
+
+  return (
+    <div
+      className={cn(
+        "flex flex-1 flex-col gap-4",
+        "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200",
+        direction === 1 ? "motion-safe:slide-in-from-right-8" : "motion-safe:slide-in-from-left-8",
+      )}
+    >
+      <div className="flex flex-col gap-1">
+        <h3 className="font-heading text-3xl leading-tight font-bold break-words">{name}</h3>
+        <p className="text-muted-foreground text-base">
+          Série {rank + 1} sur {exercise.sets.length}
+          {equipment && <> · {equipment}</>}
+          {unilateral && <> · à gauche puis à droite</>}
+        </p>
+        {description && <p className="text-muted-foreground text-sm">{description}</p>}
+        {(set.label || detailCables) && (
+          <p className="bg-accent text-accent-foreground mt-1 self-start rounded-md px-2 py-1 text-base font-semibold">
+            {set.label}
+            {set.label && detailCables && " · "}
+            {detailCables && (
+              <>
+                {detailCables.length > 1 ? "Poulies" : "Poulie"} :{" "}
+                <span className="tabular-nums">{formatCablePositions(detailCables)}</span>
+              </>
+            )}
+          </p>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-1">
+          <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+            Reps
+          </span>
+          <Stepper
+            label={`Répétitions, ${where}`}
+            value={String(set.reps)}
+            onStep={(step) => onChange({ reps: Math.max(0, set.reps + step) })}
+            className={cn("h-16", set.done && "bg-success-muted")}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+            Poids {set.unit}
+            {set.multiplier === 2 && " · ×2"}
+          </span>
+          <Stepper
+            label={`Poids en ${set.unit}, ${where}`}
+            value={formatNumber(set.weight)}
+            onStep={(step) =>
+              onChange({
+                weight: stepWeight(set.weight, step, weightStepOf(exercise.exercise, set.unit)),
+              })
+            }
+            className={cn("h-16", set.done && "bg-success-muted")}
+          />
+          {set.multiplier === 2 && (
+            <p className="text-muted-foreground text-center text-sm">
+              Total <b className="tabular-nums">{formatNumber(totalWeight(set))}</b> {set.unit}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        aria-pressed={set.done}
+        aria-label={`Valider la ${where}`}
+        onClick={() => onChange({ done: !set.done })}
+        className={cn(
+          "inline-flex min-h-16 items-center justify-center gap-2 rounded-xl border-2 text-xl font-semibold",
+          set.done
+            ? "border-success bg-success text-success-foreground"
+            : "border-input bg-card text-foreground",
+        )}
+      >
+        <span aria-hidden="true">{set.done ? "✓ Valider" : "Valider"}</span>
+      </button>
+
+      {rest > 0 && (
+        <SetRestRow
+          setId={set.id}
+          setNumber={rank + 1}
+          durationSec={rest}
+          running={timer.runningId === set.id}
+          paused={timer.runningId === set.id && timer.paused}
+          remaining={timer.remaining}
+          onStart={() => timer.onStart(set.id, rest)}
+          onPause={timer.onPause}
+          onResume={timer.onResume}
+          onReset={timer.onReset}
+        />
+      )}
+    </div>
+  );
+}
