@@ -83,18 +83,28 @@ export function SetRow({
   return (
     <div className="flex flex-col gap-1">
       <div role="group" aria-label={`Actions de la ${where}`} className="flex gap-1">
-        <ActionButton onClick={onVariant} label={`Modifier la ${where}`} focus={`set:${set.id}`}>
+        <ActionButton
+          onClick={onVariant}
+          label={`Modifier la ${where}`}
+          focus={`set:${set.id}`}
+          icon={<PencilIcon />}
+        >
           Modifier
         </ActionButton>
         {!isLast && (
-          <ActionButton onClick={onRest} label={`Pause après la ${where}`}>
+          <ActionButton onClick={onRest} label={`Pause après la ${where}`} icon={<TimerIcon />}>
             Pause
           </ActionButton>
         )}
-        <ActionButton onClick={onDuplicate} label={`Dupliquer la ${where}`}>
+        <ActionButton onClick={onDuplicate} label={`Dupliquer la ${where}`} icon={<CopyIcon />}>
           Dupliquer
         </ActionButton>
-        <ActionButton onClick={onDelete} label={`Supprimer la ${where}`} destructive>
+        <ActionButton
+          onClick={onDelete}
+          label={`Supprimer la ${where}`}
+          destructive
+          icon={<TrashIcon />}
+        >
           Supprimer
         </ActionButton>
       </div>
@@ -180,12 +190,14 @@ function ActionButton({
   label,
   focus,
   destructive,
+  icon,
   children,
 }: {
   onClick: () => void;
   label: string;
   focus?: string;
   destructive?: boolean;
+  icon: React.ReactNode;
   children: string;
 }) {
   return (
@@ -195,11 +207,55 @@ function ActionButton({
       aria-label={label}
       data-focus={focus}
       className={cn(
-        "hover:bg-secondary min-h-11 flex-1 rounded-[10px] px-1 text-sm font-semibold",
+        "hover:bg-secondary flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 text-xs font-semibold",
         destructive ? "text-destructive" : "text-foreground",
       )}
     >
-      {children}
+      {icon}
+      {/* Le nom accessible est `aria-label` (il contient ce texte, WCAG 2.5.3) ; l'icône est décorative. */}
+      <span aria-hidden="true">{children}</span>
     </button>
   );
 }
+
+function Icon({ children }: { children: React.ReactNode }) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+const PencilIcon = () => (
+  <Icon>
+    <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+    <path d="M13.5 6.5l4 4" />
+  </Icon>
+);
+const TimerIcon = () => (
+  <Icon>
+    <circle cx="12" cy="13" r="8" />
+    <path d="M12 9v4l2.5 2.5M9.5 2.5h5" />
+  </Icon>
+);
+const CopyIcon = () => (
+  <Icon>
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+  </Icon>
+);
+const TrashIcon = () => (
+  <Icon>
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </Icon>
+);

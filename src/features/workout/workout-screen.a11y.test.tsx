@@ -147,7 +147,7 @@ describe("WorkoutScreen (accessibilité)", () => {
   it("garde « Supprimer » hors du parcours clavier tant que la ligne n'est pas glissée", async () => {
     await renderLoaded();
     const hidden = screen
-      .getAllByText("Supprimer", { selector: "button span" })[0]
+      .getAllByText("Supprimer", { selector: "button[aria-hidden] span" })[0]
       ?.closest("button");
     // `inert` : ni focalisable, ni dans l'arbre d'accessibilité.
     expect(hidden).toHaveAttribute("inert");
