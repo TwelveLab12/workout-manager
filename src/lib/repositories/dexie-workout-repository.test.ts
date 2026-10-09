@@ -307,7 +307,7 @@ describe("WorkoutDatabase : montée de version", () => {
     databases.push(db);
     const repository = new DexieWorkoutRepository(db);
     expect(await repository.get(stored.id)).toEqual(stored);
-    expect(db.verno).toBe(2);
+    expect(db.verno).toBe(3);
     await db.syncState.put({ userId: "u", workoutId: stored.id, remoteUpdatedAt: T0 });
     expect(await db.syncState.count()).toBe(1);
     // Les séances restent lisibles et modifiables après la montée de version.

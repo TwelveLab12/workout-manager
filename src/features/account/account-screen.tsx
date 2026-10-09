@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { AlertSettings } from "@/features/preferences/alert-settings";
 import { ConsentPrompt } from "./consent-prompt";
 import { DeleteAccountSheet } from "./delete-account-sheet";
 import { ForgotPasswordForm } from "./forgot-password-form";
@@ -82,6 +83,7 @@ export function AccountScreen() {
             />
           )}
           {renderState(state)}
+          <AlertSettings />
         </div>
       </main>
     </>
