@@ -73,6 +73,12 @@ export interface Workout extends Syncable {
   endedAt?: IsoDateTime | null;
   name?: string;
   notes?: string;
+  /**
+   * Modèle de séance (ADR 0027) : même structure qu'une séance, sans état d'exécution (séries
+   * jamais validées, jamais terminé). Il sert à initialiser des séances et n'apparaît ni dans
+   * l'historique ni comme séance du jour.
+   */
+  template?: true;
   /** Liste ordonnée. Un élément supprimé est retiré de la liste. */
   items: WorkoutItem[];
 }
