@@ -77,3 +77,25 @@ describe("validateItems : séries", () => {
     expect(validateItems([withSet({ multiplier: 3 as 1 })])).toHaveLength(1);
   });
 });
+
+describe("validateItems : variantes de série (ADR 0024)", () => {
+  const withSet = (values: Parameters<typeof createSet>[1]) =>
+    createExercise({
+      id: "a",
+      now: NOW,
+      exercise: { name: "Curl" },
+      sets: [createSet("s", values)],
+    });
+
+  it("accepte une série enchaînée (pause 0), un libellé et un réglage propres", () => {
+    expect(
+      validateItems([withSet({ restSec: 0, label: "Haltères alternés", cablePositions: [7, 9] })]),
+    ).toEqual([]);
+  });
+
+  it("refuse un libellé vide, une pause négative et trois poulies", () => {
+    for (const values of [{ label: " " }, { restSec: -1 }, { cablePositions: [1, 2, 3] }]) {
+      expect(codes([withSet(values)])).toEqual(["set-invalid:a"]);
+    }
+  });
+});

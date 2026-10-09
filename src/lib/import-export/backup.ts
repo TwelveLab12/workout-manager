@@ -21,7 +21,9 @@ const setSchema = z.object({
   unit: z.enum(["kg", "lb"]),
   multiplier: z.union([z.literal(1), z.literal(2)]),
   done: z.boolean(),
-  restSec: z.number().int().positive().optional(),
+  restSec: z.number().int().min(0).optional(),
+  label: z.string().min(1).optional(),
+  cablePositions: z.array(z.number().int().positive()).min(1).max(2).optional(),
 });
 
 const itemSchema = z.discriminatedUnion("type", [

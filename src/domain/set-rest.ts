@@ -13,3 +13,8 @@ export function restAfterSet(exercise: ExerciseItem, index: number): number {
   if (!set || index >= exercise.sets.length - 1) return 0;
   return set.restSec ?? exercise.exercise.restSec ?? 0;
 }
+
+/** La série s'enchaîne sans pause avec la suivante (dropset, ADR 0024). */
+export function isChainedToNext(exercise: ExerciseItem, index: number): boolean {
+  return index < exercise.sets.length - 1 && exercise.sets[index]?.restSec === 0;
+}
