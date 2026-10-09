@@ -196,6 +196,68 @@ test("termine la séance, la retrouve dans l'historique et la reprend", async ({
   await expect(historyEntries(page)).toHaveCount(2);
 });
 
+test("réordonne les exercices au clavier et au glissement, l'ordre survit au rechargement", async ({
+  page,
+}) => {
+  await openToday(page);
+  await addExercise(page, "Squat");
+  await addExercise(page, "Tirage horizontal");
+  await addExercise(page, "Curl");
+  const titles = () => page.getByRole("main").getByRole("heading", { level: 2 });
+  await expect(titles()).toHaveText(["Squat", "Tirage horizontal", "Curl"]);
+
+  // Clavier : Espace saisit, flèche bas déplace, Espace dépose.
+  await page.getByRole("button", { name: "Déplacer l'exercice Squat" }).focus();
+  await page.keyboard.press("Space");
+  const live = page.getByRole("status").filter({ hasText: /position \d sur 3/ });
+  await expect(live).toContainText("Squat, position 1 sur 3");
+  await page.keyboard.press("ArrowDown");
+  await expect(live).toContainText("Squat, position 2 sur 3");
+  await page.keyboard.press("Space");
+  await expect(titles()).toHaveText(["Tirage horizontal", "Squat", "Curl"]);
+  await expect(page.getByRole("button", { name: "Déplacer l'exercice Squat" })).toBeFocused();
+
+  // Glissement à la souris, depuis la poignée.
+  const curl = await page.getByRole("button", { name: "Déplacer l'exercice Curl" }).boundingBox();
+  const first = await titles().first().boundingBox();
+  if (!curl || !first) throw new Error("positions introuvables");
+  await page.mouse.move(curl.x + curl.width / 2, curl.y + curl.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(curl.x + curl.width / 2, first.y, { steps: 12 });
+  await page.mouse.up();
+  await expect(titles()).toHaveText(["Curl", "Tirage horizontal", "Squat"]);
+
+  await page.reload();
+  await expect(titles()).toHaveText(["Curl", "Tirage horizontal", "Squat"]);
+
+  // Alternative sans glissement : Monter / Descendre dans le formulaire de l'exercice.
+  await page.getByRole("button", { name: "Modifier l'exercice Squat" }).click();
+  await page.getByRole("button", { name: "Monter l'exercice" }).click();
+  await page.keyboard.press("Escape");
+  await expect(titles()).toHaveText(["Curl", "Squat", "Tirage horizontal"]);
+});
+
+test("les cinq actions d'une série tiennent dans la carte à 320 px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openToday(page);
+  await addExercise(page, "Squat");
+  await page.getByRole("button", { name: "Dupliquer la série 1 de Squat" }).click();
+  const group = page.getByRole("group", { name: "Actions de la série 1 de Squat" });
+  const bounds = await group.boundingBox();
+  const buttons = await group.getByRole("button").all();
+  expect(buttons).toHaveLength(5);
+  if (!bounds) throw new Error("groupe introuvable");
+  for (const button of buttons) {
+    const box = await button.boundingBox();
+    expect(box && box.x >= bounds.x - 1 && box.x + box.width <= bounds.x + bounds.width + 1).toBe(
+      true,
+    );
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+});
+
 test("exporte les séances puis les importe dans un autre navigateur", async ({
   page,
   browser,

@@ -6,6 +6,7 @@ d'ajouter ou d'évaluer une nouvelle dépendance, et à tenir à jour dans la m�
 ## `dependencies`
 
 - **@base-ui/react** : Primitives UI headless Base UI (accessibilité, clavier, focus) sous les composants shadcn de `src/components/ui/`.
+- **@dnd-kit/core**, **@dnd-kit/sortable**, **@dnd-kit/utilities** : Glisser-déposer pour réordonner les exercices et les séries (`src/features/workout/sortable.tsx`, ADR 0026) : poignée dédiée, capteurs souris/tactile et clavier, annonces pour lecteur d'écran.
 - **@supabase/supabase-js** : Client de la base Supabase depuis le navigateur (lecture et envoi des séances, ADR 0010 et 0012). Reste inerte tant que le projet n'est pas configuré.
 - **class-variance-authority** : Variantes de composants UI typées.
 - **cn** : Utilitaire `cn()` de `src/lib/utils.ts` (clsx + tailwind-merge) pour composer les classes Tailwind.

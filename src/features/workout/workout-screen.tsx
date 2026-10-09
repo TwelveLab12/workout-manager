@@ -11,6 +11,8 @@ import {
   duplicateSet,
   finishWorkout,
   insertRestAfter,
+  moveExercise,
+  moveSet,
   removeExercise,
   removeRest,
   removeSet,
@@ -35,6 +37,7 @@ import { ExerciseCard } from "./exercise-card";
 import { buildCatalog } from "./exercise-catalog";
 import { RestRow } from "./rest-row";
 import { SessionHeader } from "./session-header";
+import { SortableItem, SortableList } from "./sortable";
 import { AddExercise } from "./sheets/add-exercise";
 import { ActionList } from "./sheets/action-list";
 import { ExerciseForm } from "./sheets/exercise-form";
@@ -163,6 +166,7 @@ function WorkoutSession({
   const { workout, undo: undoState, rejected } = state;
   const ended = Boolean(workout.endedAt);
   const doneSets = countItemsSets(workout.items, true);
+  const exerciseIds = workout.items.filter((item) => item.type === "exercise").map((i) => i.id);
 
   function open(next: SheetState) {
     if (sheet === null) {
@@ -308,6 +312,17 @@ function WorkoutSession({
     moveFocusTo(["finish"]);
   }
 
+  /** Monter / Descendre d'un cran, sans glissement : le formulaire reste ouvert, la position s'annonce. */
+  function moveExerciseBy(exerciseId: string, direction: -1 | 1) {
+    const toIndex = exerciseIds.indexOf(exerciseId) + direction;
+    apply((w) => moveExercise(w, exerciseId, toIndex, isoNow()));
+  }
+
+  function moveSetBy(exerciseId: string, setId: string, index: number, direction: -1 | 1) {
+    const toIndex = index + direction;
+    apply((w) => moveSet(w, exerciseId, setId, toIndex, isoNow()));
+  }
+
   function renderSheet() {
     if (!sheet) return null;
     switch (sheet.kind) {
@@ -385,6 +400,11 @@ function WorkoutSession({
             exercise={exercise.exercise}
             weightStep={weightStepOf(exercise.exercise, set.unit)}
             canChain={index < exercise.sets.length - 1}
+            position={{
+              index,
+              count: exercise.sets.length,
+              onMove: (direction) => moveSetBy(exercise.id, set.id, index, direction),
+            }}
             onSubmit={({ label, cablePositions, chained }) => {
               const restSec = chained ? 0 : set.restSec ? set.restSec : undefined;
               apply(
@@ -407,6 +427,11 @@ function WorkoutSession({
             initial={exercise.exercise}
             unit={exercise.sets[0]?.unit}
             doubled={exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2)}
+            position={{
+              index: exerciseIds.indexOf(exercise.id),
+              count: exerciseIds.length,
+              onMove: (direction) => moveExerciseBy(exercise.id, direction),
+            }}
             onSubmit={(next, { doubled }) => {
               const wasDoubled =
                 exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2);
@@ -593,70 +618,90 @@ function WorkoutSession({
             <p>Ajoute ton premier exercice avec « + Exercice » pour commencer la séance.</p>
           </div>
         ) : (
-          <ul className="flex flex-col gap-3">
-            {workout.items.map((item) =>
-              item.type === "exercise" ? (
-                <li key={item.id}>
-                  <ExerciseCard
-                    exercise={item}
-                    readOnly={ended}
-                    onChangeSet={(setId, patch) => changeSet(item, setId, patch)}
-                    rest={{
-                      // Le chrono est unique : une autre carte n'affiche pas son temps.
-                      runningId:
-                        timer.runningId && item.sets.some((s) => s.id === timer.runningId)
-                          ? timer.runningId
-                          : null,
-                      remaining: timer.remaining,
-                      paused: timer.paused,
-                      onStart: (setId, seconds) => {
-                        timer.start(setId, seconds);
-                        announce(`Pause de ${formatClock(seconds)} lancée`);
-                      },
-                      onPause: () => {
-                        timer.pause();
-                        announce("Repos en pause");
-                      },
-                      onResume: () => {
-                        timer.resume();
-                        announce("Repos repris");
-                      },
-                      onReset: () => {
-                        timer.stop();
-                        announce("Repos réinitialisé");
-                      },
-                    }}
-                    onSetVariant={(setId) =>
-                      open({ kind: "set-variant", exerciseId: item.id, setId })
-                    }
-                    onSetRest={(setId) => open({ kind: "set-rest", exerciseId: item.id, setId })}
-                    onDuplicateSet={(setId) =>
-                      apply((w) => duplicateSet(w, item.id, setId, uuid(), isoNow()))
-                    }
-                    onDeleteSet={(setId) => deleteSet(item.id, setId)}
-                    onAddSet={() => open({ kind: "add-set", exerciseId: item.id })}
-                    onEdit={() => open({ kind: "edit-exercise", exerciseId: item.id })}
-                  />
-                </li>
-              ) : (
-                <li key={item.id}>
-                  <RestRow
-                    rest={item}
-                    readOnly={ended}
-                    running={timer.runningId === item.id}
-                    remaining={timer.remaining}
-                    onToggle={() =>
-                      timer.runningId === item.id
-                        ? timer.stop()
-                        : timer.start(item.id, item.durationSec)
-                    }
-                    onEdit={() => open({ kind: "rest", restId: item.id })}
-                    onDelete={() => deleteRest(item.id)}
-                  />
-                </li>
-              ),
-            )}
-          </ul>
+          <SortableList
+            ids={exerciseIds}
+            labelOf={(id) => exerciseOf(id)?.exercise.name ?? "Exercice"}
+            onMove={(id, toIndex) => apply((w) => moveExercise(w, id, toIndex, isoNow()))}
+          >
+            <ul className="flex flex-col gap-3">
+              {workout.items.map((item) =>
+                item.type === "exercise" ? (
+                  <SortableItem
+                    as="li"
+                    key={item.id}
+                    id={item.id}
+                    handleLabel={`Déplacer l'exercice ${item.exercise.name}`}
+                    disabled={ended}
+                  >
+                    {(grip) => (
+                      <ExerciseCard
+                        handle={grip}
+                        onMoveSet={(setId, toIndex) =>
+                          apply((w) => moveSet(w, item.id, setId, toIndex, isoNow()))
+                        }
+                        exercise={item}
+                        readOnly={ended}
+                        onChangeSet={(setId, patch) => changeSet(item, setId, patch)}
+                        rest={{
+                          // Le chrono est unique : une autre carte n'affiche pas son temps.
+                          runningId:
+                            timer.runningId && item.sets.some((s) => s.id === timer.runningId)
+                              ? timer.runningId
+                              : null,
+                          remaining: timer.remaining,
+                          paused: timer.paused,
+                          onStart: (setId, seconds) => {
+                            timer.start(setId, seconds);
+                            announce(`Pause de ${formatClock(seconds)} lancée`);
+                          },
+                          onPause: () => {
+                            timer.pause();
+                            announce("Repos en pause");
+                          },
+                          onResume: () => {
+                            timer.resume();
+                            announce("Repos repris");
+                          },
+                          onReset: () => {
+                            timer.stop();
+                            announce("Repos réinitialisé");
+                          },
+                        }}
+                        onSetVariant={(setId) =>
+                          open({ kind: "set-variant", exerciseId: item.id, setId })
+                        }
+                        onSetRest={(setId) =>
+                          open({ kind: "set-rest", exerciseId: item.id, setId })
+                        }
+                        onDuplicateSet={(setId) =>
+                          apply((w) => duplicateSet(w, item.id, setId, uuid(), isoNow()))
+                        }
+                        onDeleteSet={(setId) => deleteSet(item.id, setId)}
+                        onAddSet={() => open({ kind: "add-set", exerciseId: item.id })}
+                        onEdit={() => open({ kind: "edit-exercise", exerciseId: item.id })}
+                      />
+                    )}
+                  </SortableItem>
+                ) : (
+                  <li key={item.id}>
+                    <RestRow
+                      rest={item}
+                      readOnly={ended}
+                      running={timer.runningId === item.id}
+                      remaining={timer.remaining}
+                      onToggle={() =>
+                        timer.runningId === item.id
+                          ? timer.stop()
+                          : timer.start(item.id, item.durationSec)
+                      }
+                      onEdit={() => open({ kind: "rest", restId: item.id })}
+                      onDelete={() => deleteRest(item.id)}
+                    />
+                  </li>
+                ),
+              )}
+            </ul>
+          </SortableList>
         )}
         {!ended && (
           <p className="text-muted-foreground text-center text-sm">

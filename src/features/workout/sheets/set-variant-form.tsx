@@ -10,6 +10,7 @@ import { stepWeight } from "@/domain/weight-step";
 import type { ExerciseRef, WorkoutSet } from "@/domain/workout";
 import { formatNumber } from "@/lib/format";
 import { Stepper } from "../stepper";
+import { MoveButtons } from "./move-buttons";
 
 export interface SetVariantValues {
   reps: number;
@@ -35,6 +36,8 @@ interface SetVariantFormProps {
    */
   canChain: boolean;
   onSubmit: (values: SetVariantValues) => void;
+  /** Édition : position de la série et déplacement d'un cran (alternative au glissement). */
+  position?: { index: number; count: number; onMove: (direction: -1 | 1) => void };
 }
 
 /**
@@ -50,6 +53,7 @@ export function SetVariantForm({
   weightStep,
   canChain,
   onSubmit,
+  position,
 }: SetVariantFormProps) {
   const adding = mode === "add";
   const hasCable =
@@ -186,6 +190,7 @@ export function SetVariantForm({
             </span>
           </label>
         )}
+        {position && !adding && <MoveButtons what="la série" {...position} />}
       </div>
       <SheetFooter className="grid grid-cols-2">
         <SheetClose render={<Button type="button" variant="outline" className="h-12 text-base" />}>
