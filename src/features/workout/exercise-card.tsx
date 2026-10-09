@@ -11,7 +11,9 @@ import { SetRow } from "./set-row";
 interface ExerciseCardProps {
   exercise: ExerciseItem;
   onChangeSet: (setId: string, patch: Partial<Omit<WorkoutSet, "id">>) => void;
-  onSetMenu: (setId: string) => void;
+  onSetVariant: (setId: string) => void;
+  onSetRest: (setId: string) => void;
+  onDuplicateSet: (setId: string) => void;
   onDeleteSet: (setId: string) => void;
   onAddSet: () => void;
   onDuplicateLast: () => void;
@@ -32,7 +34,9 @@ interface ExerciseCardProps {
 export function ExerciseCard({
   exercise,
   onChangeSet,
-  onSetMenu,
+  onSetVariant,
+  onSetRest,
+  onDuplicateSet,
   onDeleteSet,
   onAddSet,
   onDuplicateLast,
@@ -123,7 +127,10 @@ export function ExerciseCard({
                 weightStep={weightStep}
                 index={index}
                 onChange={(patch) => onChangeSet(set.id, patch)}
-                onMenu={() => onSetMenu(set.id)}
+                isLast={index === sets.length - 1}
+                onVariant={() => onSetVariant(set.id)}
+                onRest={() => onSetRest(set.id)}
+                onDuplicate={() => onDuplicateSet(set.id)}
                 onDelete={() => onDeleteSet(set.id)}
               />
               {(set.label || set.cablePositions) && (

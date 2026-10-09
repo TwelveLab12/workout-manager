@@ -19,13 +19,18 @@ interface SetRowProps {
   /** Position de la série dans l'exercice, à partir de 0. */
   index: number;
   onChange: (patch: Partial<Omit<WorkoutSet, "id">>) => void;
-  onMenu: () => void;
+  /** Pas de « Pause » pour la dernière série : la pause entre exercices prend le relais. */
+  isLast: boolean;
+  onVariant: () => void;
+  onRest: () => void;
+  onDuplicate: () => void;
   onDelete: () => void;
 }
 
 /**
- * Une série : numéro (ouvre son menu), répétitions, poids, validation. Glisser la ligne vers la
- * gauche découvre « Supprimer » ; le menu du numéro offre la même action sans geste (WCAG 2.5.1).
+ * Une série : numéro, répétitions, poids, validation, puis ses actions (variante, pause, duplication,
+ * suppression) sous la ligne. Glisser la ligne vers la gauche découvre « Supprimer » : raccourci au
+ * doigt, le bouton « Supprimer » de la barre d'actions est l'accès sans geste (WCAG 2.5.1).
  */
 export function SetRow({
   exerciseName,
@@ -33,7 +38,10 @@ export function SetRow({
   weightStep,
   index,
   onChange,
-  onMenu,
+  isLast,
+  onVariant,
+  onRest,
+  onDuplicate,
   onDelete,
 }: SetRowProps) {
   const [offset, setOffset] = useState(0);
@@ -70,78 +78,124 @@ export function SetRow({
   }
 
   return (
-    <div
-      className="relative touch-pan-y overflow-hidden rounded-[10px]"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
-    >
-      <button
-        type="button"
-        onClick={onDelete}
-        // `inert` : hors de la vue, du parcours clavier et de l'arbre d'accessibilité tant que la
-        // ligne n'est pas glissée ; le menu du numéro de série reste l'accès clavier et lecteur d'écran.
-        inert={!open}
-        className="bg-destructive text-destructive-foreground absolute inset-y-0 right-0 flex items-center justify-center rounded-[10px] text-sm font-semibold"
-        style={{ width: REVEAL }}
-      >
-        <span>
-          Supprimer <span className="sr-only">la {where}</span>
-        </span>
-      </button>
+    <div className="flex flex-col gap-1">
       <div
-        className={cn(
-          "bg-card relative grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-start gap-2",
-          !dragging && "motion-safe:transition-transform motion-safe:duration-200",
-        )}
-        style={{ transform: `translateX(${offset}px)` }}
+        className="relative touch-pan-y overflow-hidden rounded-[10px]"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
       >
         <button
           type="button"
-          onClick={onMenu}
-          data-focus={`set:${set.id}`}
-          aria-label={`Actions de la ${where}`}
-          className="font-heading text-muted-foreground hover:bg-secondary h-12 rounded-[10px] text-lg font-semibold"
+          onClick={onDelete}
+          // Raccourci gestuel seulement : hors de l'arbre d'accessibilité et du parcours clavier, le
+          // bouton « Supprimer » de la barre d'actions fait le même travail.
+          aria-hidden="true"
+          tabIndex={-1}
+          inert={!open}
+          className="bg-destructive text-destructive-foreground absolute inset-y-0 right-0 flex items-center justify-center rounded-[10px] text-sm font-semibold"
+          style={{ width: REVEAL }}
         >
-          {number}
+          <span>
+            Supprimer <span className="sr-only">la {where}</span>
+          </span>
         </button>
-        <Stepper
-          label={`Répétitions, ${where}`}
-          value={String(set.reps)}
-          onStep={(direction) => onChange({ reps: Math.max(0, set.reps + direction) })}
-          className={set.done ? "bg-success-muted" : undefined}
-        />
-        <div className="flex min-w-0 flex-col gap-0.5">
+        <div
+          className={cn(
+            "bg-card relative grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-start gap-2",
+            !dragging && "motion-safe:transition-transform motion-safe:duration-200",
+          )}
+          style={{ transform: `translateX(${offset}px)` }}
+        >
+          <span
+            aria-hidden="true"
+            className="font-heading text-muted-foreground grid h-12 place-items-center text-lg font-semibold"
+          >
+            {number}
+          </span>
           <Stepper
-            label={`Poids en ${set.unit}, ${where}`}
-            value={formatNumber(set.weight)}
-            onStep={(direction) =>
-              onChange({ weight: stepWeight(set.weight, direction, weightStep) })
-            }
+            label={`Répétitions, ${where}`}
+            value={String(set.reps)}
+            onStep={(direction) => onChange({ reps: Math.max(0, set.reps + direction) })}
             className={set.done ? "bg-success-muted" : undefined}
           />
-          {set.multiplier === 2 && (
-            <p className="text-muted-foreground h-4 text-center text-xs leading-4">
-              Total <b className="tabular-nums">{formatNumber(totalWeight(set))}</b> {set.unit}
-            </p>
-          )}
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <Stepper
+              label={`Poids en ${set.unit}, ${where}`}
+              value={formatNumber(set.weight)}
+              onStep={(direction) =>
+                onChange({ weight: stepWeight(set.weight, direction, weightStep) })
+              }
+              className={set.done ? "bg-success-muted" : undefined}
+            />
+            {set.multiplier === 2 && (
+              <p className="text-muted-foreground h-4 text-center text-xs leading-4">
+                Total <b className="tabular-nums">{formatNumber(totalWeight(set))}</b> {set.unit}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            aria-pressed={set.done}
+            aria-label={`Valider la ${where}`}
+            onClick={() => onChange({ done: !set.done })}
+            className={cn(
+              "mt-0.5 grid size-11 place-items-center justify-self-end rounded-[10px] border-2 text-lg",
+              set.done
+                ? "border-success bg-success text-success-foreground"
+                : "border-input bg-card text-transparent",
+            )}
+          >
+            <span aria-hidden="true">✓</span>
+          </button>
         </div>
-        <button
-          type="button"
-          aria-pressed={set.done}
-          aria-label={`Valider la ${where}`}
-          onClick={() => onChange({ done: !set.done })}
-          className={cn(
-            "mt-0.5 grid size-11 place-items-center justify-self-end rounded-[10px] border-2 text-lg",
-            set.done
-              ? "border-success bg-success text-success-foreground"
-              : "border-input bg-card text-transparent",
-          )}
-        >
-          <span aria-hidden="true">✓</span>
-        </button>
+      </div>
+      <div role="group" aria-label={`Actions de la ${where}`} className="flex gap-1">
+        <ActionButton onClick={onVariant} label={`Variante de la ${where}`} focus={`set:${set.id}`}>
+          Variante
+        </ActionButton>
+        {!isLast && (
+          <ActionButton onClick={onRest} label={`Pause après la ${where}`}>
+            Pause
+          </ActionButton>
+        )}
+        <ActionButton onClick={onDuplicate} label={`Dupliquer la ${where}`}>
+          Dupliquer
+        </ActionButton>
+        <ActionButton onClick={onDelete} label={`Supprimer la ${where}`} destructive>
+          Supprimer
+        </ActionButton>
       </div>
     </div>
+  );
+}
+
+function ActionButton({
+  onClick,
+  label,
+  focus,
+  destructive,
+  children,
+}: {
+  onClick: () => void;
+  label: string;
+  focus?: string;
+  destructive?: boolean;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      data-focus={focus}
+      className={cn(
+        "hover:bg-secondary min-h-11 flex-1 rounded-[10px] px-1 text-sm font-semibold",
+        destructive ? "text-destructive" : "text-foreground",
+      )}
+    >
+      {children}
+    </button>
   );
 }
