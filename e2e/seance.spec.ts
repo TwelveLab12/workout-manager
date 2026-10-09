@@ -340,6 +340,49 @@ test("parcourt la séance série par série en plein écran, à 320 px, au gliss
   await expect(page.getByRole("banner")).toContainText("1 série validée");
 });
 
+test("l'historique d'un exercice s'affiche en tableau à 320 px, sans défilement horizontal de la page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openToday(page);
+  await addExercise(page, "Squat");
+  await page.getByRole("button", { name: "Valider la série 1 de Squat" }).click();
+  await waitForValidatedSetStored(page);
+  await page.getByRole("button", { name: "Terminer" }).click();
+  await page.getByRole("button", { name: "Nouvelle séance" }).click();
+  await page.getByRole("button", { name: "+ Exercice" }).click();
+  const picker = page.getByRole("dialog");
+  await picker.getByLabel("Nom de l'exercice").fill("Squat");
+  await picker
+    .getByRole("button", { name: /^Squat/ })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { level: 2, name: "Squat" })).toBeVisible();
+
+  // Un nom long avec équipement garde de la place pour rester lisible malgré les trois boutons
+  // d'action (le badge d'équipement passe sous le titre) : il ne se coupe pas lettre par lettre.
+  await addExercise(page, "Soulevé de terre roumain", "Barre");
+  const long = page.getByRole("heading", { level: 2, name: "Soulevé de terre roumain" });
+  const longBox = await long.boundingBox();
+  expect(longBox?.width ?? 0).toBeGreaterThan(90);
+  expect(longBox?.height ?? 0).toBeLessThan(150);
+
+  await page.getByRole("button", { name: "Historique de l'exercice Squat" }).click();
+  const dialog = page.getByRole("dialog");
+  const table = dialog.getByRole("table", { name: /Historique de Squat/ });
+  await expect(table).toBeVisible();
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await expect(table.getByRole("row").nth(1)).toContainText("Oui");
+  expect(await wcagViolations(page)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Historique de l'exercice Squat" })).toBeFocused();
+});
+
 test("exporte les séances puis les importe dans un autre navigateur", async ({
   page,
   browser,

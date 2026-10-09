@@ -22,6 +22,8 @@ interface ExerciseCardProps {
   handle?: React.ReactNode;
   /** Ouvre l'édition de l'exercice. */
   onEdit: () => void;
+  /** Ouvre l'historique de l'exercice (séances précédentes), toujours disponible, même en lecture seule. */
+  onHistory: () => void;
   /** Séance terminée : tout est affiché en texte, aucune action de modification. */
   readOnly?: boolean;
   /** Modèle de séance : ni validation ni chrono, les pauses s'affichent en texte. */
@@ -49,6 +51,7 @@ export function ExerciseCard({
   onMoveSet,
   handle,
   onEdit,
+  onHistory,
   readOnly,
   template,
   rest,
@@ -79,6 +82,11 @@ export function ExerciseCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="font-heading text-2xl leading-tight font-bold break-words">{name}</h2>
+          {equipment && (
+            <span className="bg-accent text-accent-foreground mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-semibold tracking-wider uppercase">
+              {equipment}
+            </span>
+          )}
           {description && <p className="text-muted-foreground mt-0.5 text-sm">{description}</p>}
           {exercise.exercise.cablePositions && (
             <p className="bg-accent text-accent-foreground mt-1.5 inline-block rounded-md px-2 py-0.5 text-base font-semibold">
@@ -102,11 +110,15 @@ export function ExerciseCard({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {equipment && (
-            <span className="bg-accent text-accent-foreground rounded-md px-2 py-0.5 text-xs font-semibold tracking-wider uppercase">
-              {equipment}
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={onHistory}
+            data-focus={`history:${exercise.id}`}
+            aria-label={`Historique de l'exercice ${name}`}
+            className="text-foreground hover:bg-secondary grid size-11 place-items-center rounded-[10px]"
+          >
+            <HistoryIcon />
+          </button>
           {!readOnly && handle}
           {!readOnly && (
             <button
@@ -243,6 +255,25 @@ function Badge({ children }: { children: string }) {
     <span className="bg-accent text-accent-foreground rounded-md px-1.5 py-px tracking-normal">
       {children}
     </span>
+  );
+}
+
+function HistoryIcon() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <path d="M3 4v5h5M12 7v5l3 2" />
+    </svg>
   );
 }
 

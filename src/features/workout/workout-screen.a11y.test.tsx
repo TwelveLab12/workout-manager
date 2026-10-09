@@ -189,6 +189,34 @@ describe("WorkoutScreen (accessibilité)", () => {
     expect(await a11yViolations(dialog)).toEqual([]);
   });
 
+  it("historique d'un exercice : tableau sans violation, zone défilante au clavier", async () => {
+    const past = createExercise({
+      id: crypto.randomUUID(),
+      now: T,
+      exercise: { name: "Squat" },
+      sets: [createSet(crypto.randomUUID(), { done: true }), createSet(crypto.randomUUID())],
+    });
+    const added = addExercise(
+      createWorkout({ id: crypto.randomUUID(), date: "2026-09-30", now: T }),
+      past,
+      T,
+    );
+    if (!added.ok) throw new Error("fixture");
+    await repository.save({ ...added.workout, endedAt: T });
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Historique de l'exercice Squat" }));
+    const dialog = await screen.findByRole("dialog");
+    const zone = await within(dialog).findByRole("group", { name: /Tableau de l'historique/ });
+    expect(await a11yViolations(dialog)).toEqual([]);
+    zone.focus();
+    expect(zone).toHaveFocus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Historique de l'exercice Squat" })).toHaveFocus(),
+    );
+  });
+
   it("bandeau du chrono : sans violation, entre l'en-tête et la séance, utilisable au clavier", async () => {
     const { container, user } = await renderLoaded();
     await user.click(screen.getByRole("button", { name: "Lancer la pause" }));

@@ -971,6 +971,79 @@ describe("modèles", () => {
   });
 });
 
+describe("historique d'un exercice", () => {
+  const pastSquat = async () => {
+    const past = createExercise({
+      id: crypto.randomUUID(),
+      now: T,
+      exercise: { name: "Squat" },
+      sets: [
+        createSet(crypto.randomUUID(), { reps: 5, weight: 90, done: true }),
+        createSet(crypto.randomUUID(), { reps: 8, weight: 12.5, multiplier: 2 }),
+      ],
+    });
+    const added = addExercise(
+      createWorkout({ id: crypto.randomUUID(), date: "2026-09-30", now: T, name: "Jambes" }),
+      past,
+      T,
+    );
+    if (!added.ok) throw new Error("fixture");
+    await repository.save({ ...added.workout, endedAt: T });
+    return added.workout;
+  };
+
+  it("affiche les séances précédentes de l'exercice dans un vrai tableau", async () => {
+    const earlier = await pastSquat();
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Historique de l'exercice Squat" }));
+    const dialog = await sheet();
+
+    expect(await within(dialog).findByRole("status")).toHaveTextContent("1 séance précédente.");
+    const table = within(dialog).getByRole("table", { name: /Historique de Squat/ });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((th) => th.textContent),
+    ).toEqual(["Séance", "Série", "Reps", "Poids", "Validée"]);
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[1]!).getByRole("link")).toHaveAttribute("href", `/?seance=${earlier.id}`);
+    expect(rows[1]).toHaveTextContent("Jambes");
+    expect(rows[1]).toHaveTextContent("90 kg");
+    expect(rows[1]).toHaveTextContent("Oui");
+    expect(rows[2]).toHaveTextContent("12,5 kg ×2 (total 25 kg)");
+    expect(rows[2]).toHaveTextContent("Non");
+    // La zone défilante se parcourt au clavier.
+    expect(within(dialog).getByRole("group", { name: /Tableau de l'historique/ })).toHaveAttribute(
+      "tabindex",
+      "0",
+    );
+  });
+
+  it("dit quand l'exercice n'a pas été fait ailleurs, sans tableau", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Tirage" });
+    await user.click(screen.getByRole("button", { name: "Historique de l'exercice Tirage" }));
+    const dialog = await sheet();
+    expect(await within(dialog).findByText(/pas encore été fait/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("table")).toBeNull();
+  });
+
+  it("reste disponible sur une séance terminée", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Terminer" }));
+    await screen.findByText("Séance terminée");
+    expect(
+      screen.getByRole("button", { name: "Historique de l'exercice Squat" }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("mode série par série", () => {
   const open = async () => {
     await seedToday();

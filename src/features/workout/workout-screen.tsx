@@ -37,12 +37,14 @@ import { BottomBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
 import { FullscreenSession } from "./fullscreen-session";
 import { buildCatalog, type CatalogEntry } from "./exercise-catalog";
+import { exerciseHistory, type ExerciseSession } from "./exercise-history";
 import { RestRow } from "./rest-row";
 import { SessionHeader } from "./session-header";
 import { SortableItem, SortableList } from "./sortable";
 import { AddExercise } from "./sheets/add-exercise";
 import { ActionList } from "./sheets/action-list";
 import { ExerciseForm } from "./sheets/exercise-form";
+import { ExerciseHistory } from "./sheets/exercise-history";
 import { RestForm } from "./sheets/rest-form";
 import { SetVariantForm } from "./sheets/set-variant-form";
 import { SessionInfoForm } from "./sheets/session-info-form";
@@ -65,6 +67,7 @@ type SheetState =
   | { kind: "new-exercise"; initial: ExerciseRef; variantOf?: boolean; doubled?: boolean }
   | { kind: "rest"; restId: string | null }
   | { kind: "edit-session" }
+  | { kind: "exercise-history"; exerciseId: string }
   | { kind: "save-template" }
   | { kind: "more" };
 
@@ -110,6 +113,8 @@ function WorkoutSession({
   /** Enregistrement comme modèle : nom du modèle créé (`null` avant) et échec d'écriture. */
   const [savedTemplate, setSavedTemplate] = useState<string | null>(null);
   const [templateFailed, setTemplateFailed] = useState(false);
+  /** Séances précédentes de l'exercice ouvert dans l'historique (`null` pendant le chargement). */
+  const [history, setHistory] = useState<ExerciseSession[] | null>(null);
   const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
   const { message: announcement, announce } = useAnnouncer();
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -234,6 +239,15 @@ function WorkoutSession({
       (workouts) =>
         setCatalog(buildCatalog([...workouts.filter((w) => w.id !== workout.id), workout])),
       () => setCatalog([]),
+    );
+  }
+
+  function openHistory(exercise: ExerciseItem) {
+    setHistory(null);
+    open({ kind: "exercise-history", exerciseId: exercise.id });
+    repository.list().then(
+      (workouts) => setHistory(exerciseHistory(workouts, exercise.exercise.name, workout.id)),
+      () => setHistory([]),
     );
   }
 
@@ -554,6 +568,11 @@ function WorkoutSession({
             }}
           />
         );
+      case "exercise-history": {
+        const exercise = exerciseOf(sheet.exerciseId);
+        if (!exercise) return null;
+        return <ExerciseHistory name={exercise.exercise.name} sessions={history} />;
+      }
       case "save-template":
         return (
           <TemplateForm
@@ -774,6 +793,7 @@ function WorkoutSession({
                         onDeleteSet={(setId) => deleteSet(item.id, setId)}
                         onAddSet={() => open({ kind: "add-set", exerciseId: item.id })}
                         onEdit={() => open({ kind: "edit-exercise", exerciseId: item.id })}
+                        onHistory={() => openHistory(item)}
                       />
                     )}
                   </SortableItem>
