@@ -106,6 +106,28 @@ describe("WorkoutScreen (accessibilité)", () => {
     expect(main.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("bandeau du chrono : sans violation, entre l'en-tête et la séance, utilisable au clavier", async () => {
+    const { container, user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Lancer la pause" }));
+    const banner = screen.getByRole("region", { name: "Chrono de repos" });
+    expect(await a11yViolations(container)).toEqual([]);
+    expect(
+      screen.getByRole("banner").compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      banner.compareDocumentPosition(screen.getByRole("main")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    const pause = within(banner).getByRole("button", { name: "Pause du chrono" });
+    pause.focus();
+    await user.keyboard("{Enter}");
+    expect(pause).toHaveAttribute("aria-pressed", "true");
+    const stop = within(banner).getByRole("button", { name: "Arrêter le chrono" });
+    stop.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("region", { name: "Chrono de repos" })).not.toBeInTheDocument();
+  });
+
   it("règle un stepper et valide une série au clavier seul", async () => {
     const { user } = await renderLoaded();
     const plus = screen.getByRole("button", { name: "Répétitions, série 1 de Squat : plus" });

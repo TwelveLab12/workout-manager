@@ -139,7 +139,7 @@ test("le chrono de pause décompte, s'arrête, et la fin est annoncée", async (
   await page.getByRole("button", { name: "Lancer la pause" }).click();
   await expect(page.getByRole("button", { name: "Stop la pause" })).toBeVisible();
   await page.clock.fastForward(10_000);
-  await expect(page.getByText("0:20")).toBeVisible();
+  await expect(page.getByRole("timer", { name: "Temps de repos restant" })).toHaveText("0:20");
 
   await page.getByRole("button", { name: "Stop la pause" }).click();
   await expect(
@@ -349,4 +349,31 @@ test.describe("accessibilité des états de la séance", A11Y, () => {
     await freezeTransitions(page);
     expect(await wcagViolations(page)).toEqual([]);
   });
+});
+
+test("le chrono reste visible quand on fait défiler la séance, y compris en pause, à 320 px, sans défilement horizontal", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openToday(page);
+  await addExercise(page, "Squat", "Barre");
+  await addExercise(page, "Tirage horizontal");
+  await addRest(page, "1:30");
+  await page.getByRole("button", { name: "Lancer la pause" }).click();
+
+  const banner = page.getByRole("region", { name: "Chrono de repos" });
+  await expect(banner).toBeInViewport();
+  await page.getByRole("button", { name: "+ Repos" }).scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(banner).toBeInViewport();
+
+  await banner.getByRole("button", { name: "Pause du chrono" }).click();
+  await expect(banner).toBeInViewport();
+  await expect(banner.getByRole("button", { name: "Arrêter le chrono" })).toBeInViewport();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+  const stop = await banner.getByRole("button", { name: "Arrêter le chrono" }).boundingBox();
+  expect(stop?.height).toBeGreaterThanOrEqual(44);
 });

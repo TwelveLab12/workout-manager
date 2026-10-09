@@ -602,9 +602,38 @@ describe("exercices et pauses", () => {
     await user.click(screen.getByRole("button", { name: "Lancer la pause" }));
     expect(screen.getByRole("button", { name: "Stop la pause" })).toBeInTheDocument();
     // En cours, le bouton de durée porte le temps restant visible et n'est pas modifiable.
-    expect(screen.getByText("2:00").closest("button")).toBeDisabled();
+    const duration = within(screen.getByRole("button", { name: "Stop la pause" }).parentElement!)
+      .getByText("2:00")
+      .closest("button");
+    expect(duration).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Stop la pause" }));
     expect(screen.getByRole("button", { name: "Lancer la pause" })).toBeInTheDocument();
+  });
+
+  it("affiche le chrono actif dans un bandeau fixe, qu'on peut mettre en pause et arrêter", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    expect(screen.queryByRole("region", { name: "Chrono de repos" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Lancer la pause" }));
+    const banner = screen.getByRole("region", { name: "Chrono de repos" });
+    expect(within(banner).getByRole("timer", { name: "Temps de repos restant" })).toHaveTextContent(
+      "2:00",
+    );
+
+    const pause = within(banner).getByRole("button", { name: "Pause du chrono" });
+    expect(pause).toHaveAttribute("aria-pressed", "false");
+    await user.click(pause);
+    expect(pause).toHaveAttribute("aria-pressed", "true");
+    expect(banner).toHaveTextContent("En pause");
+    await user.click(pause);
+    expect(pause).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(within(banner).getByRole("button", { name: "Arrêter le chrono" }));
+    expect(screen.queryByRole("region", { name: "Chrono de repos" })).not.toBeInTheDocument();
+    // Le focus ne tombe pas sur <body> quand le bandeau disparaît (WCAG 2.4.3).
+    await waitFor(() => expect(document.body).not.toHaveFocus());
   });
 });
 
