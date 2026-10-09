@@ -143,6 +143,32 @@ describe("séance vide", () => {
     expect(await repository.list()).toEqual([]);
   });
 
+  it("ajoute un exercice du catalogue avec d'autres réglages, formulaire prérempli (#80)", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "+ Exercice" }));
+    const dialog = await sheet();
+    await user.click(
+      await within(dialog).findByRole("button", { name: "Ajouter Squat avec d'autres réglages" }),
+    );
+
+    const form = await screen.findByRole("dialog", { name: "Ajouter avec d'autres réglages" });
+    expect(within(form).getByLabelText(/Nom/)).toHaveValue("Squat");
+    expect(within(form).getByRole("radio", { name: "Barre" })).toBeChecked();
+    await user.click(within(form).getByRole("radio", { name: "1:30" }));
+    await user.click(within(form).getByRole("button", { name: "Ajouter à la séance" }));
+
+    await waitFor(async () => {
+      const squats = ((await stored())?.items ?? []).filter(
+        (item) => item.type === "exercise" && item.exercise.name === "Squat",
+      );
+      expect(squats).toHaveLength(2);
+      expect(squats[1]).toMatchObject({ exercise: { restSec: 90 } });
+      expect(squats[0]).not.toMatchObject({ exercise: { restSec: 90 } });
+    });
+  });
+
   it("propose les exercices déjà saisis et en ajoute un en un geste", async () => {
     const earlier = await seedToday();
     await repository.save({ ...earlier, id: crypto.randomUUID(), date: "2026-09-30", endedAt: T });

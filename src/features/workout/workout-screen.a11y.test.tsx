@@ -250,6 +250,24 @@ describe("WorkoutScreen : feuilles (modale, focus, clavier)", () => {
     expect(add).toHaveFocus();
   });
 
+  it("la recherche d'exercice (avec ses « Réglages ») est sans violation, et le focus revient à « + Exercice »", async () => {
+    const { user } = await renderLoaded();
+    const add = screen.getByRole("button", { name: "+ Exercice" });
+    await user.click(add);
+    const search = await screen.findByRole("dialog");
+    const customize = await within(search).findByRole("button", {
+      name: "Ajouter Squat avec d'autres réglages",
+    });
+    expect(await a11yViolations(search)).toEqual([]);
+
+    await user.click(customize);
+    const form = await screen.findByRole("dialog", { name: "Ajouter avec d'autres réglages" });
+    expect(await a11yViolations(form)).toEqual([]);
+    await user.click(within(form).getByRole("button", { name: "Ajouter à la séance" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(add).toHaveFocus();
+  });
+
   it("n'a aucune violation avec une feuille de formulaire ouverte", async () => {
     const { user } = await renderLoaded();
     await user.click(screen.getByRole("button", { name: "+ Repos" }));
