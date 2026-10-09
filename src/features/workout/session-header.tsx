@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { SyncStatusLine } from "@/features/account/sync-status-line";
 import { formatLongDate } from "@/lib/format";
 
@@ -12,6 +13,8 @@ interface SessionHeaderProps {
   onEdit: () => void;
   /** Ouvre le menu de l'app (historique, compte, sauvegarde), distinct des actions de la séance. */
   onMenu: () => void;
+  /** Modèle de séance : lien de retour à la liste et résumé à la place de date et validations. */
+  template?: { exercises: number; sets: number };
 }
 
 export function SessionHeader({
@@ -21,11 +24,22 @@ export function SessionHeader({
   onFinish,
   onEdit,
   onMenu,
+  template,
 }: SessionHeaderProps) {
   return (
     <header className="px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-3">
       <div className="mx-auto flex w-full max-w-md flex-col gap-3">
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between gap-3">
+          {template ? (
+            <Link
+              href="/modeles"
+              className="border-border bg-card hover:bg-secondary inline-flex h-12 items-center rounded-xl border px-4 font-semibold"
+            >
+              Modèles
+            </Link>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={onMenu}
@@ -57,7 +71,7 @@ export function SessionHeader({
                 type="button"
                 onClick={onEdit}
                 data-focus="edit-session"
-                aria-label="Modifier le libellé et la date"
+                aria-label={template ? "Renommer le modèle" : "Modifier le libellé et la date"}
                 className="hover:bg-secondary grid size-11 shrink-0 place-items-center rounded-[10px]"
               >
                 <svg
@@ -76,9 +90,18 @@ export function SessionHeader({
               </button>
             </div>
             <p className="text-muted-foreground mt-1 text-sm tabular-nums">
-              <time dateTime={date}>{formatLongDate(date)}</time> · {doneSets} série
-              {doneSets > 1 ? "s" : ""} validée
-              {doneSets > 1 ? "s" : ""}
+              {template ? (
+                <>
+                  Modèle · {template.exercises} exercice{template.exercises > 1 ? "s" : ""} ·{" "}
+                  {template.sets} série{template.sets > 1 ? "s" : ""}
+                </>
+              ) : (
+                <>
+                  <time dateTime={date}>{formatLongDate(date)}</time> · {doneSets} série
+                  {doneSets > 1 ? "s" : ""} validée
+                  {doneSets > 1 ? "s" : ""}
+                </>
+              )}
             </p>
             <div className="empty:hidden">
               <SyncStatusLine />

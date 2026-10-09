@@ -5,6 +5,8 @@ import {
   addSetWith,
   createExercise,
   createRest,
+  createTemplate,
+  createWorkoutFromTemplate,
   createSet,
   createWorkout,
   DEFAULT_SET,
@@ -343,6 +345,121 @@ describe("moveSet", () => {
     const w = workoutOf(ex("a", ["s1", "s2"]));
     expect(issueCodes(moveSet(w, "a", "zzz", 0, T1))).toEqual(["set-not-found"]);
     expect(issueCodes(moveSet(w, "a", "s1", 2, T1))).toEqual(["set-not-found"]);
+  });
+});
+
+describe("modèles de séance", () => {
+  const T2 = "2026-10-08T08:00:00.000Z";
+  const counter = () => {
+    let n = 0;
+    return () => `id-${++n}`;
+  };
+  const executed = (): Workout => {
+    const a = createExercise({
+      id: "a",
+      now: T0,
+      exercise: { name: "Squat", equipment: "Barre" },
+      sets: [
+        createSet("s1", { reps: 5, weight: 100, done: true, restSec: 120 }),
+        createSet("s2", { reps: 5, weight: 100, done: true, multiplier: 2, label: "Lourd" }),
+      ],
+    });
+    const base = workoutOf(a, rest("r"), ex("b", ["s3"]));
+    return { ...base, name: "Jambes", notes: "Bonne forme", endedAt: T1 };
+  };
+
+  it("garde la structure et retire tout l'état d'exécution", () => {
+    const template = createTemplate({
+      workout: executed(),
+      id: "tpl",
+      name: " Jambes A ",
+      now: T2,
+      uuid: counter(),
+    });
+    expect(template).toMatchObject({
+      id: "tpl",
+      name: "Jambes A",
+      template: true,
+      endedAt: null,
+      deletedAt: null,
+      createdAt: T2,
+      updatedAt: T2,
+    });
+    expect(template.notes).toBeUndefined();
+    expect(template.items.map((i) => i.type)).toEqual(["exercise", "rest", "exercise"]);
+    const squat = template.items[0];
+    if (squat?.type !== "exercise") throw new Error("exercice attendu");
+    expect(squat.exercise).toEqual({ name: "Squat", equipment: "Barre" });
+    expect(squat.sets.map((s) => s.done)).toEqual([false, false]);
+    expect(squat.sets[0]).toMatchObject({ reps: 5, weight: 100, restSec: 120 });
+    expect(squat.sets[1]).toMatchObject({ multiplier: 2, label: "Lourd" });
+    expect(squat.createdAt).toBe(T2);
+  });
+
+  it("donne de nouveaux identifiants, sans toucher à la séance d'origine", () => {
+    const source = executed();
+    const before = JSON.stringify(source);
+    const template = createTemplate({
+      workout: source,
+      id: "tpl",
+      name: "X",
+      now: T2,
+      uuid: counter(),
+    });
+    const ids = template.items.flatMap((i) => [
+      i.id,
+      ...(i.type === "exercise" ? i.sets.map((s) => s.id) : []),
+    ]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).not.toContain("a");
+    expect(JSON.stringify(source)).toBe(before);
+  });
+
+  it("un libellé vide retire le nom du modèle", () => {
+    expect(
+      createTemplate({ workout: executed(), id: "t", name: "  ", now: T2, uuid: counter() }).name,
+    ).toBeUndefined();
+  });
+
+  it("initialise une séance en cours depuis un modèle, qui reste inchangé", () => {
+    const template = createTemplate({
+      workout: executed(),
+      id: "tpl",
+      name: "Jambes A",
+      now: T2,
+      uuid: counter(),
+    });
+    const before = JSON.stringify(template);
+    const session = createWorkoutFromTemplate({
+      template,
+      id: "new",
+      date: "2026-10-09",
+      now: T2,
+      uuid: (() => {
+        const next = counter();
+        return () => `session-${next()}`;
+      })(),
+    });
+    expect(session).toMatchObject({
+      id: "new",
+      date: "2026-10-09",
+      name: "Jambes A",
+      endedAt: null,
+    });
+    expect(session.template).toBeUndefined();
+    expect(session.items.map((i) => i.type)).toEqual(["exercise", "rest", "exercise"]);
+    expect(session.items[0]?.id).not.toBe(template.items[0]?.id);
+    expect(JSON.stringify(template)).toBe(before);
+    // Une séance issue d'un modèle se modifie comme n'importe quelle séance.
+    expect(
+      updateSet(
+        session,
+        session.items[0]!.id,
+        (session.items[0] as { sets: { id: string }[] }).sets[0]!.id,
+        { done: true },
+        T2,
+      ).ok,
+    ).toBe(true);
   });
 });
 

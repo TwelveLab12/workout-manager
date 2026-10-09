@@ -24,6 +24,8 @@ interface ExerciseCardProps {
   onEdit: () => void;
   /** Séance terminée : tout est affiché en texte, aucune action de modification. */
   readOnly?: boolean;
+  /** Modèle de séance : ni validation ni chrono, les pauses s'affichent en texte. */
+  template?: boolean;
   /** Chrono des pauses entre séries : une seule pause tourne à la fois, dans toute la séance. */
   rest: {
     runningId: string | null;
@@ -48,6 +50,7 @@ export function ExerciseCard({
   handle,
   onEdit,
   readOnly,
+  template,
   rest,
 }: ExerciseCardProps) {
   const { name, equipment, description } = exercise.exercise;
@@ -178,6 +181,7 @@ export function ExerciseCard({
                         onDuplicate={() => onDuplicateSet(set.id)}
                         onDelete={() => onDeleteSet(set.id)}
                         handle={grip}
+                        template={template}
                       />
                     )}
                     {isChainedToNext(exercise, index) && (
@@ -187,7 +191,7 @@ export function ExerciseCard({
                       </p>
                     )}
                     {restAfterSet(exercise, index) > 0 &&
-                      (readOnly ? (
+                      (readOnly || template ? (
                         <p className="text-muted-foreground text-center text-sm">
                           Repos après la série {index + 1} :{" "}
                           <b className="tabular-nums">

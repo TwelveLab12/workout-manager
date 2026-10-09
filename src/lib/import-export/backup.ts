@@ -56,6 +56,7 @@ const workoutSchema = z.object({
   endedAt: iso.nullable().optional(),
   name: z.string().optional(),
   notes: z.string().optional(),
+  template: z.literal(true).optional(),
   items: z.array(itemSchema),
 }) satisfies z.ZodType<Workout>;
 

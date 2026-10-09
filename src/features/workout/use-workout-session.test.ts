@@ -113,6 +113,17 @@ describe("useWorkoutSession : chargement", () => {
     expect(state.workout.id).not.toBe(forgotten.id);
   });
 
+  it("ne prend jamais un modèle pour la séance du jour", async () => {
+    const repository = setup();
+    const model = seeded({ template: true, items: [exercise("Squat")] });
+    await repository.save(model);
+    const state = await ready(render(repository));
+    expect(state.workout.id).not.toBe(model.id);
+    expect(state.workout.template).toBeUndefined();
+    // Mais on l'ouvre pour le modifier par son identifiant.
+    expect((await ready(render(repository, model.id))).workout.id).toBe(model.id);
+  });
+
   it("ouvre une nouvelle séance quand celle du jour est terminée", async () => {
     const repository = setup();
     const finished = finishWorkout(seeded(), T0);

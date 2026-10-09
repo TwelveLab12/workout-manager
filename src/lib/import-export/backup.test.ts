@@ -71,6 +71,15 @@ describe("exportBackup / parseBackup", () => {
     expect(parseBackup(exportBackup([finished], T1))).toEqual({ ok: true, workouts: [finished] });
   });
 
+  it("conserve le drapeau « modèle » (sinon un modèle importé deviendrait une séance)", () => {
+    const model: Workout = { ...sampleWorkout(), template: true };
+    expect(parseBackup(exportBackup([model], T1))).toEqual({ ok: true, workouts: [model] });
+    expect(parseWorkoutDocument(JSON.parse(JSON.stringify(model)))).toMatchObject({
+      ok: true,
+      workout: { template: true },
+    });
+  });
+
   it("conserve les variantes de série (libellé, poulie, enchaînement sans pause)", () => {
     const base = sampleWorkout();
     const first = base.items[0];

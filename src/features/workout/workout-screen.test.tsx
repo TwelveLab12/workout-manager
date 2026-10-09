@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -883,6 +883,91 @@ describe("réordonner", () => {
     await user.click(screen.getByRole("button", { name: "Terminer" }));
     await screen.findByText("Séance terminée");
     expect(screen.queryByRole("button", { name: /^Déplacer/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("modèles", () => {
+  const saveAsTemplate = async (user: Awaited<ReturnType<typeof renderToday>>, name?: string) => {
+    await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
+    await user.click(await screen.findByRole("button", { name: /Enregistrer comme modèle/ }));
+    const dialog = await sheet();
+    if (name) {
+      await user.clear(within(dialog).getByLabelText(/Nom du modèle/));
+      await user.type(within(dialog).getByLabelText(/Nom du modèle/), name);
+    }
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+    return dialog;
+  };
+  const templates = async () => (await repository.list()).filter((w) => w.template);
+
+  it("enregistre la structure comme modèle, sans validation, et annonce le résultat", async () => {
+    const seeded = await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: /^Valider la série 1 de Squat/ }));
+    const dialog = await saveAsTemplate(user, "Jambes A");
+
+    expect(await within(dialog).findByRole("status")).toHaveTextContent(
+      "« Jambes A » est enregistré.",
+    );
+    expect(within(dialog).getByRole("link", { name: "Voir les modèles" })).toHaveAttribute(
+      "href",
+      "/modeles",
+    );
+    const [template] = await templates();
+    expect(template).toMatchObject({ name: "Jambes A", template: true, endedAt: null });
+    expect(template?.id).not.toBe(seeded.id);
+    expect(template?.items).toHaveLength(seeded.items.length);
+    const first = template?.items[0];
+    expect(first?.type === "exercise" ? first.sets.map((s) => s.done) : []).toEqual([false, false]);
+    // La séance d'origine garde sa série validée.
+    const original = (await repository.get(seeded.id))!;
+    const firstOriginal = original.items[0];
+    expect(firstOriginal?.type === "exercise" ? firstOriginal.sets[0]?.done : null).toBe(true);
+  });
+
+  it("propose le menu « Modèles de séance » mais pas l'enregistrement d'une séance vide", async () => {
+    const user = await renderToday();
+    await screen.findByText("Aucun exercice");
+    expect(screen.getByRole("link", { name: "Partir d'un modèle" })).toHaveAttribute(
+      "href",
+      "/modeles",
+    );
+    await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
+    const dialog = await sheet();
+    expect(within(dialog).getByRole("link", { name: /Modèles de séance/ })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /Enregistrer comme modèle/ })).toBeNull();
+  });
+
+  it("ouvre un modèle pour l'éditer : ni validation, ni chrono, ni fin, et il se renomme", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await saveAsTemplate(user, "Jambes A");
+    await waitFor(async () => expect(await templates()).toHaveLength(1));
+    const [template] = await templates();
+    cleanup();
+
+    render(<WorkoutScreen workoutId={template!.id} />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Jambes A" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Modèles" })).toHaveAttribute("href", "/modeles");
+    expect(document.title).toBe("Modèle : Jambes A | Workout Manager");
+    expect(screen.queryByRole("button", { name: /^Valider la série/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Terminer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Chrono du repos/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Lancer la pause" })).toBeNull();
+    expect(screen.getByRole("banner")).toHaveTextContent("Modèle · 2 exercices · 3 séries");
+    // Il se renomme, sans date.
+    const edit = userEvent.setup();
+    await edit.click(screen.getByRole("button", { name: "Renommer le modèle" }));
+    const dialog = await sheet();
+    expect(within(dialog).getByRole("heading", { name: "Renommer le modèle" })).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/Date/)).toBeNull();
+    await edit.clear(within(dialog).getByLabelText(/Libellé/));
+    await edit.type(within(dialog).getByLabelText(/Libellé/), "Jambes B");
+    await edit.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+    await waitFor(async () => expect((await templates())[0]?.name).toBe("Jambes B"));
+    expect((await templates())[0]).toMatchObject({ template: true, date: template!.date });
   });
 });
 

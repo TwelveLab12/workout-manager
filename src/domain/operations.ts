@@ -345,6 +345,69 @@ export function removeSet(
   });
 }
 
+// --- Modèles ----------------------------------------------------------------------------------
+
+/** Copie des éléments avec de nouveaux identifiants et toutes les séries à valider. */
+function freshItems(items: WorkoutItem[], now: IsoDateTime, uuid: () => string): WorkoutItem[] {
+  return items.map((item) =>
+    item.type === "rest"
+      ? { ...item, id: uuid(), createdAt: now, updatedAt: now }
+      : {
+          ...item,
+          id: uuid(),
+          createdAt: now,
+          updatedAt: now,
+          sets: item.sets.map((set) => ({ ...set, id: uuid(), done: false })),
+        },
+  );
+}
+
+/**
+ * Enregistre la structure d'une séance (exercices, ordre, séries, charges et réglages prévus)
+ * comme modèle : sans validation des séries, terminaison, notes ni horodatages d'exécution.
+ */
+export function createTemplate(input: {
+  workout: Workout;
+  id: string;
+  name: string;
+  now: IsoDateTime;
+  uuid: () => string;
+}): Workout {
+  const { workout, id, name, now, uuid } = input;
+  return {
+    id,
+    date: workout.date,
+    name: name.trim() || undefined,
+    template: true,
+    endedAt: null,
+    items: freshItems(workout.items, now, uuid),
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  };
+}
+
+/** Initialise une séance en cours, à la date donnée, depuis un modèle (qui reste inchangé). */
+export function createWorkoutFromTemplate(input: {
+  template: Workout;
+  id: string;
+  date: string;
+  now: IsoDateTime;
+  uuid: () => string;
+}): Workout {
+  const { template, id, date, now, uuid } = input;
+  return {
+    id,
+    date,
+    name: template.name,
+    endedAt: null,
+    items: freshItems(template.items, now, uuid),
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  };
+}
+
 // --- Fin de séance ---------------------------------------------------------------------------
 
 /** Marque la séance comme terminée. Sans effet si elle l'est déjà. */

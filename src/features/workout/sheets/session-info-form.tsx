@@ -15,6 +15,10 @@ interface SessionInfoFormProps {
   /** Titre affiché quand le libellé est vide, repris en indice du champ. */
   defaultName: string;
   onSubmit: (value: { name: string; date: string }) => void;
+  /** Titre de la feuille ; « Modifier la séance » par défaut. */
+  title?: string;
+  /** Un modèle n'a pas de date : le champ disparaît et la date d'origine est conservée. */
+  showDate?: boolean;
 }
 
 /** Libellé et jour de la séance (l'heure n'est pas gardée : elle n'a pas de sens ici). */
@@ -23,6 +27,8 @@ export function SessionInfoForm({
   date: initialDate,
   defaultName,
   onSubmit,
+  title = "Modifier la séance",
+  showDate = true,
 }: SessionInfoFormProps) {
   const [name, setName] = useState(initialName);
   const [date, setDate] = useState(initialDate);
@@ -33,7 +39,7 @@ export function SessionInfoForm({
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!isValidDate(date)) {
+    if (showDate && !isValidDate(date)) {
       setError("Choisis une date valide.");
       dateInput.current?.focus();
       return;
@@ -45,7 +51,7 @@ export function SessionInfoForm({
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <SheetHeader>
         <SheetTitle className="font-heading text-xl font-bold tracking-wide uppercase">
-          Modifier la séance
+          {title}
         </SheetTitle>
       </SheetHeader>
       <div className="flex flex-col gap-4 px-4">
@@ -64,32 +70,34 @@ export function SessionInfoForm({
             className="border-input h-12 text-base md:text-base"
           />
         </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="session-date">
-            Date <span className="text-muted-foreground font-normal">(obligatoire)</span>
-          </Label>
-          <Input
-            id="session-date"
-            ref={dateInput}
-            type="date"
-            aria-required="true"
-            value={date}
-            aria-invalid={error ? true : undefined}
-            aria-describedby="session-date-error"
-            onChange={(event) => {
-              setDate(event.target.value);
-              setError("");
-            }}
-            className="border-input h-12 text-base md:text-base"
-          />
-          <p
-            id="session-date-error"
-            role="alert"
-            className="text-destructive text-sm font-semibold empty:sr-only"
-          >
-            {error}
-          </p>
-        </div>
+        {showDate && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="session-date">
+              Date <span className="text-muted-foreground font-normal">(obligatoire)</span>
+            </Label>
+            <Input
+              id="session-date"
+              ref={dateInput}
+              type="date"
+              aria-required="true"
+              value={date}
+              aria-invalid={error ? true : undefined}
+              aria-describedby="session-date-error"
+              onChange={(event) => {
+                setDate(event.target.value);
+                setError("");
+              }}
+              className="border-input h-12 text-base md:text-base"
+            />
+            <p
+              id="session-date-error"
+              role="alert"
+              className="text-destructive text-sm font-semibold empty:sr-only"
+            >
+              {error}
+            </p>
+          </div>
+        )}
       </div>
       <SheetFooter className="grid grid-cols-2">
         <SheetClose render={<Button type="button" variant="outline" className="h-12 text-base" />}>

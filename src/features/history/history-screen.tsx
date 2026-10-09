@@ -12,9 +12,12 @@ import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
 type Loaded =
   { status: "loading" } | { status: "error" } | { status: "ready"; workouts: Workout[] };
 
-/** Les séances vides (ouvertes puis vidées) n'ont rien à raconter dans l'historique. */
+/**
+ * Les séances vides (ouvertes puis vidées) n'ont rien à raconter dans l'historique, et les modèles
+ * n'y figurent pas : ils ont leur propre liste (ADR 0027).
+ */
 export function historyEntries(workouts: readonly Workout[]): Workout[] {
-  return workouts.filter((workout) => workout.items.length > 0);
+  return workouts.filter((workout) => workout.items.length > 0 && !workout.template);
 }
 
 function summary(workout: Workout): string {

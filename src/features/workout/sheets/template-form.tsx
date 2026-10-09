@@ -1,0 +1,117 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+
+interface TemplateFormProps {
+  /** Nom proposé : celui de la séance, sinon vide. */
+  defaultName: string;
+  /** Après l'enregistrement : le nom du modèle créé, `null` avant. */
+  savedName: string | null;
+  /** Échec de l'écriture sur l'appareil. */
+  failed: boolean;
+  onSubmit: (name: string) => void;
+}
+
+/**
+ * Enregistre la structure de la séance comme modèle (ADR 0027). Le résultat reste dans la feuille,
+ * annoncé et avec le lien vers la liste : le focus ne se perd pas sur un bouton qui disparaît.
+ */
+export function TemplateForm({ defaultName, savedName, failed, onSubmit }: TemplateFormProps) {
+  const [name, setName] = useState(defaultName);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const result = useRef<HTMLParagraphElement>(null);
+  useEffect(() => nameInput.current?.focus(), []);
+  useEffect(() => {
+    if (savedName !== null) result.current?.focus();
+  }, [savedName]);
+
+  if (savedName !== null) {
+    return (
+      <div className="flex flex-col gap-4">
+        <SheetHeader>
+          <SheetTitle className="font-heading text-xl font-bold tracking-wide uppercase">
+            Modèle enregistré
+          </SheetTitle>
+        </SheetHeader>
+        <div className="flex flex-col gap-3 px-4">
+          <p ref={result} tabIndex={-1} role="status" className="font-semibold outline-none">
+            {savedName ? `« ${savedName} » est enregistré.` : "Le modèle est enregistré."}
+          </p>
+          <Link
+            href="/modeles"
+            className="bg-primary text-primary-foreground inline-flex h-12 items-center justify-center rounded-xl font-semibold"
+          >
+            Voir les modèles
+          </Link>
+        </div>
+        <SheetFooter>
+          <SheetClose render={<Button variant="outline" className="h-12 text-base" />}>
+            Fermer
+          </SheetClose>
+        </SheetFooter>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(name);
+      }}
+      className="flex flex-col gap-4"
+    >
+      <SheetHeader>
+        <SheetTitle className="font-heading text-xl font-bold tracking-wide uppercase">
+          Enregistrer comme modèle
+        </SheetTitle>
+      </SheetHeader>
+      <div className="flex flex-col gap-3 px-4">
+        <p className="text-muted-foreground text-sm">
+          Seuls les exercices, leur ordre, les séries, les charges et les réglages sont gardés : les
+          séries validées et les notes ne le sont pas.
+        </p>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="template-name">
+            Nom du modèle <span className="text-muted-foreground font-normal">(facultatif)</span>
+          </Label>
+          <Input
+            id="template-name"
+            ref={nameInput}
+            value={name}
+            maxLength={60}
+            autoComplete="off"
+            placeholder="Ex. Haut du corps A"
+            aria-describedby={failed ? "template-error" : undefined}
+            aria-invalid={failed ? true : undefined}
+            onChange={(event) => setName(event.target.value)}
+            className="border-input h-12 text-base md:text-base"
+          />
+        </div>
+        <p
+          id="template-error"
+          role="alert"
+          className="text-destructive text-sm font-semibold empty:hidden"
+        >
+          {failed ? "Le modèle n'a pas pu être enregistré sur cet appareil." : ""}
+        </p>
+      </div>
+      <SheetFooter className="grid grid-cols-2">
+        <SheetClose render={<Button type="button" variant="outline" className="h-12 text-base" />}>
+          Annuler
+        </SheetClose>
+        <Button
+          type="submit"
+          className="bg-primary text-primary-foreground h-12 text-base font-semibold"
+        >
+          Enregistrer
+        </Button>
+      </SheetFooter>
+    </form>
+  );
+}

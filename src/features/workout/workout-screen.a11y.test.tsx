@@ -158,6 +158,21 @@ describe("WorkoutScreen (accessibilité)", () => {
     );
   });
 
+  it("enregistrer comme modèle : formulaire puis résultat sans violation, focus sur l'annonce", async () => {
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
+    await user.click(await screen.findByRole("button", { name: /Enregistrer comme modèle/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await a11yViolations(dialog)).toEqual([]);
+    expect(within(dialog).getByLabelText(/Nom du modèle/)).toHaveFocus();
+    await user.type(within(dialog).getByLabelText(/Nom du modèle/), "Jambes A");
+    await user.keyboard("{Enter}");
+    const status = await within(dialog).findByRole("status");
+    expect(status).toHaveTextContent("« Jambes A » est enregistré.");
+    await waitFor(() => expect(status).toHaveFocus());
+    expect(await a11yViolations(dialog)).toEqual([]);
+  });
+
   it("bandeau du chrono : sans violation, entre l'en-tête et la séance, utilisable au clavier", async () => {
     const { container, user } = await renderLoaded();
     await user.click(screen.getByRole("button", { name: "Lancer la pause" }));

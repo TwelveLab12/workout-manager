@@ -48,6 +48,11 @@ describe("buildCatalog", () => {
     ]);
   });
 
+  it("ignore les modèles : rien n'y a été fait", () => {
+    const model: Workout = { ...workout("2026-10-07", [ex("Curl")]), template: true };
+    expect(buildCatalog([model])).toEqual([]);
+  });
+
   it("ignore les pauses", () => {
     const rest = createRest({ id: crypto.randomUUID(), now: T, durationSec: 60 });
     expect(buildCatalog([workout("2026-10-07", [ex("A"), rest, ex("B")])])).toHaveLength(2);
