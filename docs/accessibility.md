@@ -98,6 +98,15 @@ Passer le HTML rendu d'une page dans le validateur du W3C (RGAA 8.2).
 - Le focus réel, l'usage au lecteur d'écran, l'usage tactile sur mobile.
 - La pertinence des textes : intitulés de liens, alternatives, titres de pages.
 
+## Exceptions assumées
+
+- **Sortie du mode plein écran (#106)** : à la fermeture (Échap ou « Quitter »), le focus ne revient
+  pas au bouton « Mode série par série » mais va sur le bouton « Valider » de la première série non
+  validée (la dernière si tout est validé), qui fait défiler la page jusqu'à elle ; la série est
+  annoncée dans la région `status`. C'est un choix de produit (reprendre la séance là où l'on en est),
+  voulu et annoncé. Le bouton d'ouverture reste dans le flux, atteignable en tabulant. À réécouter au
+  lecteur d'écran : la phrase est-elle dite une seule fois, sans être coupée par le nom du bouton ?
+
 ## Écarts ouverts
 
 _Aucun pour l'instant._ Chaque défaut trouvé à la main devient une issue (type + label
