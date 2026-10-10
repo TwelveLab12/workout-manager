@@ -359,3 +359,48 @@ variables `{{ .ConfirmationURL }}` et `{{ .Email }}` sont celles de Supabase) : 
 **Vérifier** : demander un lien depuis « Mot de passe oublié ? » avec sa propre adresse, l'ouvrir, choisir un
 nouveau mot de passe, se déconnecter puis se reconnecter avec. Ouvrir ensuite le même lien une seconde
 fois : la page doit dire qu'il a expiré ou déjà été utilisé.
+
+## Connexion avec Google
+
+Le bouton « Continuer avec Google » de la page Compte passe par Supabase Auth (ADR 0029). Aucun secret
+n'entre dans le dépôt : l'ID et le secret du client Google ne vivent que dans Google Cloud et dans le tableau
+de bord Supabase. Un compte Google personnel suffit.
+
+### Mise en place (une fois)
+
+1. **Google Cloud** : créer un projet, puis l'écran de consentement OAuth en type « Externe », avec les seules
+   portées `openid`, `email` et `profile` (non sensibles : aucune vérification demandée à Google). En mode
+   « Test », seuls les comptes ajoutés comme utilisateurs test peuvent se connecter ; passer l'app « En
+   production » pour ouvrir la connexion à d'autres personnes.
+2. **Google Cloud** : créer un identifiant OAuth de type « Application Web », sans origine JavaScript, avec
+   pour seule URI de redirection autorisée `https://<réf-du-projet>.supabase.co/auth/v1/callback`
+   (affichée dans Supabase, Authentication › Providers › Google › Callback URL).
+3. **Supabase** (Authentication › Providers › Google) : activer le fournisseur, y coller l'ID et le secret du
+   client. Laisser « Skip nonce checks » et « Allow users without an email » désactivés.
+4. **Supabase** (Authentication › URL Configuration) : la Site URL est l'adresse de production ; les
+   Redirect URLs sont celle de production avec `/**`, `http://localhost:3000/**` et les previews Vercel
+   (`https://*-<équipe>.vercel.app/**`). L'app demande le retour sur `/compte`.
+
+### Réconciliation des comptes par e-mail
+
+Supabase relie par défaut une connexion Google à un compte existant qui a **la même adresse e-mail vérifiée**
+(« automatic linking ») : on retrouve le même compte et ses séances, dans les deux sens. Une adresse non
+vérifiée n'est jamais liée (risque de prise de contrôle d'un compte). Le réglage « Allow manual linking »
+n'est pas utilisé.
+
+### Essai à la main (sur une preview ou en production)
+
+À refaire quand on touche à l'authentification, avec un compte de test :
+
+1. **Lien magique puis Google** : se connecter par lien magique avec `adresse@gmail.com`, saisir une séance et
+   laisser la synchro se faire ; se déconnecter ; « Continuer avec Google » avec **le même** compte Google.
+   Attendu : le même compte (mêmes séances, mêmes données dans Supabase › Users : une seule ligne, deux
+   identités).
+2. **Google puis lien magique** : sur un compte neuf, se connecter avec Google ; se déconnecter ; demander un
+   lien magique pour la même adresse. Attendu : toujours un seul utilisateur.
+3. **Mot de passe** : un compte créé avec Google n'a pas de mot de passe ; la page Compte propose d'en définir
+   un, après quoi les deux façons de se connecter marchent.
+4. **Échec** : refuser l'accès sur l'écran de Google (ou annuler) : on revient sur `/compte`, déconnecté, avec
+   « La connexion avec Google n'a pas abouti ».
+5. **Application installée (PWA) sur téléphone** : vérifier que le retour de Google ramène bien dans
+   l'application, ou dans un onglet du navigateur, et que la session y est ouverte dans les deux cas.
