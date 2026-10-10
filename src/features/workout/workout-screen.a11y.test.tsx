@@ -178,7 +178,7 @@ describe("WorkoutScreen (accessibilité)", () => {
     await user.click(screen.getByRole("button", { name: "Mode série par série" }));
     const dialog = await screen.findByRole("dialog");
     expect(await a11yViolations(dialog)).toEqual([]);
-    const next = within(dialog).getByRole("button", { name: /Suivante/ });
+    const next = within(dialog).getByRole("button", { name: "Série suivante" });
     next.focus();
     await user.keyboard("{Enter}");
     // Le bouton garde le focus à chaque étape, même arrivé en bout de liste (aria-disabled).
@@ -193,7 +193,7 @@ describe("WorkoutScreen (accessibilité)", () => {
     const { user } = await renderLoaded();
     await user.click(screen.getByRole("button", { name: "Mode série par série" }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: /Suivante/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Série suivante" }));
     const rest = within(dialog).getByRole("group", { name: "Repos avant l'exercice suivant" });
     expect(await a11yViolations(dialog)).toEqual([]);
     const toggle = within(rest).getByRole("button", {

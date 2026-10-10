@@ -163,9 +163,6 @@ export function FullscreenSession({
     go(index + (dx < 0 ? 1 : -1));
   }
 
-  const nav =
-    "border-border bg-card hover:bg-secondary inline-flex min-h-14 flex-1 items-center justify-center rounded-xl border px-3 text-base font-semibold aria-disabled:opacity-50";
-
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
       <SheetContent
@@ -237,53 +234,91 @@ export function FullscreenSession({
             </p>
           )}
 
-          <div className="flex gap-2">
-            <button
-              type="button"
-              aria-disabled={index === 0}
-              onClick={() => go(index - 1)}
-              className={nav}
-            >
-              <span aria-hidden="true">← </span>Précédente
-            </button>
-            <button
-              type="button"
-              aria-disabled={index >= total - 1}
-              onClick={() => go(index + 1)}
-              className={nav}
-            >
-              Suivante<span aria-hidden="true"> →</span>
-            </button>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
+          {/* Une seule rangée d'icônes : premier exercice, série précédente, série suivante, dernier
+              exercice. Les noms sont constants ; `aria-disabled` aux bornes garde le focus en place. */}
+          <div className="grid grid-cols-4 gap-2">
+            <NavButton
+              label="Premier exercice"
               onClick={() => {
                 const target = firstSetOfExercise(exercises, positions, 0);
                 const name = positions[target]?.exercise.exercise.name ?? "";
                 go(target, `Premier exercice, ${name}`);
                 if (target === index) setAnnouncement(`Déjà sur le premier exercice, ${name}`);
               }}
-              className={cn(nav, "min-h-12 text-sm")}
             >
-              Premier exercice
-            </button>
-            <button
-              type="button"
+              <path d="M6 5v14M19 6v12l-9-6z" />
+            </NavButton>
+            <NavButton
+              label="Série précédente"
+              disabled={index === 0}
+              onClick={() => go(index - 1)}
+            >
+              <path d="m15 6-6 6 6 6" />
+            </NavButton>
+            <NavButton
+              label="Série suivante"
+              disabled={index >= total - 1}
+              onClick={() => go(index + 1)}
+            >
+              <path d="m9 6 6 6-6 6" />
+            </NavButton>
+            <NavButton
+              label="Dernier exercice"
               onClick={() => {
                 const target = firstSetOfExercise(exercises, positions, -1);
                 const name = positions[target]?.exercise.exercise.name ?? "";
                 go(target, `Dernier exercice, ${name}`);
                 if (target === index) setAnnouncement(`Déjà sur le dernier exercice, ${name}`);
               }}
-              className={cn(nav, "min-h-12 text-sm")}
             >
-              Dernier exercice
-            </button>
+              <path d="M18 5v14M5 6v12l9-6z" />
+            </NavButton>
           </div>
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/**
+ * Un bouton icône de la navigation (≥ 44 px). L'icône est décorative : le nom accessible est le
+ * `aria-label`, constant. Aux bornes, `aria-disabled` plutôt que `disabled` : le focus ne se perd pas.
+ */
+function NavButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+  /** Tracé SVG de l'icône (24 × 24). */
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-disabled={disabled}
+      onClick={() => !disabled && onClick()}
+      className="border-input bg-card hover:bg-secondary grid min-h-14 place-items-center rounded-xl border aria-disabled:opacity-50"
+    >
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {children}
+      </svg>
+    </button>
   );
 }
 

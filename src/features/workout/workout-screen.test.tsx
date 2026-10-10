@@ -1034,8 +1034,8 @@ describe("mode série par série", () => {
       expect(within(dialog).getByRole("heading", { name: "Série 1 / 3" })).toHaveFocus(),
     );
     expect(within(dialog).getByRole("heading", { level: 3, name: "Squat" })).toBeInTheDocument();
-    const previous = within(dialog).getByRole("button", { name: /Précédente/ });
-    const next = within(dialog).getByRole("button", { name: /Suivante/ });
+    const previous = within(dialog).getByRole("button", { name: "Série précédente" });
+    const next = within(dialog).getByRole("button", { name: "Série suivante" });
     expect(previous).toHaveAttribute("aria-disabled", "true");
 
     await user.click(next);
@@ -1053,6 +1053,21 @@ describe("mode série par série", () => {
     ).toBe(true);
     await user.click(previous);
     expect(within(dialog).getByRole("heading", { name: "Série 2 / 3" })).toBeInTheDocument();
+  });
+
+  it("range les 4 boutons de navigation en icônes, noms constants, dans l'ordre visuel", async () => {
+    const { dialog } = await open();
+    const names = ["Premier exercice", "Série précédente", "Série suivante", "Dernier exercice"];
+    const buttons = names.map((name) => within(dialog).getByRole("button", { name }));
+    // Une seule rangée : mêmes parents, dans cet ordre dans le DOM.
+    expect(new Set(buttons.map((b) => b.parentElement)).size).toBe(1);
+    const row = Array.from(buttons[0]!.parentElement!.children);
+    expect(buttons.map((b) => row.indexOf(b))).toEqual([0, 1, 2, 3]);
+    for (const button of buttons) {
+      // Icône seule et décorative : ni texte visible, ni libellé qui change.
+      expect(button).toHaveTextContent("");
+      expect(button.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    }
   });
 
   it("saute au premier et au dernier exercice", async () => {
@@ -1090,7 +1105,7 @@ describe("mode série par série", () => {
       within(dialog).queryByRole("group", { name: "Repos avant l'exercice suivant" });
     // Pas sur la première série, ni sur le dernier exercice (aucune pause ne le suit).
     expect(betweenRest()).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Suivante" }));
+    await user.click(within(dialog).getByRole("button", { name: "Série suivante" }));
     const rest = betweenRest();
     expect(rest).toBeInTheDocument();
     expect(rest).toHaveTextContent("2:00");
@@ -1110,13 +1125,13 @@ describe("mode série par série", () => {
     await waitFor(() => expect(toggle).toHaveFocus());
     expect(toggle).toHaveAttribute("aria-pressed", "false");
 
-    await user.click(within(dialog).getByRole("button", { name: "Suivante" }));
+    await user.click(within(dialog).getByRole("button", { name: "Série suivante" }));
     expect(betweenRest()).not.toBeInTheDocument();
   });
 
   it("valider la dernière série dans le plein écran lance ce repos, visible aussitôt", async () => {
     const { user, dialog } = await open();
-    await user.click(within(dialog).getByRole("button", { name: "Suivante" }));
+    await user.click(within(dialog).getByRole("button", { name: "Série suivante" }));
     await user.click(within(dialog).getByRole("button", { name: "Valider la série 2 de Squat" }));
     const rest = within(dialog).getByRole("group", { name: "Repos avant l'exercice suivant" });
     await waitFor(() => expect(rest).toHaveTextContent("En cours"));
