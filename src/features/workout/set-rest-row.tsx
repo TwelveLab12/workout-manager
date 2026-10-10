@@ -3,9 +3,15 @@ import { cn } from "cn";
 import { formatClock } from "@/lib/format";
 
 interface SetRestRowProps {
+  /** Identifiant du chrono : celui de la série, ou de la pause entre exercices (`RestItem`). */
   setId: string;
   /** Numéro (à partir de 1) de la série après laquelle on se repose. */
   setNumber: number;
+  /**
+   * Pour la pause entre exercices : complète les noms (« avant l'exercice suivant ») à la place
+   * de « après la série n ».
+   */
+  where?: string;
   durationSec: number;
   running: boolean;
   paused: boolean;
@@ -25,6 +31,7 @@ interface SetRestRowProps {
 export function SetRestRow({
   setId,
   setNumber,
+  where = `après la série ${setNumber}`,
   durationSec,
   running,
   paused,
@@ -42,7 +49,7 @@ export function SetRestRow({
   return (
     <div
       role="group"
-      aria-label={`Repos après la série ${setNumber}`}
+      aria-label={`Repos ${where}`}
       className={cn(
         "flex items-center gap-2 rounded-xl border py-1 pr-1 pl-3",
         idle ? "border-border bg-card" : "border-primary bg-accent",
@@ -68,7 +75,7 @@ export function SetRestRow({
         ref={toggleButton}
         onClick={toggle}
         aria-pressed={ticking}
-        aria-label={`Chrono du repos après la série ${setNumber}`}
+        aria-label={`Chrono du repos ${where}`}
         data-focus={`set-rest:${setId}`}
         className="bg-primary text-primary-foreground grid size-11 place-items-center rounded-full"
       >
@@ -81,7 +88,7 @@ export function SetRestRow({
           toggleButton.current?.focus();
         }}
         disabled={idle}
-        aria-label={`Réinitialiser le repos après la série ${setNumber}`}
+        aria-label={`Réinitialiser le repos ${where}`}
         className="border-input bg-card text-foreground enabled:hover:bg-secondary grid size-11 place-items-center rounded-full border disabled:opacity-50"
       >
         <ResetIcon />

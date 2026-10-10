@@ -834,7 +834,7 @@ function WorkoutSession({
         announcement={announcement}
         onClose={() => setFullscreen(false)}
         getReturnFocus={() => findFocusTarget(["fullscreen"])}
-        exercises={workout.items.filter((item): item is ExerciseItem => item.type === "exercise")}
+        items={workout.items}
         onChangeSet={changeSet}
         timer={{
           runningId: timer.runningId,

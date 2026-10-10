@@ -1084,6 +1084,47 @@ describe("mode série par série", () => {
     expect(await within(dialog).findByRole("heading", { name: "Série 1 / 3" })).toBeInTheDocument();
   });
 
+  it("affiche le repos entre exercices sous la dernière série, à lancer sans quitter le mode", async () => {
+    const { user, dialog } = await open();
+    const betweenRest = () =>
+      within(dialog).queryByRole("group", { name: "Repos avant l'exercice suivant" });
+    // Pas sur la première série, ni sur le dernier exercice (aucune pause ne le suit).
+    expect(betweenRest()).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Suivante" }));
+    const rest = betweenRest();
+    expect(rest).toBeInTheDocument();
+    expect(rest).toHaveTextContent("2:00");
+    const toggle = within(rest!).getByRole("button", {
+      name: "Chrono du repos avant l'exercice suivant",
+    });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+    // Lancé depuis le plein écran : bandeau dans le dialogue et annonce relayée.
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    const banner = within(dialog).getByRole("region", { name: "Chrono de repos" });
+    expect(within(banner).getByRole("timer")).toHaveTextContent("2:00");
+
+    // « Arrêter » disparaît avec le bandeau : le focus passe au chrono de ce repos.
+    await user.click(within(banner).getByRole("button", { name: /^Arrêter/ }));
+    await waitFor(() => expect(toggle).toHaveFocus());
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(within(dialog).getByRole("button", { name: "Suivante" }));
+    expect(betweenRest()).not.toBeInTheDocument();
+  });
+
+  it("valider la dernière série dans le plein écran lance ce repos, visible aussitôt", async () => {
+    const { user, dialog } = await open();
+    await user.click(within(dialog).getByRole("button", { name: "Suivante" }));
+    await user.click(within(dialog).getByRole("button", { name: "Valider la série 2 de Squat" }));
+    const rest = within(dialog).getByRole("group", { name: "Repos avant l'exercice suivant" });
+    await waitFor(() => expect(rest).toHaveTextContent("En cours"));
+    expect(
+      within(rest).getByRole("button", { name: "Chrono du repos avant l'exercice suivant" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("annonce le chrono dans le dialogue et rend le focus à l'arrêt", async () => {
     const squat = createExercise({
       id: crypto.randomUUID(),
