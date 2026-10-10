@@ -440,6 +440,53 @@ describe("exercices et pauses", () => {
     expect(screen.queryByRole("group", { name: "Repos après la série 2" })).not.toBeInTheDocument();
   });
 
+  it("valider la dernière série lance la pause entre exercices qui suit, la dévalider l'arrête", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+
+    // Une série du milieu, sans pause réglée : rien ne démarre.
+    await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
+    expect(screen.queryByRole("region", { name: "Chrono de repos" })).not.toBeInTheDocument();
+
+    // La dernière série lance la pause de 2:00 placée entre Squat et Tirage.
+    await user.click(screen.getByRole("button", { name: "Valider la série 2 de Squat" }));
+    const banner = await screen.findByRole("region", { name: "Chrono de repos" });
+    expect(within(banner).getByRole("timer")).toHaveTextContent("2:00");
+    expect(screen.getByRole("button", { name: /^Stop/ })).toBeInTheDocument();
+    expect(await screen.findByText("Pause de 2:00 lancée")).toBeInTheDocument();
+
+    // La dévalider coupe ce chrono.
+    await user.click(screen.getByRole("button", { name: "Valider la série 2 de Squat" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Chrono de repos" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("ne lance rien après la dernière série du dernier exercice, ni sans pause entre exercices", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Tirage" });
+    await user.click(screen.getByRole("button", { name: "Valider la série 1 de Tirage" }));
+    expect(screen.queryByRole("region", { name: "Chrono de repos" })).not.toBeInTheDocument();
+  });
+
+  it("valider la dernière série ne relance pas un chrono déjà actif", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    // Un chrono tourne déjà : celui de la pause entre exercices, lancé à la main.
+    await user.click(screen.getByRole("button", { name: "Lancer la pause" }));
+    const banner = await screen.findByRole("region", { name: "Chrono de repos" });
+    await user.click(within(banner).getByRole("button", { name: /Pause du chrono/ }));
+    expect(within(banner).getByText("En pause")).toBeInTheDocument();
+
+    // Valider la dernière série cible la même pause : le chrono en pause reste en pause.
+    await user.click(screen.getByRole("button", { name: "Valider la série 2 de Squat" }));
+    expect(within(banner).getByText("En pause")).toBeInTheDocument();
+    expect(screen.queryByText("Pause de 2:00 lancée")).not.toBeInTheDocument();
+  });
+
   it("valider une autre série ne relance pas le chrono déjà en route", async () => {
     await seedToday();
     const user = await renderToday();

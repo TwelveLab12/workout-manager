@@ -26,7 +26,7 @@ import {
 } from "@/domain/operations";
 import { restSlots } from "@/domain/rest-slots";
 import { countItemsSets } from "@/domain/set-count";
-import { restAfterSet } from "@/domain/set-rest";
+import { restAfterExercise, restAfterSet } from "@/domain/set-rest";
 import { weightStepOf } from "@/domain/weight-step";
 import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
 import { formatClock, formatLongDate } from "@/lib/format";
@@ -284,22 +284,34 @@ function WorkoutSession({
     apply((w) => removeSet(w, exerciseId, setId, isoNow()), "Série supprimée");
   }
 
-  /** Valider une série lance sa pause si aucune ne court déjà (ADR 0014) ; la dévalider coupe celle qui tourne. */
+  /**
+   * Valider une série lance sa pause si aucune ne court déjà (ADR 0014) ; la dernière série lance
+   * la pause entre exercices qui suit l'exercice, s'il y en a une (ADR 0028). La dévalider coupe le
+   * chrono qui tourne pour elle.
+   */
   function changeSet(
     exercise: ExerciseItem,
     setId: string,
     patch: Partial<Omit<WorkoutSet, "id">>,
   ) {
     apply((w) => updateSet(w, exercise.id, setId, patch, isoNow()));
+    const index = exercise.sets.findIndex((set) => set.id === setId);
+    const betweenExercises =
+      index === exercise.sets.length - 1
+        ? restAfterExercise(workout.items, exercise.id)
+        : undefined;
+    const seconds = restAfterSet(exercise, index);
+    const target =
+      seconds > 0
+        ? { id: setId, seconds }
+        : betweenExercises
+          ? { id: betweenExercises.id, seconds: betweenExercises.durationSec }
+          : undefined;
     if (patch.done === true) {
-      const seconds = restAfterSet(
-        exercise,
-        exercise.sets.findIndex((set) => set.id === setId),
-      );
-      if (seconds > 0 && timer.startIfIdle(setId, seconds)) {
-        announce(`Pause de ${formatClock(seconds)} lancée`);
+      if (target && timer.startIfIdle(target.id, target.seconds)) {
+        announce(`Pause de ${formatClock(target.seconds)} lancée`);
       }
-    } else if (patch.done === false && timer.runningId === setId) {
+    } else if (patch.done === false && target && timer.runningId === target.id) {
       timer.stop();
     }
   }
