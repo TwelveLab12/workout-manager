@@ -1,5 +1,5 @@
 import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 // Vitest globals are off (see vitest.config.ts) so Testing Library can't auto-detect `afterEach`;
@@ -7,3 +7,8 @@ import "@testing-library/jest-dom/vitest";
 afterEach(() => {
   cleanup();
 });
+
+// jsdom n'implémente pas `scrollIntoView` : sans ce stub, un défilement demandé par l'application
+// (retour du plein écran, #106) lèverait une erreur non gérée. Les tests qui en ont besoin l'espionnent.
+// Certains fichiers de test tournent sous Node, sans DOM : le stub n'y a pas lieu d'être.
+if (typeof Element !== "undefined") Element.prototype.scrollIntoView = vi.fn();

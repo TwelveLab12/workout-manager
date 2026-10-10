@@ -179,6 +179,7 @@ export function SetRow({
               type="button"
               aria-pressed={set.done}
               aria-label={`Valider la ${where}`}
+              data-focus={`validate:${set.id}`}
               onClick={() => onChange({ done: !set.done })}
               className={cn(
                 "mt-0.5 grid size-11 place-items-center justify-self-end rounded-[10px] border-2 text-lg",

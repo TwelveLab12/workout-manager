@@ -35,7 +35,7 @@ import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository"
 import { usePreferences } from "@/features/preferences/use-preferences";
 import { BottomBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
-import { FullscreenSession } from "./fullscreen-session";
+import { firstUnvalidatedSet, flattenSets, FullscreenSession } from "./fullscreen-session";
 import { buildCatalog, type CatalogEntry } from "./exercise-catalog";
 import { RestRow } from "./rest-row";
 import { SessionHeader } from "./session-header";
@@ -70,6 +70,19 @@ type SheetState =
 
 const uuid = () => crypto.randomUUID();
 const isoNow = () => new Date().toISOString();
+
+/**
+ * Le retour de focus d'un dialogue ne fait pas défiler la page (le focus se pose sans défilement,
+ * puis le verrou de défilement du dialogue se relâche) : on amène l'élément à l'écran une fois le
+ * dialogue refermé. Doux seulement sans `prefers-reduced-motion: reduce`.
+ */
+function revealAfterClose(element: HTMLElement) {
+  const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  window.setTimeout(
+    () => element.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" }),
+    0,
+  );
+}
 
 function scrollToEnd() {
   const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -343,6 +356,21 @@ function WorkoutSession({
     apply((w) => reopenWorkout(w, isoNow()));
     announce("Séance reprise");
     moveFocusTo(["finish"]);
+  }
+
+  /** La série où mène un changement de mode : première non validée, sinon la dernière (#106). */
+  const setPositions = flattenSets(
+    workout.items.filter((item): item is ExerciseItem => item.type === "exercise"),
+  );
+  const targetSet = setPositions[firstUnvalidatedSet(setPositions)];
+
+  function announceTarget() {
+    if (!targetSet) return;
+    announce(
+      `Série ${targetSet.rank + 1} de ${targetSet.exercise.exercise.name}, ${
+        targetSet.set.done ? "dernière série" : "première non validée"
+      }`,
+    );
   }
 
   /** Enregistre la structure de la séance comme modèle (ADR 0027), sans toucher à la séance. */
@@ -832,8 +860,20 @@ function WorkoutSession({
       <FullscreenSession
         open={fullscreen}
         announcement={announcement}
-        onClose={() => setFullscreen(false)}
-        getReturnFocus={() => findFocusTarget(["fullscreen"])}
+        onClose={() => {
+          setFullscreen(false);
+          announceTarget();
+        }}
+        getReturnFocus={() => {
+          // En sortant, on amène à la première série non validée (sinon la dernière) : son bouton
+          // « Valider » prend le focus et la page défile jusqu'à elle ; à défaut, le bouton d'ouverture.
+          const target = findFocusTarget([
+            ...(targetSet ? [`validate:${targetSet.set.id}`] : []),
+            "fullscreen",
+          ]);
+          if (target) revealAfterClose(target);
+          return target;
+        }}
         items={workout.items}
         onChangeSet={changeSet}
         timer={{

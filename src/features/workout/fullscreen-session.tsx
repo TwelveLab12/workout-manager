@@ -29,6 +29,15 @@ export function flattenSets(exercises: readonly ExerciseItem[]): Position[] {
   );
 }
 
+/**
+ * Où amener l'utilisateur en changeant de mode (#106) : la première série non validée, sinon la
+ * dernière (tout est validé). 0 sans série.
+ */
+export function firstUnvalidatedSet(positions: readonly Pick<Position, "set">[]): number {
+  const index = positions.findIndex((position) => !position.set.done);
+  return index >= 0 ? index : Math.max(0, positions.length - 1);
+}
+
 /** Position de la première série de l'exercice à l'indice `exerciseIndex` (borné), dans `positions`. */
 export function firstSetOfExercise(
   exercises: readonly ExerciseItem[],
@@ -105,12 +114,13 @@ export function FullscreenSession({
   const index = Math.min(requested, Math.max(0, total - 1));
   const current = positions[index];
 
-  // Chaque ouverture repart de la première série (ajustement pendant le rendu, pas dans un effet).
+  // Chaque ouverture démarre sur la première série non validée, sinon la dernière (ajustement
+  // pendant le rendu, pas dans un effet).
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setIndex(0);
+      setIndex(firstUnvalidatedSet(positions));
       setAnnouncement("");
     }
   }

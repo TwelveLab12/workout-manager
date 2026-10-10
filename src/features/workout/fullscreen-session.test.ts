@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createExercise, createSet } from "@/domain/operations";
-import { firstSetOfExercise, flattenSets } from "./fullscreen-session";
+import { firstSetOfExercise, firstUnvalidatedSet, flattenSets } from "./fullscreen-session";
 
 const T = "2026-10-07T12:00:00.000Z";
 const exercise = (name: string, sets: number) =>
@@ -33,5 +33,30 @@ describe("firstSetOfExercise", () => {
 
   it("retombe sur 0 quand il n'y a aucune série", () => {
     expect(firstSetOfExercise([exercise("A", 0)], [], 0)).toBe(0);
+  });
+});
+
+describe("firstUnvalidatedSet", () => {
+  const withDone = (...done: boolean[]) =>
+    flattenSets([
+      createExercise({
+        id: "A",
+        now: T,
+        exercise: { name: "A" },
+        sets: done.map((value, i) => createSet(`s${i}`, { done: value })),
+      }),
+    ]);
+
+  it("vise la première série non validée, même si des suivantes le sont", () => {
+    expect(firstUnvalidatedSet(withDone(true, false, true, false))).toBe(1);
+    expect(firstUnvalidatedSet(withDone(false, true))).toBe(0);
+  });
+
+  it("vise la dernière série quand tout est validé", () => {
+    expect(firstUnvalidatedSet(withDone(true, true, true))).toBe(2);
+  });
+
+  it("retombe sur 0 sans série", () => {
+    expect(firstUnvalidatedSet([])).toBe(0);
   });
 });
