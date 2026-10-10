@@ -49,6 +49,12 @@ export class FakeAuthService implements AuthService {
     return Promise.resolve();
   }
 
+  signInWithGoogle() {
+    this.calls.push("signInWithGoogle");
+    this.maybeFail();
+    return Promise.resolve();
+  }
+
   signInWithPassword(email: string, password: string) {
     this.calls.push(`signInWithPassword:${email}`);
     this.maybeFail();

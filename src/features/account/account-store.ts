@@ -20,7 +20,7 @@ export type AccountState =
   | {
       status: "signed-out";
       /** Le lien ouvert pour arriver ici ne marche plus : à dire une fois. */
-      notice?: "link-expired";
+      notice?: "link-expired" | "sign-in-failed";
     }
   /** Connecté, mais l'appareil contient des séances : rien ne part avant l'accord. */
   | {
@@ -61,8 +61,8 @@ export class AccountStore {
   private currentUser: AuthUser | null = null;
   /** Arrivé par un lien de réinitialisation et pas encore de nouveau mot de passe. */
   private recovery = false;
-  /** Le lien ouvert ne marche plus ; consommé par le premier état « déconnecté ». */
-  private linkExpired = false;
+  /** Ce que l'adresse d'arrivée a signalé (lien expiré, échec de Google) ; consommé par le premier état « déconnecté ». */
+  private linkNotice: "link-expired" | "sign-in-failed" | null = null;
   /** Invalide une résolution de session en cours quand une plus récente arrive. */
   private generation = 0;
 
@@ -91,7 +91,8 @@ export class AccountStore {
     let stopped = false;
     const linkResult = auth.takeLinkResult();
     this.recovery = linkResult === "recovery";
-    this.linkExpired = linkResult === "link-expired";
+    this.linkNotice =
+      linkResult === "link-expired" || linkResult === "sign-in-failed" ? linkResult : null;
     const stopListening = auth.onChange((session) => {
       if (!stopped) void this.apply(session);
     });
@@ -117,8 +118,8 @@ export class AccountStore {
       this.currentUser = null;
       this.recovery = false;
       this.stopRuntime();
-      const notice = this.linkExpired ? ({ notice: "link-expired" } as const) : {};
-      this.linkExpired = false;
+      const notice = this.linkNotice ? ({ notice: this.linkNotice } as const) : {};
+      this.linkNotice = null;
       this.setState({ status: "signed-out", ...notice });
       return;
     }
@@ -183,6 +184,11 @@ export class AccountStore {
   /** Envoie un lien de connexion. Rien ne change tant que le lien n'est pas ouvert. */
   signInWithEmail = async (email: string): Promise<void> => {
     await this.requireAuth().signInWithEmail(email.trim());
+  };
+
+  /** Redirige vers Google ; la session qui en résulte arrive au retour, par l'abonnement. */
+  signInWithGoogle = async (): Promise<void> => {
+    await this.requireAuth().signInWithGoogle();
   };
 
   /** Connexion par adresse et mot de passe ; la session qui en résulte arrive par l'abonnement. */
