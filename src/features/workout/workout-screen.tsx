@@ -35,7 +35,7 @@ import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository"
 import { usePreferences } from "@/features/preferences/use-preferences";
 import { BottomBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
-import { FullscreenSession } from "./fullscreen-session";
+import { firstUnvalidatedSet, flattenSets, FullscreenSession } from "./fullscreen-session";
 import { buildCatalog, type CatalogEntry } from "./exercise-catalog";
 import { RestRow } from "./rest-row";
 import { SessionHeader } from "./session-header";
@@ -343,6 +343,21 @@ function WorkoutSession({
     apply((w) => reopenWorkout(w, isoNow()));
     announce("Séance reprise");
     moveFocusTo(["finish"]);
+  }
+
+  /** La série où mène un changement de mode : première non validée, sinon la dernière (#106). */
+  const setPositions = flattenSets(
+    workout.items.filter((item): item is ExerciseItem => item.type === "exercise"),
+  );
+  const targetSet = setPositions[firstUnvalidatedSet(setPositions)];
+
+  function announceTarget() {
+    if (!targetSet) return;
+    announce(
+      `Série ${targetSet.rank + 1} de ${targetSet.exercise.exercise.name}, ${
+        targetSet.set.done ? "dernière série" : "première non validée"
+      }`,
+    );
   }
 
   /** Enregistre la structure de la séance comme modèle (ADR 0027), sans toucher à la séance. */
@@ -832,8 +847,15 @@ function WorkoutSession({
       <FullscreenSession
         open={fullscreen}
         announcement={announcement}
-        onClose={() => setFullscreen(false)}
-        getReturnFocus={() => findFocusTarget(["fullscreen"])}
+        onClose={() => {
+          setFullscreen(false);
+          announceTarget();
+        }}
+        getReturnFocus={() =>
+          // En sortant, on amène à la première série non validée (sinon la dernière) : son bouton
+          // « Valider » prend le focus et fait défiler jusqu'à elle ; à défaut, le bouton d'ouverture.
+          findFocusTarget([...(targetSet ? [`validate:${targetSet.set.id}`] : []), "fullscreen"])
+        }
         items={workout.items}
         onChangeSet={changeSet}
         timer={{

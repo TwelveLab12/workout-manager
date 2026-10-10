@@ -1195,20 +1195,66 @@ describe("mode série par série", () => {
     });
   });
 
-  it("se quitte par le bouton ou Échap et rend le focus à son déclencheur", async () => {
+  it("se quitte par le bouton ou Échap, et amène à la première série non validée", async () => {
     const { user, dialog } = await open();
     await user.click(within(dialog).getByRole("button", { name: /Quitter/ }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    // Rien n'est validé : on arrive sur la première série de la séance, pas sur le bouton d'ouverture.
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Mode série par série" })).toHaveFocus(),
+      expect(screen.getByRole("button", { name: "Valider la série 1 de Squat" })).toHaveFocus(),
     );
     await user.click(screen.getByRole("button", { name: "Mode série par série" }));
     await screen.findByRole("dialog");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    // Rouvert, il repart de la première série.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Valider la série 1 de Squat" })).toHaveFocus(),
+    );
+  });
+
+  it("s'ouvre sur la première série non validée, sinon sur la dernière", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
     await user.click(screen.getByRole("button", { name: "Mode série par série" }));
-    expect(await screen.findByRole("heading", { name: "Série 1 / 3" })).toBeInTheDocument();
+    let dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Série 2 / 3" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { level: 3, name: "Squat" })).toBeInTheDocument();
+
+    // Tout est validé depuis le plein écran : à la sortie, on est sur la dernière série.
+    await user.click(within(dialog).getByRole("button", { name: "Valider la série 2 de Squat" }));
+    await user.click(within(dialog).getByRole("button", { name: "Dernier exercice" }));
+    await user.click(within(dialog).getByRole("button", { name: "Valider la série 1 de Tirage" }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Valider la série 1 de Tirage" })).toHaveFocus(),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Mode série par série" }));
+    dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Série 3 / 3" })).toBeInTheDocument();
+  });
+
+  it("annonce la série où l'on arrive en quittant le mode", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
+    await user.click(screen.getByRole("button", { name: "Mode série par série" }));
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("status")
+          .some((region) =>
+            /Série 2 de Squat, première non validée/.test(region.textContent ?? ""),
+          ),
+      ).toBe(true),
+    );
   });
 
   it("n'est proposé ni sans série, ni sur une séance terminée", async () => {

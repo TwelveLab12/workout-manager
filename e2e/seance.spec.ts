@@ -366,8 +366,15 @@ test("parcourt la séance série par série en plein écran, à 320 px, au gliss
 
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("button", { name: "Mode série par série" })).toBeFocused();
+  // En quittant, on est amené à la première série non validée (ici celle de Tirage horizontal).
+  await expect(
+    page.getByRole("button", { name: "Valider la série 1 de Tirage horizontal" }),
+  ).toBeFocused();
   await expect(page.getByRole("banner")).toContainText("1 série validée");
+
+  // À la réouverture, le mode démarre sur cette même série non validée.
+  await page.getByRole("button", { name: "Mode série par série" }).click();
+  await expect(page.getByRole("dialog", { name: "Série 2 / 2" })).toBeVisible();
 });
 
 test("la synthèse d'une séance se lit dans l'historique, à 320 px, sans ouvrir la séance", async ({
