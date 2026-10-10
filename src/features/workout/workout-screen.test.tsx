@@ -1237,6 +1237,23 @@ describe("mode série par série", () => {
     expect(within(dialog).getByRole("heading", { name: "Série 3 / 3" })).toBeInTheDocument();
   });
 
+  it("amène la série visée à l'écran en quittant le mode (défilement au centre)", async () => {
+    const scroll = vi.mocked(Element.prototype.scrollIntoView);
+    scroll.mockClear();
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
+    await user.click(screen.getByRole("button", { name: "Mode série par série" }));
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: "center" }));
+    // Le défilement vise le bouton « Valider » de la première série non validée.
+    const target = screen.getByRole("button", { name: "Valider la série 2 de Squat" });
+    expect(scroll.mock.contexts.at(-1)).toBe(target);
+  });
+
   it("annonce la série où l'on arrive en quittant le mode", async () => {
     await seedToday();
     const user = await renderToday();
