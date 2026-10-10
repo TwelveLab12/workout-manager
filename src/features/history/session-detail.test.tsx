@@ -122,6 +122,20 @@ describe("SessionDetail", () => {
     expect(stats).toEqual(["1 050 kg", "110 kg", "128,5 kg", "2 / 3"]);
   });
 
+  it("met « Ouvrir la séance » en tête du détail, avant la synthèse et les tableaux", () => {
+    render(<SessionDetail workout={sample()} />);
+    const link = screen.getByRole("link", { name: /Ouvrir la séance/ });
+    const firstStat = screen.getAllByRole("definition")[0]!;
+    const firstTable = screen.getAllByRole("table")[0]!;
+    // Même ordre dans le DOM et à l'écran (pas d'`order`) : le lien précède tout le reste.
+    expect(link.compareDocumentPosition(firstStat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      link.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(link.parentElement?.firstElementChild).toBe(link);
+    expect(link.className).toContain("min-h-12");
+  });
+
   it("n'a aucune violation détectable, zones défilantes focalisables", async () => {
     const { container } = render(<SessionDetail workout={sample()} />);
     expect(await a11yViolations(container)).toEqual([]);
