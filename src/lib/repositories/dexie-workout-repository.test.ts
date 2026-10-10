@@ -315,3 +315,35 @@ describe("WorkoutDatabase : montée de version", () => {
     expect((await repository.get(stored.id))?.name).toBe("Modifiée en version 2");
   });
 });
+
+describe("DexieWorkoutRepository : saveFromServer", () => {
+  it("remplace une copie de même date mais de contenu différent (le serveur fait foi)", async () => {
+    const { repository } = setup();
+    const stored = workout({ name: "Abîmée", updatedAt: T1 });
+    await repository.save(stored);
+    expect(await repository.saveFromServer({ ...stored, template: true })).toBe("updated");
+    expect((await repository.get(stored.id))?.template).toBe(true);
+  });
+
+  it("ne touche à rien (ni notification) quand le contenu est identique", async () => {
+    const { repository } = setup();
+    const stored = workout({ updatedAt: T1 });
+    await repository.save(stored);
+    let notified = 0;
+    repository.subscribe(() => (notified += 1));
+    expect(await repository.saveFromServer({ ...stored })).toBe("skipped");
+    expect(notified).toBe(0);
+  });
+
+  it("garde la copie locale plus récente et remplace une plus ancienne", async () => {
+    const { repository } = setup();
+    const stored = workout({ name: "Locale", updatedAt: T1 });
+    await repository.save(stored);
+    expect(await repository.saveFromServer({ ...stored, name: "Vieille", updatedAt: T0 })).toBe(
+      "skipped",
+    );
+    expect(await repository.saveFromServer({ ...stored, name: "Récente", updatedAt: T2 })).toBe(
+      "updated",
+    );
+  });
+});
