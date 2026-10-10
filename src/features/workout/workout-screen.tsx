@@ -71,6 +71,19 @@ type SheetState =
 const uuid = () => crypto.randomUUID();
 const isoNow = () => new Date().toISOString();
 
+/**
+ * Le retour de focus d'un dialogue ne fait pas défiler la page (le focus se pose sans défilement,
+ * puis le verrou de défilement du dialogue se relâche) : on amène l'élément à l'écran une fois le
+ * dialogue refermé. Doux seulement sans `prefers-reduced-motion: reduce`.
+ */
+function revealAfterClose(element: HTMLElement) {
+  const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  window.setTimeout(
+    () => element.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" }),
+    0,
+  );
+}
+
 function scrollToEnd() {
   const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   requestAnimationFrame(() =>
@@ -851,11 +864,16 @@ function WorkoutSession({
           setFullscreen(false);
           announceTarget();
         }}
-        getReturnFocus={() =>
+        getReturnFocus={() => {
           // En sortant, on amène à la première série non validée (sinon la dernière) : son bouton
-          // « Valider » prend le focus et fait défiler jusqu'à elle ; à défaut, le bouton d'ouverture.
-          findFocusTarget([...(targetSet ? [`validate:${targetSet.set.id}`] : []), "fullscreen"])
-        }
+          // « Valider » prend le focus et la page défile jusqu'à elle ; à défaut, le bouton d'ouverture.
+          const target = findFocusTarget([
+            ...(targetSet ? [`validate:${targetSet.set.id}`] : []),
+            "fullscreen",
+          ]);
+          if (target) revealAfterClose(target);
+          return target;
+        }}
         items={workout.items}
         onChangeSet={changeSet}
         timer={{

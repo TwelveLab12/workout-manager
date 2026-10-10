@@ -409,6 +409,70 @@ test("la synthèse d'une séance se lit dans l'historique, à 320 px, sans ouvri
   );
 });
 
+test("en quittant le plein écran, la page défile jusqu'à la première série non validée", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  // Une longue séance en cours (6 exercices de 4 séries) dont seul le dernier exercice reste à faire :
+  // la série visée est loin sous la ligne de flottaison.
+  const now = new Date();
+  const iso = now.toISOString();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const names = ["Tractions", "Tirage", "Pull over", "Curl", "Oiseau", "Dips"];
+  const items = names.map((name, i) => ({
+    type: "exercise",
+    id: crypto.randomUUID(),
+    exercise: { name },
+    sets: Array.from({ length: 4 }, () => ({
+      id: crypto.randomUUID(),
+      reps: 8,
+      weight: 20,
+      unit: "kg",
+      multiplier: 1,
+      done: i < names.length - 1,
+    })),
+    createdAt: iso,
+    updatedAt: iso,
+    deletedAt: null,
+  }));
+  const backup = {
+    app: "workout-manager",
+    schemaVersion: 1,
+    exportedAt: iso,
+    workouts: [
+      {
+        id: crypto.randomUUID(),
+        date,
+        createdAt: iso,
+        updatedAt: iso,
+        deletedAt: null,
+        endedAt: null,
+        items,
+      },
+    ],
+  };
+  await page.goto("/historique");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "longue-seance.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await expect(page.getByRole("status").filter({ hasText: "1 ajoutée" })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 2, name: "Dips" })).toBeAttached();
+
+  await page.getByRole("button", { name: "Mode série par série" }).click();
+  const dialog = page.getByRole("dialog", { name: "Série 21 / 24" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  // Focus ET défilement : la série visée est à l'écran, pas seulement focalisée hors champ.
+  const target = page.getByRole("button", { name: "Valider la série 1 de Dips" });
+  await expect(target).toBeFocused();
+  await expect(target).toBeInViewport({ ratio: 1 });
+});
+
 test("exporte les séances puis les importe dans un autre navigateur", async ({
   page,
   browser,
