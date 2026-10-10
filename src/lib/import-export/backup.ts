@@ -14,7 +14,10 @@ const id = z.uuid();
 const iso = z.iso.datetime();
 const syncable = { id, createdAt: iso, updatedAt: iso, deletedAt: iso.nullable() };
 
-const setSchema = z.object({
+// `.loose()` partout : un document écrit par une version plus récente de l'application garde ses
+// champs inconnus à la lecture. Les retirer abîmerait la copie locale (un modèle redeviendrait une
+// séance) et serait renvoyé tel quel au serveur à la prochaine écriture.
+const setSchema = z.looseObject({
   id,
   reps: z.number().int().min(0),
   weight: z.number().min(0),
@@ -27,10 +30,10 @@ const setSchema = z.object({
 });
 
 const itemSchema = z.discriminatedUnion("type", [
-  z.object({
+  z.looseObject({
     type: z.literal("exercise"),
     ...syncable,
-    exercise: z.object({
+    exercise: z.looseObject({
       name: z.string().min(1),
       equipment: z.string().optional(),
       description: z.string().optional(),
@@ -42,7 +45,7 @@ const itemSchema = z.discriminatedUnion("type", [
     }),
     sets: z.array(setSchema),
   }),
-  z.object({
+  z.looseObject({
     type: z.literal("rest"),
     ...syncable,
     durationSec: z.number().int().positive(),
@@ -50,7 +53,7 @@ const itemSchema = z.discriminatedUnion("type", [
 ]);
 
 // `satisfies` fait échouer la compilation si le schéma dérive du type du domaine.
-const workoutSchema = z.object({
+const workoutSchema = z.looseObject({
   ...syncable,
   date: z.iso.date(),
   endedAt: iso.nullable().optional(),

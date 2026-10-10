@@ -57,6 +57,23 @@ export class WorkoutDatabase extends Dexie {
   }
 }
 
+/** Égalité de contenu, indépendante de l'ordre des clés. */
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  return (
+    keysA.length === keysB.length &&
+    keysA.every(
+      (key) =>
+        Object.hasOwn(b, key) &&
+        sameJson((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
+    )
+  );
+}
+
 function assertValid(workout: Workout): void {
   const issues = validateItems(workout.items);
   if (issues.length > 0) throw new InvalidWorkoutError(issues);
@@ -119,6 +136,29 @@ export class DexieWorkoutRepository implements WorkoutRepository {
       deleted = true;
     });
     if (deleted) this.notify();
+  }
+
+  /**
+   * Écrit une séance reçue du serveur : comme `saveIfNewer`, mais à `updatedAt` égal le serveur fait
+   * foi quand le contenu diffère. Répare une copie locale abîmée (champ perdu par une version plus
+   * ancienne de l'application) que `saveIfNewer` ne remplacerait jamais.
+   */
+  async saveFromServer(workout: Workout): Promise<SaveIfNewerOutcome> {
+    assertValid(workout);
+    const outcome = await this.db.transaction("rw", this.db.workouts, async () => {
+      const existing = await this.db.workouts.get(workout.id);
+      if (!existing) {
+        await this.db.workouts.put(workout);
+        return "added";
+      }
+      const local = Date.parse(existing.updatedAt);
+      const remote = Date.parse(workout.updatedAt);
+      if (remote < local || (remote === local && sameJson(existing, workout))) return "skipped";
+      await this.db.workouts.put(workout);
+      return "updated";
+    });
+    if (outcome !== "skipped") this.notify();
+    return outcome;
   }
 
   async saveIfNewer(workout: Workout): Promise<SaveIfNewerOutcome> {

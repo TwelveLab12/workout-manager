@@ -9,7 +9,7 @@ export interface LocalSyncStore {
   /** Toutes les séances locales, suppressions logiques comprises. */
   listAll(): Promise<Workout[]>;
   /**
-   * Reçoit une séance du serveur : elle remplace la locale seulement si elle est plus récente, puis
+   * Reçoit une séance du serveur : elle remplace la locale si elle est plus récente (ou de même date mais de contenu différent : le serveur fait foi), puis
    * la version du serveur est notée comme connue (une séance locale plus récente restera à envoyer).
    */
   applyRemote(userId: string, workout: Workout): Promise<void>;
@@ -36,7 +36,7 @@ export class DexieLocalSyncStore implements LocalSyncStore {
   }
 
   async applyRemote(userId: string, workout: Workout): Promise<void> {
-    await this.repository.saveIfNewer(workout);
+    await this.repository.saveFromServer(workout);
     await this.markSynced(userId, workout.id, workout.updatedAt);
   }
 

@@ -80,6 +80,18 @@ describe("exportBackup / parseBackup", () => {
     });
   });
 
+  it("conserve les champs inconnus d'une version plus récente, à tous les niveaux", () => {
+    const base = sampleWorkout();
+    const raw = JSON.parse(JSON.stringify(base));
+    raw.futur = { a: 1 };
+    raw.items[0].futur = true;
+    raw.items[0].sets[0].futur = "x";
+    raw.items[0].exercise.futur = 3;
+    const result = parseWorkoutDocument(raw);
+    expect(result).toMatchObject({ ok: true });
+    expect(result.ok && JSON.parse(JSON.stringify(result.workout))).toEqual(raw);
+  });
+
   it("conserve les variantes de série (libellé, poulie, enchaînement sans pause)", () => {
     const base = sampleWorkout();
     const first = base.items[0];

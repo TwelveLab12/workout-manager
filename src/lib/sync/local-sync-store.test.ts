@@ -54,6 +54,13 @@ describe("DexieLocalSyncStore", () => {
     expect((await repository.get(W1))?.name).toBe("Du serveur");
   });
 
+  it("répare une copie locale abîmée de même date (champ « modèle » perdu)", async () => {
+    const { repository, store } = setup();
+    await repository.save(workout(T1, { name: "Modèle" }));
+    await store.applyRemote(ALICE, { ...workout(T1, { name: "Modèle" }), template: true });
+    expect((await repository.get(W1))?.template).toBe(true);
+  });
+
   it("garde l'état de synchro et le curseur séparément pour chaque compte", async () => {
     const { store } = setup();
     await store.markSynced(ALICE, W1, T0);
