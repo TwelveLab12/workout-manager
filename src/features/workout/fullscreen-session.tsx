@@ -4,9 +4,9 @@ import { useMemo, useRef, useState } from "react";
 import { cn } from "cn";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { formatCablePositions } from "@/domain/cable";
-import { restAfterSet } from "@/domain/set-rest";
+import { restAfterExercise, restAfterSet } from "@/domain/set-rest";
 import { stepWeight, totalWeight, weightStepOf } from "@/domain/weight-step";
-import type { ExerciseItem, WorkoutSet } from "@/domain/workout";
+import type { ExerciseItem, RestItem, WorkoutItem, WorkoutSet } from "@/domain/workout";
 import { formatNumber } from "@/lib/format";
 import { SetRestRow } from "./set-rest-row";
 import { Stepper } from "./stepper";
@@ -52,7 +52,8 @@ interface FullscreenSessionProps {
   onClose: () => void;
   /** Élément à refocaliser à la fermeture : le bouton qui a ouvert le mode. */
   getReturnFocus: () => HTMLElement | null;
-  exercises: readonly ExerciseItem[];
+  /** Les éléments de la séance : les pauses entre exercices s'affichent sous la dernière série. */
+  items: readonly WorkoutItem[];
   onChangeSet: (
     exercise: ExerciseItem,
     setId: string,
@@ -82,10 +83,14 @@ export function FullscreenSession({
   announcement: screenAnnouncement,
   onClose,
   getReturnFocus,
-  exercises,
+  items,
   onChangeSet,
   timer,
 }: FullscreenSessionProps) {
+  const exercises = useMemo(
+    () => items.filter((item): item is ExerciseItem => item.type === "exercise"),
+    [items],
+  );
   const positions = useMemo(() => flattenSets(exercises), [exercises]);
   const [requested, setIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
@@ -128,13 +133,16 @@ export function FullscreenSession({
     );
   }
 
-  /** « Arrêter » disparaît avec le bandeau : le focus passe au chrono de la série, sinon au titre. */
+  /** « Arrêter » disparaît avec le bandeau : le focus passe au chrono du repos affiché, sinon au titre. */
   function stopTimer() {
-    const toggle = current
-      ? container.current?.querySelector<HTMLElement>(`[data-focus="set-rest:${current.set.id}"]`)
+    // Le chrono qui tourne peut être celui d'une série ou d'une pause entre exercices.
+    const toggle = timer.runningId
+      ? container.current?.querySelector<HTMLElement>(`[data-focus="set-rest:${timer.runningId}"]`)
       : null;
+    // Le focus part avant l'arrêt : le bouton « Arrêter » disparaît au rendu suivant, et déplacer le
+    // focus après risquerait de le laisser tomber sur <body> (WCAG 2.4.3).
+    (toggle ?? heading.current)?.focus();
     timer.onStop();
-    requestAnimationFrame(() => (toggle ?? heading.current)?.focus());
   }
 
   function onPointerDown(event: React.PointerEvent) {
@@ -214,6 +222,11 @@ export function FullscreenSession({
                 key={current.set.id}
                 direction={direction}
                 position={current}
+                betweenRest={
+                  current.rank === current.exercise.sets.length - 1
+                    ? restAfterExercise(items, current.exercise.id)
+                    : undefined
+                }
                 onChange={(patch) => onChangeSet(current.exercise, current.set.id, patch)}
                 timer={timer}
               />
@@ -276,11 +289,14 @@ export function FullscreenSession({
 
 function SetPanel({
   position,
+  betweenRest,
   direction,
   onChange,
   timer,
 }: {
   position: Position;
+  /** Pause entre exercices qui suit l'exercice, affichée sous sa dernière série. */
+  betweenRest?: RestItem;
   direction: 1 | -1;
   onChange: (patch: Partial<Omit<WorkoutSet, "id">>) => void;
   timer: FullscreenSessionProps["timer"];
@@ -380,6 +396,22 @@ function SetPanel({
           paused={timer.runningId === set.id && timer.paused}
           remaining={timer.remaining}
           onStart={() => timer.onStart(set.id, rest)}
+          onPause={timer.onPause}
+          onResume={timer.onResume}
+          onReset={timer.onReset}
+        />
+      )}
+
+      {betweenRest && (
+        <SetRestRow
+          setId={betweenRest.id}
+          setNumber={rank + 1}
+          where="avant l'exercice suivant"
+          durationSec={betweenRest.durationSec}
+          running={timer.runningId === betweenRest.id}
+          paused={timer.runningId === betweenRest.id && timer.paused}
+          remaining={timer.remaining}
+          onStart={() => timer.onStart(betweenRest.id, betweenRest.durationSec)}
           onPause={timer.onPause}
           onResume={timer.onResume}
           onReset={timer.onReset}

@@ -189,6 +189,22 @@ describe("WorkoutScreen (accessibilité)", () => {
     expect(await a11yViolations(dialog)).toEqual([]);
   });
 
+  it("mode série par série : le repos entre exercices est sans violation", async () => {
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Mode série par série" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: /Suivante/ }));
+    const rest = within(dialog).getByRole("group", { name: "Repos avant l'exercice suivant" });
+    expect(await a11yViolations(dialog)).toEqual([]);
+    const toggle = within(rest).getByRole("button", {
+      name: "Chrono du repos avant l'exercice suivant",
+    });
+    toggle.focus();
+    await user.keyboard("{Enter}");
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(await a11yViolations(dialog)).toEqual([]);
+  });
+
   it("bandeau du chrono : sans violation, entre l'en-tête et la séance, utilisable au clavier", async () => {
     const { container, user } = await renderLoaded();
     await user.click(screen.getByRole("button", { name: "Lancer la pause" }));

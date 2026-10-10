@@ -314,6 +314,7 @@ test("parcourt la séance série par série en plein écran, à 320 px, au gliss
   await openToday(page);
   await addExercise(page, "Squat");
   await addExercise(page, "Tirage horizontal");
+  await addRest(page, "1:30");
   await page.getByRole("button", { name: "Mode série par série" }).click();
 
   // Le dialogue est nommé par son titre « Série n / total ».
@@ -339,7 +340,16 @@ test("parcourt la séance série par série en plein écran, à 320 px, au gliss
 
   await dialog.getByRole("button", { name: /Précédente/ }).click();
   await expect(dialog.getByRole("heading", { name: "Série 1 / 2" })).toBeVisible();
+  // Valider la dernière série de Squat lance le repos qui le suit, visible sans quitter le mode.
   await dialog.getByRole("button", { name: "Valider la série 1 de Squat" }).click();
+  const rest = dialog.getByRole("group", { name: "Repos avant l'exercice suivant" });
+  await expect(rest).toContainText("En cours");
+  await expect(dialog.getByRole("region", { name: "Chrono de repos" })).toBeVisible();
+  // On l'arrête depuis le bandeau : le focus revient au chrono de ce repos.
+  await dialog.getByRole("button", { name: /^Arrêter/ }).click();
+  await expect(
+    rest.getByRole("button", { name: "Chrono du repos avant l'exercice suivant" }),
+  ).toBeFocused();
   await dialog.getByRole("button", { name: "Dernier exercice" }).click();
   await expect(dialog.getByRole("heading", { level: 3, name: "Tirage horizontal" })).toBeVisible();
 
