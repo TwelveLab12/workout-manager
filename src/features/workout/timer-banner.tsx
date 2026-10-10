@@ -20,9 +20,9 @@ export function TimerBanner({ remaining, paused, onPause, onResume, onStop }: Ti
   return (
     <section
       aria-label="Chrono de repos"
-      className="bg-accent border-primary sticky top-0 z-20 border-b-2 px-4 pt-[max(0.25rem,env(safe-area-inset-top))] pb-1"
+      className="bg-accent border-primary sticky top-0 z-20 border-b-2 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2"
     >
-      <div className="mx-auto flex w-full max-w-md flex-wrap items-center gap-x-2 gap-y-1">
+      <div className="mx-auto flex w-full max-w-md flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-accent-foreground text-xs font-semibold tracking-wider uppercase">
           Repos
         </span>
