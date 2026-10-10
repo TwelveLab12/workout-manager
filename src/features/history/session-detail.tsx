@@ -132,14 +132,7 @@ export function SessionDetail({ workout }: { workout: Workout }) {
   const summary = summarizeWorkout(workout);
   return (
     <div className="flex flex-col gap-4 pt-3">
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-x-3 gap-y-2">
-        <Stat label="Volume total" value={formatTotals(summary.volume)} />
-        <Stat label="Séries validées" value={`${summary.doneSets} / ${summary.totalSets}`} />
-        <Stat label="Exercices" value={String(summary.exercises.length)} />
-      </dl>
-      {summary.exercises.map((exercise) => (
-        <ExerciseTable key={exercise.id} exercise={exercise} />
-      ))}
+      {/* En tête du détail : rouvrir la séance ne demande pas de faire défiler les tableaux. */}
       <Link
         href={`/?seance=${workout.id}`}
         className="border-border bg-card hover:bg-secondary inline-flex min-h-12 items-center justify-center rounded-xl border px-4 font-semibold"
@@ -151,6 +144,14 @@ export function SessionDetail({ workout }: { workout: Workout }) {
           {workout.name ? `, ${workout.name}` : ""}
         </span>
       </Link>
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-x-3 gap-y-2">
+        <Stat label="Volume total" value={formatTotals(summary.volume)} />
+        <Stat label="Séries validées" value={`${summary.doneSets} / ${summary.totalSets}`} />
+        <Stat label="Exercices" value={String(summary.exercises.length)} />
+      </dl>
+      {summary.exercises.map((exercise) => (
+        <ExerciseTable key={exercise.id} exercise={exercise} />
+      ))}
     </div>
   );
 }
