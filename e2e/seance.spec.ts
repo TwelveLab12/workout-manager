@@ -326,6 +326,17 @@ test("parcourt la séance série par série en plein écran, à 320 px, au gliss
     true,
   );
 
+  // Les 4 icônes de navigation tiennent sur une ligne à 320 px, cibles d'au moins 44 px.
+  const navigation = ["Premier exercice", "Série précédente", "Série suivante", "Dernier exercice"];
+  const navBoxes = await Promise.all(
+    navigation.map((name) => dialog.getByRole("button", { name }).boundingBox()),
+  );
+  for (const box of navBoxes) {
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  expect(new Set(navBoxes.map((box) => Math.round(box?.y ?? 0))).size).toBe(1);
+
   // Glissement à gauche = série suivante ; à droite = précédente.
   const card = dialog.getByRole("group", { name: "Série en cours" });
   const box = await card.boundingBox();
@@ -338,7 +349,7 @@ test("parcourt la séance série par série en plein écran, à 320 px, au gliss
   await expect(dialog.getByRole("heading", { name: "Série 2 / 2" })).toBeVisible();
   await expect(dialog.getByRole("heading", { level: 3, name: "Tirage horizontal" })).toBeVisible();
 
-  await dialog.getByRole("button", { name: /Précédente/ }).click();
+  await dialog.getByRole("button", { name: "Série précédente" }).click();
   await expect(dialog.getByRole("heading", { name: "Série 1 / 2" })).toBeVisible();
   // Valider la dernière série de Squat lance le repos qui le suit, visible sans quitter le mode.
   await dialog.getByRole("button", { name: "Valider la série 1 de Squat" }).click();
