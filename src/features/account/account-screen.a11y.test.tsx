@@ -100,6 +100,33 @@ describe("AccountScreen (accessibilité)", () => {
   });
 });
 
+describe("AccountScreen : connexion avec Google (accessibilité)", () => {
+  it("est sans violation, le bouton est atteignable au clavier avant les formulaires", async () => {
+    const { user, container } = await renderAccount({ form: "password" });
+    const google = await screen.findByRole("button", { name: "Continuer avec Google" });
+    expect(await a11yViolations(container)).toEqual([]);
+    // Le logo est décoratif : le nom accessible est le texte seul.
+    expect(google.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(google.className).toContain("min-h-12");
+    google.focus();
+    await user.keyboard("{Tab}");
+    expect(screen.getByLabelText("Adresse e-mail")).toHaveFocus();
+  });
+
+  it("annonce un échec dans une région d'alerte reliée au bouton", async () => {
+    const auth = new FakeAuthService(null);
+    auth.failWith = "offline";
+    const { user, container } = await renderAccount({ auth, form: "password" });
+    const google = await screen.findByRole("button", { name: "Continuer avec Google" });
+    await user.click(google);
+    const alert = await screen.findByText(/Tu es hors ligne : cette étape demande du réseau/);
+    expect(alert).toHaveAttribute("role", "alert");
+    expect(alert).toHaveAttribute("id", "google-sign-in-error");
+    expect(google.getAttribute("aria-describedby")).toBe("google-sign-in-error");
+    expect(await a11yViolations(container)).toEqual([]);
+  });
+});
+
 describe("AccountScreen : clavier et focus", () => {
   it("envoie le lien avec Entrée depuis le champ", async () => {
     const { user, auth } = await renderAccount();
@@ -107,7 +134,7 @@ describe("AccountScreen : clavier et focus", () => {
     await waitFor(() => expect(auth?.calls).toEqual(["signInWithEmail:alice@exemple.fr"]));
   });
 
-  it("parcourt la page dans l'ordre du DOM : lien de l'en-tête, champ, puis bouton", async () => {
+  it("parcourt la page dans l'ordre du DOM : lien de l'en-tête, Google, champ, puis bouton", async () => {
     const { user } = await renderAccount();
     const field = await screen.findByLabelText("Adresse e-mail");
     // Le changement de formulaire a posé le focus dans le champ : on repart du début de la page.
@@ -115,6 +142,8 @@ describe("AccountScreen : clavier et focus", () => {
     (document.activeElement as HTMLElement).blur();
     await user.tab();
     expect(screen.getByRole("link", { name: "Séance du jour" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Continuer avec Google" })).toHaveFocus();
     await user.tab();
     expect(field).toHaveFocus();
     await user.tab();

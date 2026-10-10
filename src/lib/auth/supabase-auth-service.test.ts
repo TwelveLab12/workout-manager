@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppSupabaseClient } from "@/lib/supabase/client";
 import { AuthError } from "./auth-service";
 import { readLinkResult, SupabaseAuthService } from "./supabase-auth-service";
@@ -80,6 +80,37 @@ describe("SupabaseAuthService : connexion", () => {
     const thrown = await failure(error).catch((e: unknown) => e);
     expect(thrown).toBeInstanceOf(AuthError);
     expect((thrown as AuthError).code).toBe(code);
+  });
+});
+
+describe("SupabaseAuthService : connexion avec Google", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("redirige vers Google, qui ramène sur la page du compte, en laissant choisir le compte", async () => {
+    const signInWithOAuth = vi.fn().mockResolvedValue({ data: {}, error: null });
+    const { service } = fakeClient({ signInWithOAuth });
+    await service.signInWithGoogle();
+    expect(signInWithOAuth).toHaveBeenCalledWith({
+      provider: "google",
+      options: { redirectTo: REDIRECT, queryParams: { prompt: "select_account" } },
+    });
+  });
+
+  it("le dit sans partir quand l'appareil est hors ligne, plutôt que d'afficher une page d'erreur", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    const signInWithOAuth = vi.fn();
+    const { service } = fakeClient({ signInWithOAuth });
+    await expect(service.signInWithGoogle()).rejects.toMatchObject({ code: "offline" });
+    expect(signInWithOAuth).not.toHaveBeenCalled();
+  });
+
+  it("traduit l'erreur du fournisseur", async () => {
+    const { service } = fakeClient({
+      signInWithOAuth: vi
+        .fn()
+        .mockResolvedValue({ data: {}, error: { message: "Failed to fetch" } }),
+    });
+    await expect(service.signInWithGoogle()).rejects.toMatchObject({ code: "offline" });
   });
 });
 
@@ -214,6 +245,19 @@ describe("readLinkResult", () => {
     "#error_code=otp_expired",
   ])("reconnaît un lien expiré ou déjà utilisé : %s", (hash) => {
     expect(at(hash)).toBe("link-expired");
+  });
+
+  it.each([
+    "#error=access_denied&error_description=User+denied+access",
+    "#error=server_error&error_code=unexpected_failure&error_description=Unable+to+exchange",
+    "#error_code=bad_oauth_callback",
+  ])("distingue un échec de la connexion Google d'un lien expiré : %s", (hash) => {
+    expect(at(hash)).toBe("sign-in-failed");
+  });
+
+  it("lit aussi l'erreur renvoyée dans la requête (?error=…), pas seulement dans le fragment", () => {
+    expect(at("", "?error=access_denied&error_description=refus")).toBe("sign-in-failed");
+    expect(at("", "?error=access_denied&error_code=otp_expired")).toBe("link-expired");
   });
 
   it("ne confond pas avec une connexion par lien magique ou une page ordinaire", () => {

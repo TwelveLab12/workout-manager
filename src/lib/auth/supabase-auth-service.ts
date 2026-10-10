@@ -54,7 +54,10 @@ function toAuthError(error: ProviderError): AuthError {
  */
 export function readLinkResult(location: Pick<Location, "hash" | "search">): LinkResult | null {
   const params = new URLSearchParams(location.hash.replace(/^#/, "") || location.search);
-  if (params.get("error") || params.get("error_code")) return "link-expired";
+  // Un lien de connexion expiré ou déjà utilisé (`otp_expired`) ; toute autre erreur renvoyée dans
+  // l'adresse vient du fournisseur (Google : accès refusé, échec côté serveur…).
+  if (params.get("error_code") === "otp_expired") return "link-expired";
+  if (params.get("error") || params.get("error_code")) return "sign-in-failed";
   if (params.get("type") === "recovery" && params.get("access_token")) return "recovery";
   return null;
 }
@@ -104,6 +107,22 @@ export class SupabaseAuthService implements AuthService {
     const { error } = await this.client.auth.signInWithOtp({
       email,
       options: { emailRedirectTo: this.redirectTo(), shouldCreateUser: true },
+    });
+    if (error) throw toAuthError(error);
+  }
+
+  async signInWithGoogle(): Promise<void> {
+    // Sans réseau, la redirection mènerait à une page d'erreur du navigateur : on le dit avant.
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      throw new AuthError("offline", "Hors ligne : la connexion avec Google demande du réseau.");
+    }
+    const { error } = await this.client.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: this.redirectTo(),
+        // Laisse choisir le compte Google plutôt que de reprendre silencieusement le dernier.
+        queryParams: { prompt: "select_account" },
+      },
     });
     if (error) throw toAuthError(error);
   }

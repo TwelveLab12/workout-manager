@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { ALICE, createAccountFixture, workout } from "@/test/account-fixture";
@@ -501,6 +501,15 @@ describe("mot de passe oublié", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Mot de passe" })).toBeInTheDocument();
   });
 
+  it("échec de la connexion Google au retour : le dit, et propose les autres façons de se connecter", async () => {
+    const auth = new FakeAuthService(null);
+    auth.linkResult = "sign-in-failed";
+    await renderAccount({ auth, form: "password" });
+    expect(await screen.findByText(/La connexion avec Google n'a pas abouti/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continuer avec Google" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Adresse e-mail")).toBeInTheDocument();
+  });
+
   it("lien expiré : le dit et propose tout de suite d'en demander un nouveau", async () => {
     const auth = new FakeAuthService(null);
     auth.linkResult = "link-expired";
@@ -508,6 +517,62 @@ describe("mot de passe oublié", () => {
     expect(await screen.findByText(/Ce lien a expiré ou a déjà été utilisé/)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Envoyer le lien de réinitialisation" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("AccountScreen : connexion avec Google", () => {
+  it("propose « Continuer avec Google » avec le mot de passe comme avec le lien par e-mail", async () => {
+    const { user } = await renderAccount({ form: "password" });
+    expect(
+      await screen.findByRole("button", { name: "Continuer avec Google" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Créer un compte ou recevoir un lien" }));
+    expect(
+      await screen.findByRole("button", { name: "Continuer avec Google" }),
+    ).toBeInTheDocument();
+  });
+
+  it("lance la connexion Google, indique la redirection et garde le bouton occupé", async () => {
+    const { user, auth } = await renderAccount({ form: "password" });
+    await user.click(await screen.findByRole("button", { name: "Continuer avec Google" }));
+    expect(auth?.calls).toEqual(["signInWithGoogle"]);
+    // Le libellé reste le même : l'état occupé s'annonce dans la région d'état.
+    const busy = screen.getByRole("button", { name: "Continuer avec Google" });
+    expect(busy).toHaveAttribute("aria-disabled", "true");
+    expect(await screen.findByText("Redirection vers Google…")).toHaveAttribute("role", "status");
+    // Occupé : un second appui ne relance rien.
+    await user.click(busy);
+    expect(auth?.calls).toEqual(["signInWithGoogle"]);
+
+    // Retour arrière depuis Google : la page restaurée du cache rend le bouton disponible.
+    const restored = new Event("pageshow") as PageTransitionEvent;
+    Object.defineProperty(restored, "persisted", { value: true });
+    act(() => window.dispatchEvent(restored));
+    await waitFor(() => expect(busy).toHaveAttribute("aria-disabled", "false"));
+    expect(screen.queryByText("Redirection vers Google…")).not.toBeInTheDocument();
+  });
+
+  it("dit pourquoi la connexion Google échoue (hors ligne) et rend le bouton", async () => {
+    const auth = new FakeAuthService(null);
+    auth.failWith = "offline";
+    const { user } = await renderAccount({ auth, form: "password" });
+    await user.click(await screen.findByRole("button", { name: "Continuer avec Google" }));
+    const alert = await screen.findByText(/Tu es hors ligne : cette étape demande du réseau/);
+    expect(alert).toHaveAttribute("role", "alert");
+    expect(alert).toHaveAttribute("id", "google-sign-in-error");
+    const button = screen.getByRole("button", { name: "Continuer avec Google" });
+    expect(button).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("au retour de Google, la session ouvre le compte comme une autre connexion", async () => {
+    const auth = new FakeAuthService(null);
+    await renderAccount({ auth, form: "password" });
+    await screen.findByRole("button", { name: "Continuer avec Google" });
+    // Google ramène sur la page avec une session : même chemin qu'un lien magique ouvert.
+    auth.emit({ id: ALICE.id, email: ALICE.email });
+    expect(
+      await screen.findByRole("heading", { level: 2, name: /Connecté|Synchroniser/ }),
     ).toBeInTheDocument();
   });
 });

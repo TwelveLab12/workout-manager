@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AlertSettings } from "@/features/preferences/alert-settings";
+import { authErrorMessage } from "./auth-error-message";
 import { ConsentPrompt } from "./consent-prompt";
 import { DeleteAccountSheet } from "./delete-account-sheet";
 import { ForgotPasswordForm } from "./forgot-password-form";
@@ -44,7 +45,9 @@ export function AccountScreen() {
     state.status === "signed-out"
       ? state.notice === "link-expired"
         ? "Ce lien a expiré ou a déjà été utilisé. Demande-en un nouveau avec « Mot de passe oublié ? »."
-        : notice
+        : state.notice === "sign-in-failed"
+          ? "La connexion avec Google n'a pas abouti. Réessaie, ou connecte-toi avec un lien ou un mot de passe."
+          : notice
       : recoveryNotice;
 
   return (
@@ -140,6 +143,7 @@ export function AccountScreen() {
               onForgot={(email) => store!.requestPasswordReset(email)}
               onSignIn={(email, password) => store!.signInWithPassword(email, password)}
               onSendLink={(email) => store!.signInWithEmail(email)}
+              onGoogle={() => store!.signInWithGoogle()}
             />
           </section>
         );
@@ -287,6 +291,90 @@ function technicalDetail(error: unknown): string {
   return typeof error === "string" && error ? error : "Aucun détail fourni par le service.";
 }
 
+/** Le « G » de Google en couleurs d'origine (marque), purement décoratif : le nom du bouton porte le sens. */
+function GoogleLogo() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Connexion avec Google, en tête des formulaires. En cas de succès, le navigateur part chez Google et
+ * revient sur cette page connecté ; la rubrique reste donc « en cours » sans changer d'état. L'échec
+ * (hors ligne, fournisseur indisponible) est annoncé sous le bouton, qui garde le focus.
+ */
+function GoogleSignIn({ onSignIn }: { onSignIn: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  // Retour arrière depuis la page de Google : le navigateur restaure la page telle qu'elle était, bouton
+  // occupé compris. Sans ceci, il resterait inerte jusqu'au rechargement.
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setBusy(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+  async function start() {
+    if (busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      await onSignIn();
+    } catch (failure) {
+      setError(authErrorMessage(failure));
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <Button
+        variant="outline"
+        aria-disabled={busy}
+        aria-describedby={error ? "google-sign-in-error" : undefined}
+        onClick={() => void start()}
+        className="h-auto min-h-12 gap-3 py-2 text-base font-semibold whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50"
+      >
+        <GoogleLogo />
+        Continuer avec Google
+      </Button>
+      {/* Libellé du bouton constant : l'état occupé se lit ici, dans une région d'état toujours présente. */}
+      <p role="status" className="sr-only">
+        {busy ? "Redirection vers Google…" : ""}
+      </p>
+      {error && (
+        <p
+          id="google-sign-in-error"
+          role="alert"
+          className="text-destructive text-sm font-semibold"
+        >
+          {error}
+        </p>
+      )}
+      <p className="text-muted-foreground text-center text-sm" aria-hidden="true">
+        ou
+      </p>
+    </div>
+  );
+}
+
 /**
  * Connexion : par mot de passe d'abord (ADR 0018) ; le lien par e-mail sert à créer le compte et de repli
  * pour un compte sans mot de passe. Le focus suit le changement de formulaire.
@@ -295,9 +383,12 @@ function SignedOutForms({
   onSignIn,
   onSendLink,
   onForgot,
+  onGoogle,
   expiredLink,
 }: {
   onSignIn: (email: string, password: string) => Promise<void>;
+  /** Redirige vers Google (la page quitte l'application en cas de succès). */
+  onGoogle: () => Promise<void>;
   onSendLink: (email: string) => Promise<void>;
   onForgot: (email: string) => Promise<void>;
   /** Le lien ouvert ne marche plus : on propose tout de suite d'en demander un nouveau. */
@@ -322,6 +413,7 @@ function SignedOutForms({
   }
   return mode === "password" ? (
     <>
+      <GoogleSignIn onSignIn={onGoogle} />
       <PasswordSignInForm onSignIn={onSignIn} onForgot={() => switchTo("forgot")} />
       <div className="border-border flex flex-col gap-3 border-t pt-4">
         <p>Première visite, ou pas encore de mot de passe ?</p>
@@ -336,6 +428,7 @@ function SignedOutForms({
     </>
   ) : (
     <>
+      <GoogleSignIn onSignIn={onGoogle} />
       <SignInForm onSend={onSendLink} />
       <div className="border-border flex flex-col gap-3 border-t pt-4">
         <p>Tu as déjà un mot de passe ?</p>

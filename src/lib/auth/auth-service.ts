@@ -38,7 +38,9 @@ export type LinkResult =
   /** Lien de réinitialisation valide : une session est ouverte, il reste à choisir un nouveau mot de passe. */
   | "recovery"
   /** Lien expiré, déjà utilisé ou invalide. */
-  | "link-expired";
+  | "link-expired"
+  /** Le fournisseur (Google) a renvoyé une erreur : connexion refusée ou abandonnée, ou échec côté fournisseur. */
+  | "sign-in-failed";
 
 export class AuthError extends Error {
   readonly code: AuthErrorCode;
@@ -67,6 +69,13 @@ export interface AuthService {
   onChange(listener: (session: AuthSession | null) => void): () => void;
   /** Envoie par e-mail un lien de connexion ; crée le compte au premier usage. */
   signInWithEmail(email: string): Promise<void>;
+  /**
+   * Connexion avec Google : redirige le navigateur vers Google, qui ramène sur la page du compte avec
+   * une session. Une adresse e-mail déjà connue (lien magique, mot de passe) retrouve le même compte :
+   * le fournisseur relie les identités sur une adresse **vérifiée** (ADR 0029). Ne rend la main qu'en
+   * cas d'échec avant la redirection.
+   */
+  signInWithGoogle(): Promise<void>;
   /** Connexion par adresse et mot de passe. */
   signInWithPassword(email: string, password: string): Promise<void>;
   /** Définit ou change le mot de passe du compte connecté. */
