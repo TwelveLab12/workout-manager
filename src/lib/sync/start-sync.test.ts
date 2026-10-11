@@ -1,7 +1,13 @@
 // @vitest-environment node
 import "fake-indexeddb/auto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createLibraryExercise } from "@/domain/exercise-library";
 import { createWorkout } from "@/domain/operations";
+import {
+  listLibrary,
+  saveEquipment,
+  saveLibraryExercise,
+} from "@/lib/exercise-library/exercise-library-store";
 import {
   DexieWorkoutRepository,
   WorkoutDatabase,
@@ -135,5 +141,56 @@ describe("startSync", () => {
     await repository.save(workout(W1));
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(await serverIds()).toEqual([]);
+  });
+});
+
+describe("startSync : bibliothèque", () => {
+  const E1 = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const libraryIds = async () =>
+    (
+      await server.as<{ id: string }>(ALICE, "select id from public.library_items order by id")
+    ).rows.map((r) => r.id);
+
+  it("envoie chaque écriture locale de la bibliothèque et des réglages sans qu'on le demande", async () => {
+    const { db, runtime } = setup();
+    await until(async () => runtime.controller.getState().lastSyncedAt !== null);
+    await saveLibraryExercise(
+      db,
+      createLibraryExercise({ id: E1, now: "2026-10-11T12:00:00.000Z", name: "Pec fly" }),
+    );
+    await until(async () => (await libraryIds()).includes(E1));
+    await saveEquipment(db, ["Barre"]);
+    await until(async () => (await libraryIds()).length === 2);
+    runtime.stop();
+  });
+
+  it("reçoit la bibliothèque du serveur au retour sur l'application", async () => {
+    const { db, environment, runtime } = setup();
+    await until(async () => runtime.controller.getState().lastSyncedAt !== null);
+    const doc = createLibraryExercise({ id: E1, now: "2026-10-11T12:00:00.000Z", name: "Dips" });
+    await server.as(
+      ALICE,
+      `insert into public.library_items (id, kind, data, created_at, updated_at) values ($1, 'exercise', $2::jsonb, $3, $3)`,
+      [E1, JSON.stringify(doc), doc.createdAt],
+    );
+    environment.show();
+    await until(async () => (await listLibrary(db)).some((row) => row.id === E1));
+    runtime.stop();
+  });
+
+  it("une erreur de la bibliothèque est une erreur de synchro, visible comme les autres", async () => {
+    const { db, runtime } = setup();
+    await until(async () => runtime.controller.getState().lastSyncedAt !== null);
+    await server.db.exec("alter table public.library_items rename to library_items_off");
+    try {
+      await saveLibraryExercise(
+        db,
+        createLibraryExercise({ id: E1, now: "2026-10-11T12:00:00.000Z", name: "Dips" }),
+      );
+      await until(async () => runtime.controller.getState().status === "error");
+    } finally {
+      runtime.stop();
+      await server.db.exec("alter table public.library_items_off rename to library_items");
+    }
   });
 });

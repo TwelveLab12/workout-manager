@@ -4,7 +4,9 @@ import {
   createLibraryExercise,
   overrideFrom,
   parseGlobalDefaults,
+  parseLibraryEntry,
   parseLibraryExercise,
+  SETTINGS_ID,
   resolveDefaults,
   seedExercise,
   variantSetValues,
@@ -161,5 +163,33 @@ describe("variantes", () => {
         defaults,
       ),
     ).toMatchObject({ reps: 15, weight: 0, label: "Basse", cablePositions: [3], restSec: 45 });
+  });
+});
+
+describe("parseLibraryEntry", () => {
+  const now = "2026-10-11T10:00:00.000Z";
+
+  it("relit un exercice et un document de réglages", () => {
+    const exercise = createLibraryExercise({ id: "a", now, name: "Squat" });
+    expect(parseLibraryEntry("exercise", exercise)).toEqual({ kind: "exercise", doc: exercise });
+    const settings = {
+      id: SETTINGS_ID,
+      defaults: { ...APP_DEFAULTS, reps: 12 },
+      equipment: ["Barre"],
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+    expect(parseLibraryEntry("settings", settings)).toEqual({ kind: "settings", doc: settings });
+  });
+
+  it("répare des réglages abîmés et refuse un document sans identifiant fixe ou d'une sorte inconnue", () => {
+    const base = { createdAt: now, updatedAt: now };
+    expect(
+      parseLibraryEntry("settings", { ...base, id: SETTINGS_ID, defaults: { reps: "x" } }),
+    ).toMatchObject({ doc: { defaults: APP_DEFAULTS, equipment: expect.any(Array) } });
+    expect(parseLibraryEntry("settings", { ...base, id: "autre" })).toBeNull();
+    expect(parseLibraryEntry("inconnue", {})).toBeNull();
+    expect(parseLibraryEntry("exercise", null)).toBeNull();
   });
 });

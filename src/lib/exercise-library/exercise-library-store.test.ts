@@ -7,6 +7,9 @@ import {
   listLibrary,
   loadEquipment,
   loadGlobalDefaults,
+  readLibrarySettings,
+  subscribeLibrary,
+  writeLibrarySettings,
   removeLibraryExercise,
   saveEquipment,
   saveGlobalDefaults,
@@ -79,5 +82,42 @@ describe("matériel", () => {
     expect(await loadEquipment(db)).toEqual(["Barre", "Landmine"]);
     await saveEquipment(db, []);
     expect(await loadEquipment(db)).toEqual([]);
+  });
+});
+
+describe("réglages pour la synchro", () => {
+  it("n'existent pas tant que rien n'est réglé, puis portent la date de la dernière modification", async () => {
+    const db = database();
+    expect(await readLibrarySettings(db)).toBeNull();
+    await saveEquipment(db, ["Barre"]);
+    const settings = await readLibrarySettings(db);
+    expect(settings).toMatchObject({
+      equipment: ["Barre"],
+      defaults: APP_DEFAULTS,
+      deletedAt: null,
+    });
+    expect(Number.isNaN(Date.parse(settings!.updatedAt))).toBe(false);
+  });
+
+  it("écrire des réglages reçus du serveur ne prévient pas la synchro", async () => {
+    const db = database();
+    let notified = 0;
+    const stop = subscribeLibrary(() => (notified += 1));
+    await writeLibrarySettings(db, {
+      id: "00000000-0000-4000-8000-000000000001",
+      defaults: { ...APP_DEFAULTS, reps: 5 },
+      equipment: ["Barre"],
+      createdAt: T,
+      updatedAt: T,
+      deletedAt: null,
+    });
+    expect(notified).toBe(0);
+    expect((await readLibrarySettings(db))?.updatedAt).toBe(T);
+    await saveEquipment(db, []);
+    await saveGlobalDefaults(db, APP_DEFAULTS);
+    await saveLibraryExercise(db, createLibraryExercise({ id: "a", now: T, name: "Dips" }));
+    await removeLibraryExercise(db, "a", T);
+    expect(notified).toBe(4);
+    stop();
   });
 });

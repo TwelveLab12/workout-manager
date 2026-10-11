@@ -1,3 +1,4 @@
+import type { LibraryEntry } from "@/domain/exercise-library";
 import type { Workout } from "@/domain/workout";
 
 /** Une séance telle que le serveur la détient, avec son horloge de lecture. */
@@ -55,4 +56,29 @@ export class RemoteError extends Error {
     super(message);
     this.name = "RemoteError";
   }
+}
+
+/** Un document de la bibliothèque tel que le serveur le détient, avec son horloge de lecture. */
+export interface LibraryRow {
+  entry: LibraryEntry;
+  syncedAt: string;
+}
+
+export interface LibraryPullPage {
+  /** Des plus anciennes aux plus récentes écritures du serveur. */
+  rows: LibraryRow[];
+  /** Documents reçus qui ne passent pas la validation : écartés, jamais écrits en local. */
+  invalid: number;
+  last: PullCursor | null;
+  hasMore: boolean;
+}
+
+/**
+ * La bibliothèque d'exercices et les réglages vus par la synchro (ADR 0035) : même contrat que
+ * `RemoteWorkoutStore`, sur la table `library_items`. Facultatif sur un serveur : sans lui, seules
+ * les séances se synchronisent.
+ */
+export interface RemoteLibraryStore {
+  pullLibrary(after: PullCursor | null, limit: number): Promise<LibraryPullPage>;
+  pushLibrary(userId: string, entry: LibraryEntry): Promise<void>;
 }

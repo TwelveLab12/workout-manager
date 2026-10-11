@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseEquipment } from "./equipment";
 import { DEFAULT_SET } from "./operations";
 import { DEFAULT_WEIGHT_STEP } from "./weight-step";
 import type { ExerciseRef, IsoDateTime, Syncable, WeightUnit, WorkoutSet } from "./workout";
@@ -251,4 +252,57 @@ export function variantSetValues(
     ...(variant.cablePosition ? { cablePositions: [variant.cablePosition] } : {}),
     ...(variant.restSec ? { restSec: variant.restSec } : {}),
   };
+}
+
+// --- Synchronisation (ADR 0035) ---------------------------------------------------------------
+
+/** Identifiant du document unique de réglages d'un compte : une seule ligne, donc un id fixe. */
+export const SETTINGS_ID = "00000000-0000-4000-8000-000000000001";
+
+/**
+ * Les réglages de l'utilisateur qui voyagent avec sa bibliothèque : réglages par défaut et matériel,
+ * en un seul document (la plus récente écriture l'emporte, document entier).
+ */
+export interface LibrarySettings extends Syncable {
+  defaults: ExerciseDefaults;
+  equipment: string[];
+}
+
+/** Ce que la synchro échange : un exercice, ou le document de réglages. */
+export type LibraryEntry =
+  { kind: "exercise"; doc: LibraryExercise } | { kind: "settings"; doc: LibrarySettings };
+
+export type LibraryKind = LibraryEntry["kind"];
+
+export const LIBRARY_KINDS: readonly LibraryKind[] = ["exercise", "settings"];
+
+const settingsSchema = z.object({
+  id: z.literal(SETTINGS_ID),
+  defaults: z.unknown().optional(),
+  equipment: z.unknown().optional(),
+  createdAt: isoSchema,
+  updatedAt: isoSchema,
+});
+
+/** Un document reçu ou lu, ou `null` s'il est illisible (jamais d'exception). */
+export function parseLibraryEntry(kind: string, value: unknown): LibraryEntry | null {
+  if (kind === "exercise") {
+    const doc = parseLibraryExercise(value);
+    return doc ? { kind, doc } : null;
+  }
+  if (kind === "settings") {
+    const parsed = settingsSchema.safeParse(value);
+    if (!parsed.success) return null;
+    const { defaults, equipment, ...rest } = parsed.data;
+    return {
+      kind,
+      doc: {
+        ...rest,
+        deletedAt: null,
+        defaults: parseGlobalDefaults(defaults),
+        equipment: parseEquipment(equipment),
+      },
+    };
+  }
+  return null;
 }
