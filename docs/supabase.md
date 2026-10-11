@@ -7,8 +7,8 @@ local. Elle s'applique soit par l'intégration GitHub de Supabase, soit à la ma
 
 ## Ce qui est dans le dépôt
 
-- `supabase/migrations/` : le schéma (table `workouts`, contraintes, sécurité par ligne, déclencheur
-  « la plus récente gagne »). Chaque fichier est appliqué une fois, dans l'ordre. Ne jamais modifier
+- `supabase/migrations/` : le schéma (tables `workouts` et `library_items`, contraintes, sécurité par
+  ligne, déclencheurs « la plus récente gagne »). Chaque fichier est appliqué une fois, dans l'ordre. Ne jamais modifier
   une migration déjà appliquée : en ajouter une nouvelle.
 - `supabase/config.toml` : configuration de la CLI Supabase.
 - `src/lib/supabase/workouts-schema.test.ts` : teste la migration sur un Postgres en mémoire
@@ -292,11 +292,13 @@ pnpm exec prettier --write src/lib/supabase/database.types.ts
 
 ## Vérifier
 
-- Page d'accueil du projet : **Last migration** doit afficher la migration appliquée
-  (`20261007190000`), et non « No migrations ».
-- Table Editor : la table `workouts` doit afficher « RLS enabled ».
-- Éditeur SQL : `select policyname, cmd from pg_policies where tablename = 'workouts';` doit
-  renvoyer quatre politiques (select, insert, update, delete).
+- Page d'accueil du projet : **Last migration** doit afficher la dernière migration du dépôt
+  (`20261011120000`), et non « No migrations ».
+- Table Editor : les tables `workouts` et `library_items` doivent afficher « RLS enabled ».
+- Éditeur SQL : `select tablename, policyname, cmd from pg_policies where tablename in ('workouts', 'library_items');`
+  doit renvoyer quatre politiques par table (select, insert, update, delete).
+- Une version de l'application qui synchronise la bibliothèque (ADR 0035) rend la synchro en erreur
+  tant que la table `library_items` n'existe pas : appliquer la migration avant, ou avec, le déploiement.
 
 ## Connexion par mot de passe
 
