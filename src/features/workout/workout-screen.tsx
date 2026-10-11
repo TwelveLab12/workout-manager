@@ -24,6 +24,12 @@ import {
   updateSet,
   updateWorkoutInfo,
 } from "@/domain/operations";
+import {
+  APP_DEFAULTS,
+  resolveDefaults,
+  seedExercise,
+  type ExerciseDefaults,
+} from "@/domain/exercise-library";
 import { restSlots } from "@/domain/rest-slots";
 import { countItemsSets } from "@/domain/set-count";
 import { restAfterExercise, restAfterSet } from "@/domain/set-rest";
@@ -31,12 +37,21 @@ import { weightStepOf } from "@/domain/weight-step";
 import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
 import { formatClock, formatLongDate } from "@/lib/format";
 import { scheduleAlarm, cancelAlarm } from "@/lib/audio/rest-alarm";
-import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
+import { listLibrary, loadGlobalDefaults } from "@/lib/exercise-library/exercise-library-store";
+import {
+  getWorkoutDatabase,
+  getWorkoutRepository,
+} from "@/lib/repositories/get-workout-repository";
 import { usePreferences } from "@/features/preferences/use-preferences";
 import { BottomBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
 import { firstUnvalidatedSet, flattenSets, FullscreenSession } from "./fullscreen-session";
-import { buildCatalog, type CatalogEntry } from "./exercise-catalog";
+import {
+  buildCatalog,
+  mergeCatalog,
+  type CatalogEntry,
+  type PickOptions,
+} from "./exercise-catalog";
 import { RestRow } from "./rest-row";
 import { SessionHeader } from "./session-header";
 import { SortableItem, SortableList } from "./sortable";
@@ -62,7 +77,13 @@ type SheetState =
   | { kind: "edit-exercise"; exerciseId: string }
   | { kind: "add-exercise" }
   /** Création, ou variante d'un exercice du catalogue (`variantOf`) avec ses réglages préremplis. */
-  | { kind: "new-exercise"; initial: ExerciseRef; variantOf?: boolean; doubled?: boolean }
+  | {
+      kind: "new-exercise";
+      initial: ExerciseRef;
+      variantOf?: boolean;
+      doubled?: boolean;
+      firstSet?: Partial<WorkoutSet>;
+    }
   | { kind: "rest"; restId: string | null }
   | { kind: "edit-session" }
   | { kind: "save-template" }
@@ -124,6 +145,8 @@ function WorkoutSession({
   const [savedTemplate, setSavedTemplate] = useState<string | null>(null);
   const [templateFailed, setTemplateFailed] = useState(false);
   const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
+  /** Réglages globaux des exercices, lus à l'ouverture de « Ajouter un exercice » (ADR 0032). */
+  const [globalDefaults, setGlobalDefaults] = useState<ExerciseDefaults>(APP_DEFAULTS);
   const { message: announcement, announce } = useAnnouncer();
   const returnFocus = useRef<HTMLElement | null>(null);
   /** Repères (`data-focus`) où poser le focus après une suppression, du plus au moins précis. */
@@ -243,9 +266,22 @@ function WorkoutSession({
   function openAddExercise() {
     setCatalog(null);
     open({ kind: "add-exercise" });
-    repository.list().then(
-      (workouts) =>
-        setCatalog(buildCatalog([...workouts.filter((w) => w.id !== workout.id), workout])),
+    const database = getWorkoutDatabase();
+    // La bibliothèque et les réglages sont facultatifs : s'ils sont illisibles, l'historique suffit.
+    Promise.all([
+      repository.list(),
+      listLibrary(database).catch(() => []),
+      loadGlobalDefaults(database).catch(() => APP_DEFAULTS),
+    ]).then(
+      ([workouts, library, defaults]) => {
+        setGlobalDefaults(defaults);
+        setCatalog(
+          mergeCatalog(
+            library,
+            buildCatalog([...workouts.filter((w) => w.id !== workout.id), workout]),
+          ),
+        );
+      },
       () => setCatalog([]),
     );
   }
@@ -265,9 +301,27 @@ function WorkoutSession({
     if (!exists) timer.stop();
   }
 
-  function pushExercise(exercise: ExerciseRef, options?: { doubled: boolean }) {
+  /** La fiche et la première série d'un exercice du catalogue, réglages par défaut appliqués. */
+  function seeded(exercise: ExerciseRef, options?: Partial<PickOptions>) {
+    return seedExercise(
+      exercise,
+      resolveDefaults(globalDefaults, options?.defaults),
+      options?.doubled,
+    );
+  }
+
+  function pickExercise(exercise: ExerciseRef, options: PickOptions) {
+    const { exercise: ref, firstSet } = seeded(exercise, options);
+    pushExercise(ref, firstSet);
+  }
+
+  function pushExercise(
+    exercise: ExerciseRef,
+    firstSet: Partial<WorkoutSet>,
+    doubled = firstSet.multiplier === 2,
+  ) {
     const now = isoNow();
-    const sets = [createSet(uuid(), options?.doubled ? { multiplier: 2 } : {})];
+    const sets = [createSet(uuid(), { ...firstSet, multiplier: doubled ? 2 : 1 })];
     const item = createExercise({ id: uuid(), now, exercise, sets });
     apply((w) => addExercise(w, item, now), "Exercice ajouté");
     setSheet(null);
@@ -533,11 +587,15 @@ function WorkoutSession({
         return (
           <AddExercise
             catalog={catalog}
-            onPick={pushExercise}
-            onCreate={(name) => open({ kind: "new-exercise", initial: { name } })}
-            onCustomize={(initial, { doubled }) =>
-              open({ kind: "new-exercise", initial, variantOf: true, doubled })
-            }
+            onPick={pickExercise}
+            onCreate={(name) => {
+              const { exercise, doubled, firstSet } = seeded({ name });
+              open({ kind: "new-exercise", initial: exercise, doubled, firstSet });
+            }}
+            onCustomize={(entry, options) => {
+              const { exercise, doubled, firstSet } = seeded(entry, options);
+              open({ kind: "new-exercise", initial: exercise, variantOf: true, doubled, firstSet });
+            }}
           />
         );
       case "new-exercise":
@@ -546,8 +604,11 @@ function WorkoutSession({
             title={sheet.variantOf ? "Ajouter avec d'autres réglages" : "Nouvel exercice"}
             submitLabel="Ajouter à la séance"
             initial={sheet.initial}
+            unit={sheet.firstSet?.unit}
             doubled={sheet.doubled}
-            onSubmit={pushExercise}
+            onSubmit={(exercise, { doubled }) =>
+              pushExercise(exercise, sheet.firstSet ?? {}, doubled)
+            }
           />
         );
       case "rest": {

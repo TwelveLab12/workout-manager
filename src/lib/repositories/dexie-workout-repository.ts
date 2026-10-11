@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable, type Table } from "dexie";
 import { validateItems } from "@/domain/rules";
+import type { LibraryExercise } from "@/domain/exercise-library";
 import type { IsoDateTime, Workout } from "@/domain/workout";
 import {
   InvalidWorkoutError,
@@ -23,7 +24,7 @@ export interface SyncMetaRow {
   value: string;
 }
 
-/** Réglage de l'appareil (ADR 0021) : clé unique, valeur lue de façon défensive par `parsePreferences`. */
+/** Réglage de l'appareil (ADR 0021) ou réglages par défaut des exercices (ADR 0032) : clé unique, valeur lue de façon défensive par `parsePreferences`. */
 export interface PreferencesRow {
   key: string;
   value: unknown;
@@ -35,6 +36,7 @@ export class WorkoutDatabase extends Dexie {
   declare syncState: Table<SyncStateRow, [string, string]>;
   declare syncMeta: EntityTable<SyncMetaRow, "key">;
   declare preferences: EntityTable<PreferencesRow, "key">;
+  declare exercises: EntityTable<LibraryExercise, "id">;
 
   constructor(name: string = DEFAULT_DATABASE_NAME) {
     super(name);
@@ -53,6 +55,15 @@ export class WorkoutDatabase extends Dexie {
       syncState: "[userId+workoutId], userId",
       syncMeta: "key",
       preferences: "key",
+    });
+    // Version 4 : bibliothèque d'exercices de l'utilisateur (ADR 0032). Les réglages par défaut
+    // vivent dans `preferences`, sous une clé à eux.
+    this.version(4).stores({
+      workouts: "id, date, updatedAt",
+      syncState: "[userId+workoutId], userId",
+      syncMeta: "key",
+      preferences: "key",
+      exercises: "id, updatedAt",
     });
   }
 }

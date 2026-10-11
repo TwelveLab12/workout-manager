@@ -294,7 +294,7 @@ describe("DexieWorkoutRepository : séances supprimées pour la synchro", () => 
 });
 
 describe("WorkoutDatabase : montée de version", () => {
-  it("garde les séances d'une base créée en version 1 et ajoute les tables de synchro", async () => {
+  it("garde les séances d'une base créée en version 1 et ajoute les tables de synchro et la bibliothèque d'exercices", async () => {
     const name = crypto.randomUUID();
     // La base telle que les versions précédentes de l'application l'ont laissée sur l'appareil.
     const legacy = new Dexie(name);
@@ -307,7 +307,8 @@ describe("WorkoutDatabase : montée de version", () => {
     databases.push(db);
     const repository = new DexieWorkoutRepository(db);
     expect(await repository.get(stored.id)).toEqual(stored);
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(4);
+    expect(await db.exercises.count()).toBe(0);
     await db.syncState.put({ userId: "u", workoutId: stored.id, remoteUpdatedAt: T0 });
     expect(await db.syncState.count()).toBe(1);
     // Les séances restent lisibles et modifiables après la montée de version.

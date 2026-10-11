@@ -6,17 +6,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { ExerciseRef } from "@/domain/workout";
-import { searchCatalog, splitEntry, type CatalogEntry } from "../exercise-catalog";
+import {
+  searchCatalog,
+  splitEntry,
+  type CatalogEntry,
+  type PickOptions,
+} from "../exercise-catalog";
 
 interface AddExerciseProps {
   /** `null` tant que les exercices déjà saisis se chargent. */
   catalog: CatalogEntry[] | null;
-  /** `options.doubled` : l'exercice se charge avec 2 éléments, la première série démarre en ×2. */
-  onPick: (exercise: ExerciseRef, options: { doubled: boolean }) => void;
+  /** `options` : ce que l'historique et la bibliothèque savent de l'exercice (éléments, réglages). */
+  onPick: (exercise: ExerciseRef, options: PickOptions) => void;
   /** Le nom tapé n'existe pas : ouvre le formulaire de création. */
   onCreate: (name: string) => void;
   /** Ajoute l'exercice du catalogue après avoir réglé ses réglages (variante). */
-  onCustomize: (exercise: ExerciseRef, options: { doubled: boolean }) => void;
+  onCustomize: (exercise: ExerciseRef, options: PickOptions) => void;
 }
 
 const pick = (entry: CatalogEntry) => {
