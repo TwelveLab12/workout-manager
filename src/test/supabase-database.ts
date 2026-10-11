@@ -47,7 +47,7 @@ export async function createSupabaseTestDatabase(): Promise<SupabaseTestDatabase
         return tx.query(sql, params);
       })) as SupabaseTestDatabase["as"],
     async reset(userIds) {
-      await db.exec("truncate public.workouts; truncate auth.users cascade;");
+      await db.exec("truncate public.workouts, public.library_items; truncate auth.users cascade;");
       for (const id of userIds) await db.exec(`insert into auth.users (id) values ('${id}');`);
     },
   };
