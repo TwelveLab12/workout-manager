@@ -71,4 +71,13 @@ describe("ExercisesScreen (accessibilité)", () => {
     await user.keyboard(" ");
     expect(box).toBeChecked();
   });
+
+  it("le matériel se coche au clavier", async () => {
+    const user = userEvent.setup();
+    render(<ExercisesScreen />);
+    const box = await screen.findByRole("checkbox", { name: "Machine" });
+    box.focus();
+    await user.keyboard(" ");
+    expect(box).not.toBeChecked();
+  });
 });

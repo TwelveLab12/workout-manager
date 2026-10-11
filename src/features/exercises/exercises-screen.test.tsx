@@ -6,7 +6,9 @@ import { APP_DEFAULTS, createLibraryExercise } from "@/domain/exercise-library";
 import { addExercise, createExercise, createSet, createWorkout } from "@/domain/operations";
 import {
   listLibrary,
+  loadEquipment,
   loadGlobalDefaults,
+  saveEquipment,
   saveLibraryExercise,
 } from "@/lib/exercise-library/exercise-library-store";
 import {
@@ -192,5 +194,58 @@ describe("page des exercices", () => {
     expect(screen.getByRole("radio", { name: /2,5/ })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "lb" }));
     expect(screen.getByRole("radio", { name: "5" })).toBeChecked();
+  });
+});
+
+describe("mon matériel", () => {
+  it("coche tout le matériel d'origine par défaut", async () => {
+    await renderScreen();
+    expect(screen.getByRole("checkbox", { name: "Barre" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Poulie" })).toBeChecked();
+  });
+
+  it("enregistre ce qu'on décoche, et le nouvel exercice ne propose plus que le reste", async () => {
+    const user = await renderScreen();
+    await user.click(screen.getByRole("checkbox", { name: "Kettlebell" }));
+    await waitFor(async () => expect(await loadEquipment(db)).not.toContain("Kettlebell"));
+
+    await user.click(screen.getByRole("button", { name: "Ajouter un exercice" }));
+    expect(screen.getByRole("radio", { name: "Barre" })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Kettlebell" })).not.toBeInTheDocument();
+  });
+
+  it("ajoute un matériel à soi, le propose, puis le retire", async () => {
+    const user = await renderScreen();
+    await user.type(screen.getByLabelText("Ajouter un matériel"), "Landmine");
+    await user.click(screen.getByRole("button", { name: "Ajouter" }));
+    expect(await screen.findByText("Landmine")).toBeVisible();
+    expect(screen.getByLabelText("Ajouter un matériel")).toHaveValue("");
+    await waitFor(async () => expect(await loadEquipment(db)).toContain("Landmine"));
+
+    await user.click(screen.getByRole("button", { name: "Ajouter un exercice" }));
+    expect(screen.getByRole("radio", { name: "Landmine" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+
+    await user.click(screen.getByRole("button", { name: "Retirer Landmine" }));
+    await waitFor(async () => expect(await loadEquipment(db)).not.toContain("Landmine"));
+    expect(screen.queryByText("Landmine")).not.toBeInTheDocument();
+  });
+
+  it("refuse un nom vide ou déjà présent, et le dit", async () => {
+    const user = await renderScreen();
+    await user.click(screen.getByRole("button", { name: "Ajouter" }));
+    expect(await screen.findByText("Donne un nom au matériel.")).toHaveAttribute("role", "alert");
+    await user.type(screen.getByLabelText("Ajouter un matériel"), "barre");
+    await user.click(screen.getByRole("button", { name: "Ajouter" }));
+    expect(await screen.findByText("Ce matériel est déjà dans la liste.")).toBeVisible();
+  });
+
+  it("garde le matériel d'un exercice même s'il n'est plus dans la liste", async () => {
+    await seedHistory();
+    await saveEquipment(db, ["Haltère"]);
+    const user = await renderScreen();
+    await user.click(await screen.findByRole("button", { name: "Modifier Squat" }));
+    expect(screen.getByRole("radio", { name: "Barre" })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: "Poulie" })).not.toBeInTheDocument();
   });
 });

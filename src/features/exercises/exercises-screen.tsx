@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { equipmentOptionsFor } from "@/domain/equipment";
 import {
   APP_DEFAULTS,
   createLibraryExercise,
@@ -14,8 +15,10 @@ import {
 } from "@/domain/exercise-library";
 import {
   listLibrary,
+  loadEquipment,
   loadGlobalDefaults,
   removeLibraryExercise,
+  saveEquipment,
   saveGlobalDefaults,
   saveLibraryExercise,
 } from "@/lib/exercise-library/exercise-library-store";
@@ -27,17 +30,17 @@ import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
 import { Chip } from "../workout/chip";
 import {
   buildCatalog,
-  EQUIPMENT,
   mergeCatalog,
   normalize,
   type CatalogEntry,
 } from "../workout/exercise-catalog";
 import { DefaultsFields } from "./defaults-fields";
+import { EquipmentSection } from "./equipment-section";
 
 type Loaded =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; catalog: CatalogEntry[]; defaults: ExerciseDefaults };
+  | { status: "ready"; catalog: CatalogEntry[]; defaults: ExerciseDefaults; equipment: string[] };
 
 /** `null` : création ; sinon l'exercice modifié. */
 type Editing = { entry: CatalogEntry | null } | null;
@@ -82,13 +85,18 @@ export function ExercisesScreen({
   useEffect(() => {
     let cancelled = false;
     const database = getWorkoutDatabase();
-    Promise.all([repository.list(), listLibrary(database), loadGlobalDefaults(database)]).then(
-      ([workouts, library, defaults]) => {
+    Promise.all([
+      repository.list(),
+      listLibrary(database),
+      loadGlobalDefaults(database),
+      loadEquipment(database),
+    ]).then(
+      ([workouts, library, defaults, equipment]) => {
         if (cancelled) return;
         const catalog = mergeCatalog(library, buildCatalog(workouts)).sort((a, b) =>
           a.name.localeCompare(b.name, "fr"),
         );
-        setLoaded({ status: "ready", catalog, defaults });
+        setLoaded({ status: "ready", catalog, defaults, equipment });
       },
       () => {
         if (!cancelled) setLoaded({ status: "error" });
@@ -105,6 +113,19 @@ export function ExercisesScreen({
     try {
       await saveGlobalDefaults(getWorkoutDatabase(), next);
       setMessage("Réglages par défaut enregistrés.");
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  async function changeEquipment(next: string[]) {
+    setFailed(false);
+    setLoaded((current) =>
+      current.status === "ready" ? { ...current, equipment: next } : current,
+    );
+    try {
+      await saveEquipment(getWorkoutDatabase(), next);
+      setMessage("Matériel enregistré.");
     } catch {
       setFailed(true);
     }
@@ -168,6 +189,7 @@ export function ExercisesScreen({
             key={editing.entry?.name ?? "nouveau"}
             entry={editing.entry}
             catalog={loaded.catalog}
+            equipmentList={loaded.equipment}
             global={loaded.defaults}
             onCancel={() => {
               nextFocus.current = editing.entry ? `edit:${editing.entry.name}` : "add";
@@ -204,6 +226,7 @@ export function ExercisesScreen({
                 Revenir aux valeurs de l&apos;application
               </Button>
             </section>
+            <EquipmentSection equipment={loaded.equipment} onChange={changeEquipment} />
             <section aria-labelledby="library-title" className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3">
                 <h2 id="library-title" className="font-heading text-xl font-bold">
@@ -312,13 +335,21 @@ export function ExercisesScreen({
 interface ExerciseEditorProps {
   entry: CatalogEntry | null;
   catalog: CatalogEntry[];
+  equipmentList: string[];
   global: ExerciseDefaults;
   onCancel: () => void;
   onSaved: (name: string) => void;
 }
 
 /** Création ou modification d'un exercice : sa fiche et ses réglages propres (écarts avec le global). */
-function ExerciseEditor({ entry, catalog, global, onCancel, onSaved }: ExerciseEditorProps) {
+function ExerciseEditor({
+  entry,
+  catalog,
+  equipmentList,
+  global,
+  onCancel,
+  onSaved,
+}: ExerciseEditorProps) {
   const [name, setName] = useState(entry?.name ?? "");
   const [equipment, setEquipment] = useState(entry?.equipment ?? "");
   const [description, setDescription] = useState(entry?.description ?? "");
@@ -331,11 +362,7 @@ function ExerciseEditor({ entry, catalog, global, onCancel, onSaved }: ExerciseE
 
   useEffect(() => nameInput.current?.focus(), []);
 
-  const equipmentOptions = [
-    "",
-    ...EQUIPMENT,
-    ...(entry?.equipment && !EQUIPMENT.some((e) => e === entry.equipment) ? [entry.equipment] : []),
-  ];
+  const equipmentOptions = ["", ...equipmentOptionsFor(equipmentList, entry?.equipment)];
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

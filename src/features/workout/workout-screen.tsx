@@ -30,6 +30,7 @@ import {
   seedExercise,
   type ExerciseDefaults,
 } from "@/domain/exercise-library";
+import { DEFAULT_EQUIPMENT } from "@/domain/equipment";
 import { restSlots } from "@/domain/rest-slots";
 import { countItemsSets } from "@/domain/set-count";
 import { restAfterExercise, restAfterSet } from "@/domain/set-rest";
@@ -37,7 +38,11 @@ import { weightStepOf } from "@/domain/weight-step";
 import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
 import { formatClock, formatLongDate } from "@/lib/format";
 import { scheduleAlarm, cancelAlarm } from "@/lib/audio/rest-alarm";
-import { listLibrary, loadGlobalDefaults } from "@/lib/exercise-library/exercise-library-store";
+import {
+  listLibrary,
+  loadEquipment,
+  loadGlobalDefaults,
+} from "@/lib/exercise-library/exercise-library-store";
 import {
   getWorkoutDatabase,
   getWorkoutRepository,
@@ -146,6 +151,8 @@ function WorkoutSession({
   const [templateFailed, setTemplateFailed] = useState(false);
   const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
   /** Réglages globaux des exercices, lus à l'ouverture de « Ajouter un exercice » (ADR 0032). */
+  /** Matériel de l'utilisateur, proposé dans le formulaire d'exercice (ADR 0033). */
+  const [equipment, setEquipment] = useState<readonly string[]>(DEFAULT_EQUIPMENT);
   const [globalDefaults, setGlobalDefaults] = useState<ExerciseDefaults>(APP_DEFAULTS);
   const { message: announcement, announce } = useAnnouncer();
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -168,6 +175,18 @@ function WorkoutSession({
     },
   );
   useWakeLock(preferences.keepScreenAwake && timer.runningId !== null && !timer.paused);
+
+  // Le matériel est facultatif : s'il est illisible, tout le matériel d'origine reste proposé.
+  useEffect(() => {
+    let cancelled = false;
+    loadEquipment(getWorkoutDatabase()).then(
+      (mine) => !cancelled && setEquipment(mine),
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const readyWorkout = state.status === "ready" ? state.workout : null;
   const readyDate = readyWorkout?.date;
@@ -272,9 +291,11 @@ function WorkoutSession({
       repository.list(),
       listLibrary(database).catch(() => []),
       loadGlobalDefaults(database).catch(() => APP_DEFAULTS),
+      loadEquipment(database).catch(() => [...DEFAULT_EQUIPMENT]),
     ]).then(
-      ([workouts, library, defaults]) => {
+      ([workouts, library, defaults, mine]) => {
         setGlobalDefaults(defaults);
+        setEquipment(mine);
         setCatalog(
           mergeCatalog(
             library,
@@ -558,6 +579,7 @@ function WorkoutSession({
             title="Modifier l'exercice"
             submitLabel="Enregistrer"
             initial={exercise.exercise}
+            equipment={equipment}
             unit={exercise.sets[0]?.unit}
             doubled={exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2)}
             position={{
@@ -604,6 +626,7 @@ function WorkoutSession({
             title={sheet.variantOf ? "Ajouter avec d'autres réglages" : "Nouvel exercice"}
             submitLabel="Ajouter à la séance"
             initial={sheet.initial}
+            equipment={equipment}
             unit={sheet.firstSet?.unit}
             doubled={sheet.doubled}
             onSubmit={(exercise, { doubled }) =>

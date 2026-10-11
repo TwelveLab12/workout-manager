@@ -19,6 +19,7 @@ import {
 import { APP_DEFAULTS, createLibraryExercise } from "@/domain/exercise-library";
 import { DEFAULT_PREFERENCES } from "@/domain/preferences";
 import {
+  saveEquipment,
   saveGlobalDefaults,
   saveLibraryExercise,
 } from "@/lib/exercise-library/exercise-library-store";
@@ -180,6 +181,18 @@ describe("séance vide", () => {
         { reps: 12, unit: "lb", multiplier: 2 },
       ]);
     });
+  });
+
+  it("ne propose que le matériel de l'utilisateur dans un nouvel exercice", async () => {
+    await saveEquipment(holder.database as WorkoutDatabase, ["Barre", "Landmine"]);
+    const user = await renderToday();
+    await screen.findByText("Aucun exercice");
+    await user.click(screen.getByRole("button", { name: "+ Exercice" }));
+    await user.type(await screen.findByLabelText("Nom de l'exercice"), "Curl");
+    await user.click(screen.getByRole("button", { name: /Créer « Curl »/ }));
+    expect(await screen.findByRole("radio", { name: "Landmine" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Barre" })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Haltère" })).not.toBeInTheDocument();
   });
 
   it("un exercice supprimé de la bibliothèque ne revient pas dans « + Exercice »", async () => {

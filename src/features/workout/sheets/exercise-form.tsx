@@ -7,12 +7,12 @@ import { Label } from "@/components/ui/label";
 import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { stepCablePosition } from "@/domain/cable";
+import { DEFAULT_EQUIPMENT, equipmentOptionsFor } from "@/domain/equipment";
 import { SET_REST_PRESETS } from "@/domain/set-rest";
 import { WEIGHT_STEPS, weightStepOf } from "@/domain/weight-step";
 import type { ExerciseRef, WeightUnit } from "@/domain/workout";
 import { formatClock, formatNumber } from "@/lib/format";
 import { Chip } from "../chip";
-import { EQUIPMENT } from "../exercise-catalog";
 import { Stepper } from "../stepper";
 import { MoveButtons } from "./move-buttons";
 
@@ -22,6 +22,8 @@ interface ExerciseFormProps {
   initial: ExerciseRef;
   /** Unité des séries de l'exercice, qui détermine les pas de poids proposés. */
   unit?: WeightUnit;
+  /** Matériel de l'utilisateur, à proposer (ADR 0033) ; absent = tout le matériel d'origine. */
+  equipment?: readonly string[];
   /** L'exercice charge 2 éléments (haltères, poulies) : poids noté par élément, total affiché. */
   doubled?: boolean;
   onSubmit: (exercise: ExerciseRef, options: { doubled: boolean }) => void;
@@ -37,6 +39,7 @@ export function ExerciseForm({
   submitLabel,
   initial,
   unit = "kg",
+  equipment: equipmentChoices = DEFAULT_EQUIPMENT,
   doubled: initialDoubled,
   onSubmit,
   onDelete,
@@ -62,13 +65,7 @@ export function ExerciseForm({
   }, []);
 
   // Un équipement déjà saisi hors liste reste proposé, pour ne pas le perdre à la modification.
-  const options = [
-    "",
-    ...EQUIPMENT,
-    ...(initial.equipment && !EQUIPMENT.some((e) => e === initial.equipment)
-      ? [initial.equipment]
-      : []),
-  ];
+  const options = ["", ...equipmentOptionsFor(equipmentChoices, initial.equipment)];
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
