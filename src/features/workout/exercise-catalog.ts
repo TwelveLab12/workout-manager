@@ -1,4 +1,4 @@
-import type { DefaultsOverride, LibraryExercise } from "@/domain/exercise-library";
+import type { DefaultsOverride, ExerciseVariant, LibraryExercise } from "@/domain/exercise-library";
 import type { ExerciseRef, Workout } from "@/domain/workout";
 
 /** Minuscules, sans accents ni espaces autour : « Soulevé » et « souleve » se valent. */
@@ -11,7 +11,7 @@ export interface CatalogEntry extends ExerciseRef {
   /** Fait avec 2 éléments chargés (toutes les séries en ×2) la dernière fois ; absent sinon. */
   doubled?: true;
   /** Présent quand l'exercice est dans la bibliothèque (ADR 0032) : sa ligne et ses réglages propres. */
-  library?: { id: string; defaults: DefaultsOverride };
+  library?: { id: string; defaults: DefaultsOverride; variants: ExerciseVariant[] };
 }
 
 /** Ce que le choix d'un exercice du catalogue apporte à son ajout à la séance. */
@@ -79,7 +79,11 @@ export function mergeCatalog(
       name: exercise.name,
       ...(exercise.equipment ? { equipment: exercise.equipment } : {}),
       ...(exercise.description ? { description: exercise.description } : {}),
-      library: { id: exercise.id, defaults: exercise.defaults },
+      library: {
+        id: exercise.id,
+        defaults: exercise.defaults,
+        variants: exercise.variants ?? [],
+      },
     }));
   const fromHistory = derived.filter((entry) => {
     const key = normalize(entry.name);

@@ -28,7 +28,9 @@ import {
   APP_DEFAULTS,
   resolveDefaults,
   seedExercise,
+  variantSetValues,
   type ExerciseDefaults,
+  type ExerciseVariant,
 } from "@/domain/exercise-library";
 import { DEFAULT_EQUIPMENT } from "@/domain/equipment";
 import { restSlots } from "@/domain/rest-slots";
@@ -54,6 +56,8 @@ import { firstUnvalidatedSet, flattenSets, FullscreenSession } from "./fullscree
 import {
   buildCatalog,
   mergeCatalog,
+  normalize,
+  splitEntry,
   type CatalogEntry,
   type PickOptions,
 } from "./exercise-catalog";
@@ -336,6 +340,50 @@ function WorkoutSession({
     pushExercise(ref, firstSet);
   }
 
+  /**
+   * Ajoute une variante de la bibliothèque comme série de son exercice : à la séance si l'exercice
+   * y est déjà, sinon l'exercice est ajouté avec cette série. La feuille reste ouverte pour enchaîner
+   * les variantes (ADR 0034).
+   */
+  function addVariant(entry: CatalogEntry, variant: ExerciseVariant) {
+    const { exercise, options } = splitEntry(entry);
+    const resolved = resolveDefaults(globalDefaults, options.defaults);
+    const values = variantSetValues(variant, resolved);
+    const now = isoNow();
+    const setId = uuid();
+    const itemId = uuid();
+    apply((w) => {
+      const existing = w.items.find(
+        (item): item is ExerciseItem =>
+          item.type === "exercise" && normalize(item.exercise.name) === normalize(exercise.name),
+      );
+      if (existing) {
+        const last = existing.sets.at(-1);
+        return addSetWith(
+          w,
+          existing.id,
+          setId,
+          {
+            ...values,
+            unit: last?.unit ?? values.unit,
+            multiplier: last?.multiplier ?? values.multiplier,
+          },
+          false,
+          now,
+        );
+      }
+      const seeded = seedExercise(exercise, resolved, options.doubled);
+      const item = createExercise({
+        id: itemId,
+        now,
+        exercise: seeded.exercise,
+        sets: [createSet(setId, { ...values, multiplier: seeded.doubled ? 2 : 1 })],
+      });
+      return addExercise(w, item, now);
+    }, "Variante ajoutée");
+    announce(`${variant.name} ajoutée à ${exercise.name}`);
+  }
+
   function pushExercise(
     exercise: ExerciseRef,
     firstSet: Partial<WorkoutSet>,
@@ -610,6 +658,7 @@ function WorkoutSession({
           <AddExercise
             catalog={catalog}
             onPick={pickExercise}
+            onPickVariant={addVariant}
             onCreate={(name) => {
               const { exercise, doubled, firstSet } = seeded({ name });
               open({ kind: "new-exercise", initial: exercise, doubled, firstSet });

@@ -80,4 +80,13 @@ describe("ExercisesScreen (accessibilité)", () => {
     await user.keyboard(" ");
     expect(box).not.toBeChecked();
   });
+
+  it("l'éditeur avec des variantes n'a aucune violation axe", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ExercisesScreen />);
+    await user.click(await screen.findByRole("button", { name: "Modifier Pec fly" }));
+    await user.type(screen.getByLabelText("Ajouter une variante"), "Haute{Enter}");
+    expect(await screen.findByText("Variante « Haute »")).toBeVisible();
+    expect(await a11yViolations(container)).toEqual([]);
+  });
 });

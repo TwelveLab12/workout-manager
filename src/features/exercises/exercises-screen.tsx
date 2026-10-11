@@ -10,6 +10,7 @@ import {
   APP_DEFAULTS,
   createLibraryExercise,
   overrideFrom,
+  type ExerciseVariant,
   resolveDefaults,
   type ExerciseDefaults,
 } from "@/domain/exercise-library";
@@ -36,6 +37,7 @@ import {
 } from "../workout/exercise-catalog";
 import { DefaultsFields } from "./defaults-fields";
 import { EquipmentSection } from "./equipment-section";
+import { VariantsSection } from "./variants-section";
 
 type Loaded =
   | { status: "loading" }
@@ -354,6 +356,7 @@ function ExerciseEditor({
   const [equipment, setEquipment] = useState(entry?.equipment ?? "");
   const [description, setDescription] = useState(entry?.description ?? "");
   const [defaults, setDefaults] = useState(() => defaultsOf(entry, global));
+  const [variants, setVariants] = useState<ExerciseVariant[]>(entry?.library?.variants ?? []);
   /** Change au retour aux réglages par défaut : les champs numériques repartent de la nouvelle valeur. */
   const [resetCount, setResetCount] = useState(0);
   const [error, setError] = useState("");
@@ -389,6 +392,7 @@ function ExerciseEditor({
       equipment: equipment || undefined,
       description: description.trim() || undefined,
       defaults: overrideFrom(defaults, global),
+      variants,
     };
     try {
       // Renommer : l'ancien nom, s'il vient de l'historique, reviendrait dans la liste. Une ligne
@@ -492,6 +496,7 @@ function ExerciseEditor({
           Reprendre les réglages par défaut
         </Button>
       </section>
+      <VariantsSection variants={variants} cable={equipment === "Poulie"} onChange={setVariants} />
       {failed && (
         <p role="alert" className="text-destructive font-semibold">
           L&apos;enregistrement a échoué sur cet appareil.

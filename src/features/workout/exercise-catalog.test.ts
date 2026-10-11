@@ -159,6 +159,15 @@ describe("mergeCatalog", () => {
     expect(merged.map((entry) => entry.name)).toContain("Dips");
   });
 
+  it("expose les variantes de la ligne, vides sans variantes", () => {
+    const withVariants = lib("Chest fly", { variants: [{ id: "v", name: "Haute" }] });
+    const merged = mergeCatalog([withVariants, lib("Dips")], []);
+    expect(merged.find((entry) => entry.name === "Chest fly")?.library?.variants).toEqual([
+      { id: "v", name: "Haute" },
+    ]);
+    expect(merged.find((entry) => entry.name === "Dips")?.library?.variants).toEqual([]);
+  });
+
   it("garde l'identité de la ligne, que splitEntry ne recopie pas dans la fiche", () => {
     const [entry] = mergeCatalog([lib("Pec fly", { defaults: { doubled: true } })], []);
     expect(splitEntry(entry!)).toEqual({

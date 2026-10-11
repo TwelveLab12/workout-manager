@@ -33,12 +33,29 @@ export const APP_DEFAULTS: ExerciseDefaults = {
   doubled: false,
 };
 
+/**
+ * Une variante d'un exercice (ADR 0034) : un libellé et des réglages de série propres, ajoutés à la
+ * séance comme une série de l'exercice. Une clé absente = « comme l'exercice ».
+ */
+export interface ExerciseVariant {
+  id: string;
+  name: string;
+  /** Cran de la poulie (exercices à la poulie). */
+  cablePosition?: number;
+  reps?: number;
+  weight?: number;
+  /** Pause (s) après la série ; jamais 0, qui voudrait dire « enchaîné » (ADR 0024). */
+  restSec?: number;
+}
+
 /** Un exercice de la bibliothèque. Un exercice supprimé garde sa ligne (`deletedAt`) : elle masque le nom. */
 export interface LibraryExercise extends Syncable {
   name: string;
   equipment?: string;
   description?: string;
   defaults: DefaultsOverride;
+  /** Variantes pour l'ajout rapide ; absent = aucune. */
+  variants?: ExerciseVariant[];
 }
 
 /**
@@ -143,6 +160,31 @@ export function parseGlobalDefaults(value: unknown): ExerciseDefaults {
   return parsed.success ? resolveDefaults(APP_DEFAULTS, compact(parsed.data)) : APP_DEFAULTS;
 }
 
+const variantSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1),
+  cablePosition: z.number().int().min(1).optional().catch(undefined),
+  reps: z.number().int().positive().optional().catch(undefined),
+  weight: z.number().min(0).optional().catch(undefined),
+  restSec: z.number().int().positive().optional().catch(undefined),
+});
+
+/** Variantes lues du stockage : une variante illisible est écartée, pas l'exercice entier. */
+function parseVariants(value: unknown): ExerciseVariant[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((raw) => {
+    const parsed = variantSchema.safeParse(raw);
+    if (!parsed.success) return [];
+    return [compactVariant(parsed.data)];
+  });
+}
+
+function compactVariant(variant: ExerciseVariant): ExerciseVariant {
+  return Object.fromEntries(
+    Object.entries(variant).filter(([, entry]) => entry !== undefined),
+  ) as unknown as ExerciseVariant;
+}
+
 const isoSchema = z.string().refine((text) => !Number.isNaN(Date.parse(text)));
 
 const libraryExerciseSchema = z.object({
@@ -151,6 +193,7 @@ const libraryExerciseSchema = z.object({
   equipment: z.string().optional().catch(undefined),
   description: z.string().optional().catch(undefined),
   defaults: overrideSchema.catch({}),
+  variants: z.unknown().optional(),
   createdAt: isoSchema,
   updatedAt: isoSchema,
   deletedAt: isoSchema.nullable().catch(null),
@@ -160,9 +203,11 @@ const libraryExerciseSchema = z.object({
 export function parseLibraryExercise(value: unknown): LibraryExercise | null {
   const parsed = libraryExerciseSchema.safeParse(value);
   if (!parsed.success) return null;
-  const { equipment, description, defaults, ...rest } = parsed.data;
+  const { equipment, description, defaults, variants: rawVariants, ...rest } = parsed.data;
+  const variants = parseVariants(rawVariants);
   return {
     ...rest,
+    ...(variants.length > 0 ? { variants } : {}),
     ...(equipment ? { equipment } : {}),
     ...(description ? { description } : {}),
     defaults: compact(defaults),
@@ -176,16 +221,34 @@ export function createLibraryExercise(input: {
   equipment?: string;
   description?: string;
   defaults?: DefaultsOverride;
+  variants?: ExerciseVariant[];
 }): LibraryExercise {
-  const { id, now, name, equipment, description, defaults = {} } = input;
+  const { id, now, name, equipment, description, defaults = {}, variants = [] } = input;
   return {
     id,
     name,
     ...(equipment ? { equipment } : {}),
     ...(description ? { description } : {}),
     defaults: compact(defaults),
+    ...(variants.length > 0 ? { variants: variants.map(compactVariant) } : {}),
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
+  };
+}
+
+/** Les valeurs de la série qu'ajoute une variante : ses réglages, sinon ceux de l'exercice. */
+export function variantSetValues(
+  variant: ExerciseVariant,
+  defaults: ExerciseDefaults,
+): Partial<WorkoutSet> {
+  return {
+    reps: variant.reps ?? defaults.reps,
+    weight: variant.weight ?? defaults.weight,
+    unit: defaults.unit,
+    multiplier: defaults.doubled ? 2 : 1,
+    label: variant.name,
+    ...(variant.cablePosition ? { cablePositions: [variant.cablePosition] } : {}),
+    ...(variant.restSec ? { restSec: variant.restSec } : {}),
   };
 }
