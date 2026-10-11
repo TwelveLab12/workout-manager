@@ -21,12 +21,16 @@ interface VariantsSectionProps {
 /** Nombre facultatif : vide = « comme l'exercice ». La valeur n'est transmise que si elle est valide. */
 function OptionalNumberField({
   label,
+  name,
   value,
   min,
   integer,
   onValue,
 }: {
+  /** Libellé visible, court. */
   label: string;
+  /** Nom accessible complet (contient le libellé visible) : distingue les variantes entre elles. */
+  name: string;
   value: number | undefined;
   min: number;
   integer?: boolean;
@@ -36,17 +40,18 @@ function OptionalNumberField({
   const [text, setText] = useState(value === undefined ? "" : String(value).replace(".", ","));
   const parsed = Number(text.replace(",", "."));
   const invalid = text.trim() !== "" && (!Number.isFinite(parsed) || parsed < min);
+  const hintId = `${id}-hint`;
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>
-        {label}{" "}
-        <span className="text-muted-foreground font-normal">(comme l&apos;exercice si vide)</span>
-      </Label>
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
         inputMode={integer ? "numeric" : "decimal"}
         value={text}
+        placeholder="Comme l'exercice"
+        aria-label={name}
         aria-invalid={invalid}
+        aria-describedby={hintId}
         onChange={(event) => {
           setText(event.target.value);
           const raw = event.target.value.trim();
@@ -56,6 +61,9 @@ function OptionalNumberField({
         }}
         className="border-input h-12 text-base md:text-base"
       />
+      <p id={hintId} className="text-muted-foreground text-sm">
+        Vide : comme l&apos;exercice
+      </p>
     </div>
   );
 }
@@ -114,6 +122,9 @@ export function VariantsSection({ variants, cable, onChange }: VariantsSectionPr
                 <legend className="px-1 text-sm font-semibold">Variante « {variant.name} »</legend>
                 {cable && (
                   <div className="flex flex-col gap-1.5">
+                    <span className="text-sm font-medium" aria-hidden="true">
+                      Position de la poulie
+                    </span>
                     <Stepper
                       label={`Position de la poulie, ${variant.name}`}
                       value={
@@ -127,9 +138,10 @@ export function VariantsSection({ variants, cable, onChange }: VariantsSectionPr
                     />
                   </div>
                 )}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 items-start gap-3">
                   <OptionalNumberField
-                    label={`Répétitions, ${variant.name}`}
+                    label="Répétitions"
+                    name={`Répétitions, ${variant.name}`}
                     value={variant.reps}
                     min={1}
                     integer
@@ -138,7 +150,8 @@ export function VariantsSection({ variants, cable, onChange }: VariantsSectionPr
                     }
                   />
                   <OptionalNumberField
-                    label={`Poids, ${variant.name}`}
+                    label="Poids"
+                    name={`Poids, ${variant.name}`}
                     value={variant.weight}
                     min={0}
                     onValue={(weight) =>
