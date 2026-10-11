@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import {
+  APP_DEFAULTS,
+  createLibraryExercise,
+  overrideFrom,
+  parseGlobalDefaults,
+  parseLibraryExercise,
+  resolveDefaults,
+  seedExercise,
+  type ExerciseDefaults,
+} from "./exercise-library";
+
+const global: ExerciseDefaults = { ...APP_DEFAULTS, restSec: 90 };
+
+describe("resolveDefaults", () => {
+  it("prend le réglage de l'exercice, sinon le global, sinon celui de l'application", () => {
+    expect(resolveDefaults(APP_DEFAULTS)).toEqual(APP_DEFAULTS);
+    expect(resolveDefaults(global, { reps: 12 })).toEqual({ ...global, reps: 12 });
+    expect(resolveDefaults(global, { reps: undefined })).toEqual(global);
+  });
+
+  it("ne reprend pas le pas du global quand l'exercice change d'unité", () => {
+    const withStep: ExerciseDefaults = { ...global, weightStep: 1.25 };
+    expect(resolveDefaults(withStep, { unit: "lb" }).weightStep).toBeUndefined();
+    expect(resolveDefaults(withStep, { unit: "lb", weightStep: 10 }).weightStep).toBe(10);
+    expect(resolveDefaults(withStep, { reps: 5 }).weightStep).toBe(1.25);
+  });
+});
+
+describe("overrideFrom", () => {
+  it("ne garde que les écarts avec le global", () => {
+    expect(overrideFrom(global, global)).toEqual({});
+    expect(overrideFrom({ ...global, reps: 15, weight: 8 }, global)).toEqual({
+      reps: 15,
+      weight: 8,
+    });
+  });
+
+  it("écrit « aucune pause » à 0 quand le global en a une", () => {
+    const { restSec: _restSec, ...none } = global;
+    expect(overrideFrom(none, global)).toEqual({ restSec: 0 });
+    expect(resolveDefaults(global, { restSec: 0 }).restSec).toBe(0);
+  });
+
+  it("garde l'aller-retour : résoudre l'écart redonne l'exercice édité", () => {
+    const edited: ExerciseDefaults = {
+      ...global,
+      unit: "lb",
+      weightStep: 10,
+      doubled: true,
+      unilateral: true,
+    };
+    expect(resolveDefaults(global, overrideFrom(edited, global))).toEqual(edited);
+  });
+});
+
+describe("seedExercise", () => {
+  it("applique pas, pause, unilatéral et première série", () => {
+    const seeded = seedExercise(
+      { name: "Élévation latérale" },
+      { ...global, weightStep: 0.5, unilateral: true, reps: 12, weight: 6, doubled: true },
+    );
+    expect(seeded.exercise).toEqual({
+      name: "Élévation latérale",
+      weightStep: 0.5,
+      restSec: 90,
+      unilateral: true,
+    });
+    expect(seeded.doubled).toBe(true);
+    expect(seeded.firstSet).toEqual({ reps: 12, weight: 6, unit: "kg", multiplier: 2 });
+  });
+
+  it("laisse la fiche d'un exercice de l'historique l'emporter, et l'historique décider des éléments", () => {
+    const seeded = seedExercise({ name: "Curl", weightStep: 1, restSec: 60 }, global, false);
+    expect(seeded.exercise).toMatchObject({ weightStep: 1, restSec: 60 });
+    expect(seedExercise({ name: "Curl" }, { ...global, doubled: true }, false).doubled).toBe(false);
+  });
+
+  it("n'écrit ni pas ni pause sans réglage, ni pause à 0", () => {
+    expect(seedExercise({ name: "Squat" }, APP_DEFAULTS).exercise).toEqual({ name: "Squat" });
+    expect(seedExercise({ name: "Squat" }, { ...global, restSec: 0 }).exercise).toEqual({
+      name: "Squat",
+    });
+  });
+});
+
+describe("lecture défensive", () => {
+  it("retombe sur les valeurs de l'application pour une valeur absente ou invalide", () => {
+    expect(parseGlobalDefaults(undefined)).toEqual(APP_DEFAULTS);
+    expect(parseGlobalDefaults({ unit: "stone", reps: -3, weight: "lourd" })).toEqual(APP_DEFAULTS);
+    expect(parseGlobalDefaults({ unit: "lb", reps: 10 })).toEqual({
+      ...APP_DEFAULTS,
+      unit: "lb",
+      reps: 10,
+    });
+  });
+
+  it("écarte un exercice illisible, répare un réglage abîmé", () => {
+    expect(parseLibraryExercise({ id: "", name: "x" })).toBeNull();
+    const exercise = createLibraryExercise({
+      id: "1",
+      now: "2026-10-11T10:00:00.000Z",
+      name: "Pec fly",
+      equipment: "Poulie",
+      defaults: { reps: 12 },
+    });
+    expect(parseLibraryExercise(exercise)).toEqual(exercise);
+    expect(parseLibraryExercise({ ...exercise, defaults: { reps: "x", unit: "kg" } })).toEqual({
+      ...exercise,
+      defaults: { unit: "kg" },
+    });
+  });
+});

@@ -1,3 +1,4 @@
+import type { DefaultsOverride, LibraryExercise } from "@/domain/exercise-library";
 import type { ExerciseRef, Workout } from "@/domain/workout";
 
 export const EQUIPMENT = [
@@ -19,15 +20,25 @@ export function normalize(text: string): string {
 export interface CatalogEntry extends ExerciseRef {
   /** Fait avec 2 éléments chargés (toutes les séries en ×2) la dernière fois ; absent sinon. */
   doubled?: true;
+  /** Présent quand l'exercice est dans la bibliothèque (ADR 0032) : sa ligne et ses réglages propres. */
+  library?: { id: string; defaults: DefaultsOverride };
+}
+
+/** Ce que le choix d'un exercice du catalogue apporte à son ajout à la séance. */
+export interface PickOptions {
+  /** Connu par l'historique ; absent = réglage par défaut. */
+  doubled: boolean | undefined;
+  /** Réglages propres à l'exercice de la bibliothèque. */
+  defaults: DefaultsOverride | undefined;
 }
 
 /** Sépare la fiche de l'exercice (qui s'enregistre) de ce que le catalogue en déduit. */
 export function splitEntry(entry: CatalogEntry): {
   exercise: ExerciseRef;
-  options: { doubled: boolean };
+  options: PickOptions;
 } {
-  const { doubled = false, ...exercise } = entry;
-  return { exercise, options: { doubled } };
+  const { doubled, library, ...exercise } = entry;
+  return { exercise, options: { doubled, defaults: library?.defaults } };
 }
 
 /**
@@ -53,6 +64,38 @@ export function buildCatalog(workouts: readonly Workout[]): CatalogEntry[] {
     }
   }
   return catalog;
+}
+
+/**
+ * Le catalogue complet : les exercices de la bibliothèque, puis ceux déduits de l'historique qu'elle
+ * ne remplace pas. La bibliothèque l'emporte sur le nom (comparé sans accents ni casse) ; une ligne
+ * supprimée masque l'exercice de l'historique de ce nom, qui sinon reviendrait aussitôt (ADR 0032).
+ */
+export function mergeCatalog(
+  library: readonly LibraryExercise[],
+  derived: readonly CatalogEntry[],
+): CatalogEntry[] {
+  const live = new Map<string, LibraryExercise>();
+  const hidden = new Set<string>();
+  for (const exercise of library) {
+    const key = normalize(exercise.name);
+    if (!key) continue;
+    if (exercise.deletedAt === null) live.set(key, exercise);
+    else hidden.add(key);
+  }
+  const fromLibrary: CatalogEntry[] = [...live.entries()]
+    .sort(([, a], [, b]) => b.updatedAt.localeCompare(a.updatedAt))
+    .map(([, exercise]) => ({
+      name: exercise.name,
+      ...(exercise.equipment ? { equipment: exercise.equipment } : {}),
+      ...(exercise.description ? { description: exercise.description } : {}),
+      library: { id: exercise.id, defaults: exercise.defaults },
+    }));
+  const fromHistory = derived.filter((entry) => {
+    const key = normalize(entry.name);
+    return !live.has(key) && !hidden.has(key);
+  });
+  return [...fromLibrary, ...fromHistory];
 }
 
 export const MAX_SUGGESTIONS = 8;

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { createLibraryExercise } from "@/domain/exercise-library";
 import { createExercise, createRest, createSet, createWorkout } from "@/domain/operations";
 import type { Workout, WorkoutItem } from "@/domain/workout";
 import {
   buildCatalog,
   MAX_SUGGESTIONS,
+  mergeCatalog,
   normalize,
   searchCatalog,
   splitEntry,
@@ -87,11 +89,11 @@ describe("buildCatalog : exercice chargé avec 2 éléments", () => {
     const entry = buildCatalog([workout("2026-10-07", [withSets("Curl", [2])])])[0]!;
     expect(splitEntry(entry)).toEqual({
       exercise: { name: "Curl" },
-      options: { doubled: true },
+      options: { doubled: true, defaults: undefined },
     });
     expect(splitEntry({ name: "Squat" })).toEqual({
       exercise: { name: "Squat" },
-      options: { doubled: false },
+      options: { doubled: undefined, defaults: undefined },
     });
   });
 });
@@ -126,5 +128,42 @@ describe("searchCatalog", () => {
   it("plafonne le nombre de suggestions", () => {
     const many = Array.from({ length: 30 }, (_, i) => ({ name: `Curl ${i}` }));
     expect(searchCatalog(many, "curl").matches).toHaveLength(MAX_SUGGESTIONS);
+  });
+});
+
+describe("mergeCatalog", () => {
+  const lib = (name: string, extra: Partial<Parameters<typeof createLibraryExercise>[0]> = {}) =>
+    createLibraryExercise({ id: crypto.randomUUID(), now: T, name, ...extra });
+  const history = buildCatalog([workout("2026-10-07", [ex("Squat", "Barre"), ex("Dips")])]);
+
+  it("met la bibliothèque d'abord, puis l'historique qu'elle ne remplace pas", () => {
+    const merged = mergeCatalog([lib("Pec fly", { defaults: { reps: 12 } })], history);
+    expect(merged.map((entry) => entry.name)).toEqual(["Pec fly", "Dips", "Squat"]);
+    expect(merged[0]?.library?.defaults).toEqual({ reps: 12 });
+  });
+
+  it("préfère la fiche de la bibliothèque à celle de l'historique, au nom près", () => {
+    const merged = mergeCatalog([lib("squat", { equipment: "Machine" })], history);
+    expect(merged.filter((entry) => normalize(entry.name) === "squat")).toEqual([
+      expect.objectContaining({ name: "squat", equipment: "Machine" }),
+    ]);
+  });
+
+  it("masque l'exercice de l'historique dont une ligne supprimée porte le nom", () => {
+    const removed = { ...lib("Dips"), deletedAt: T };
+    expect(mergeCatalog([removed], history).map((entry) => entry.name)).toEqual(["Squat"]);
+  });
+
+  it("une ligne vivante du même nom l'emporte sur une ligne supprimée", () => {
+    const merged = mergeCatalog([{ ...lib("Dips"), deletedAt: T }, lib("Dips")], history);
+    expect(merged.map((entry) => entry.name)).toContain("Dips");
+  });
+
+  it("garde l'identité de la ligne, que splitEntry ne recopie pas dans la fiche", () => {
+    const [entry] = mergeCatalog([lib("Pec fly", { defaults: { doubled: true } })], []);
+    expect(splitEntry(entry!)).toEqual({
+      exercise: { name: "Pec fly" },
+      options: { doubled: undefined, defaults: { doubled: true } },
+    });
   });
 });

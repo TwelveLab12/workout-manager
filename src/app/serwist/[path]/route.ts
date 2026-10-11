@@ -7,12 +7,13 @@ const revision = process.env.VERCEL_GIT_COMMIT_SHA ?? crypto.randomUUID();
 
 export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } = createSerwistRoute(
   {
-    // Les pages de l'app (ADR 0008, ADR 0027 pour les modèles) : tout le reste (scripts, styles, polices) est précaché par
+    // Les pages de l'app (ADR 0008, ADR 0027 pour les modèles, ADR 0032 pour les exercices) : tout le reste (scripts, styles, polices) est précaché par
     // Serwist à partir du build. Une séance se lit dans IndexedDB, aucune page n'est propre à une séance.
     additionalPrecacheEntries: [
       { url: "/", revision },
       { url: "/historique", revision },
       { url: "/modeles", revision },
+      { url: "/exercices", revision },
     ],
     // Tout ce que le build produit (scripts, styles, polices), et rien de `public/` : l'application
     // n'y garde que des fichiers qui ne servent pas hors ligne. Par défaut, Serwist précacherait aussi

@@ -16,7 +16,12 @@ import {
   DexieWorkoutRepository,
   WorkoutDatabase,
 } from "@/lib/repositories/dexie-workout-repository";
+import { APP_DEFAULTS, createLibraryExercise } from "@/domain/exercise-library";
 import { DEFAULT_PREFERENCES } from "@/domain/preferences";
+import {
+  saveGlobalDefaults,
+  saveLibraryExercise,
+} from "@/lib/exercise-library/exercise-library-store";
 import { savePreferences } from "@/lib/preferences/preferences-store";
 import { WorkoutScreen } from "./workout-screen";
 
@@ -126,6 +131,68 @@ describe("séance vide", () => {
         exercise: { name: "Développé couché", equipment: "Haltère" },
       });
     });
+  });
+
+  it("ajoute un exercice de la bibliothèque avec ses réglages, sur ceux par défaut", async () => {
+    const db = holder.database as WorkoutDatabase;
+    await saveGlobalDefaults(db, { ...APP_DEFAULTS, reps: 10, weight: 30, restSec: 90 });
+    await saveLibraryExercise(
+      db,
+      createLibraryExercise({
+        id: crypto.randomUUID(),
+        now: T,
+        name: "Élévation latérale",
+        defaults: { weight: 6, weightStep: 0.5, doubled: true, unilateral: true },
+      }),
+    );
+    const user = await renderToday();
+    await screen.findByText("Aucun exercice");
+    await user.click(screen.getByRole("button", { name: "+ Exercice" }));
+    await user.click(await screen.findByRole("button", { name: /^Élévation latérale/ }));
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Élévation latérale" }),
+    ).toBeInTheDocument();
+    await waitFor(async () => {
+      const first = (await stored())?.items[0];
+      expect(first?.type === "exercise" && first).toMatchObject({
+        exercise: { name: "Élévation latérale", weightStep: 0.5, restSec: 90, unilateral: true },
+        sets: [{ reps: 10, weight: 6, unit: "kg", multiplier: 2 }],
+      });
+    });
+  });
+
+  it("préremplit le formulaire d'un nouvel exercice avec les réglages globaux", async () => {
+    const db = holder.database as WorkoutDatabase;
+    await saveGlobalDefaults(db, { ...APP_DEFAULTS, unit: "lb", reps: 12, doubled: true });
+    const user = await renderToday();
+    await screen.findByText("Aucun exercice");
+    await user.click(screen.getByRole("button", { name: "+ Exercice" }));
+    await user.type(await screen.findByLabelText("Nom de l'exercice"), "Curl");
+    await user.click(screen.getByRole("button", { name: /Créer « Curl »/ }));
+    expect(await screen.findByRole("checkbox", { name: /2 éléments chargés/ })).toBeChecked();
+    expect(screen.getByRole("group", { name: /Pas du poids \(lb\)/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ajouter à la séance" }));
+
+    await waitFor(async () => {
+      const first = (await stored())?.items[0];
+      expect(first?.type === "exercise" && first.sets).toMatchObject([
+        { reps: 12, unit: "lb", multiplier: 2 },
+      ]);
+    });
+  });
+
+  it("un exercice supprimé de la bibliothèque ne revient pas dans « + Exercice »", async () => {
+    const db = holder.database as WorkoutDatabase;
+    await saveLibraryExercise(db, {
+      ...createLibraryExercise({ id: crypto.randomUUID(), now: T, name: "Dips" }),
+      deletedAt: T,
+    });
+    const user = await renderToday();
+    await screen.findByText("Aucun exercice");
+    await user.click(screen.getByRole("button", { name: "+ Exercice" }));
+    await screen.findByText("Aucun exercice enregistré pour le moment.");
+    expect(screen.queryByRole("button", { name: /^Dips/ })).not.toBeInTheDocument();
   });
 
   it("refuse un nom vide et le dit, sans créer d'exercice", async () => {
