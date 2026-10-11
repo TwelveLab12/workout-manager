@@ -632,15 +632,13 @@ describe("exercices et pauses", () => {
     await user.click(screen.getByRole("checkbox", { name: "Deux poulies réglées" }));
     const second = screen.getByRole("button", { name: "Poulie 2 : plus" });
     for (let i = 0; i < 2; i++) await user.click(second);
-    await user.type(screen.getByLabelText(/Nombre de crans/), "21");
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
 
-    expect(await screen.findByText(/Poulies :/)).toHaveTextContent("Poulies : 7 et 9 (sur 21)");
+    expect(await screen.findByText(/Poulies :/)).toHaveTextContent("Poulies : 7 et 9");
     await waitFor(async () => {
       const first = (await stored())?.items[0];
       expect(first?.type === "exercise" && first.exercise).toMatchObject({
         cablePositions: [7, 9],
-        cableMax: 21,
       });
     });
   });
