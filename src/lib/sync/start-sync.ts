@@ -3,7 +3,10 @@ import type {
   WorkoutDatabase,
 } from "@/lib/repositories/dexie-workout-repository";
 import { DexieLocalSyncStore } from "./local-sync-store";
-import type { RemoteWorkoutStore } from "./remote";
+import { subscribeLibrary } from "@/lib/exercise-library/exercise-library-store";
+import { syncLibraryOnce } from "./library-sync";
+import { DexieLocalLibrarySyncStore } from "./local-library-sync-store";
+import type { RemoteLibraryStore, RemoteWorkoutStore } from "./remote";
 import { syncOnce } from "./sync";
 import {
   createSyncController,
@@ -47,7 +50,8 @@ export interface StartSyncOptions {
   userId: string;
   db: WorkoutDatabase;
   repository: DexieWorkoutRepository;
-  remote: RemoteWorkoutStore;
+  /** Un serveur qui sait aussi la bibliothèque (`RemoteLibraryStore`) la synchronise ; sinon, les séances seules. */
+  remote: RemoteWorkoutStore & Partial<RemoteLibraryStore>;
   env: SyncEnvironment;
   controller?: Partial<Pick<SyncControllerOptions, "debounceMs" | "retryBaseMs" | "retryMaxMs">>;
 }
@@ -70,13 +74,27 @@ export function startSync({
   controller: controllerOptions,
 }: StartSyncOptions): SyncRuntime {
   const local = new DexieLocalSyncStore(db, repository);
+  const libraryRemote =
+    remote.pullLibrary && remote.pushLibrary
+      ? {
+          pullLibrary: remote.pullLibrary.bind(remote),
+          pushLibrary: remote.pushLibrary.bind(remote),
+        }
+      : null;
+  const libraryLocal = new DexieLocalLibrarySyncStore(db);
   const controller = createSyncController({
-    run: () => syncOnce({ local, remote, userId }),
+    run: async () => {
+      const result = await syncOnce({ local, remote, userId });
+      if (libraryRemote)
+        await syncLibraryOnce({ local: libraryLocal, remote: libraryRemote, userId });
+      return result;
+    },
     online: env.isOnline(),
     ...controllerOptions,
   });
   const stops = [
     repository.subscribe(() => controller.requestSync()),
+    ...(libraryRemote ? [subscribeLibrary(() => controller.requestSync())] : []),
     env.onOnlineChange((online) => controller.setOnline(online)),
     env.onVisible(() => controller.requestSync()),
   ];

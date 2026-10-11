@@ -4,7 +4,7 @@ import type {
   WorkoutDatabase,
 } from "@/lib/repositories/dexie-workout-repository";
 import { checkConsent, forgetAccount, grantConsent, type SyncConsent } from "@/lib/sync/consent";
-import type { RemoteWorkoutStore } from "@/lib/sync/remote";
+import type { RemoteLibraryStore, RemoteWorkoutStore } from "@/lib/sync/remote";
 import {
   startSync,
   type StartSyncOptions,
@@ -38,7 +38,7 @@ export interface AccountStoreDeps {
   auth: AuthService | null;
   db: WorkoutDatabase;
   repository: DexieWorkoutRepository;
-  makeRemote: () => RemoteWorkoutStore;
+  makeRemote: () => RemoteWorkoutStore & Partial<RemoteLibraryStore>;
   env: SyncEnvironment;
   controller?: StartSyncOptions["controller"];
 }

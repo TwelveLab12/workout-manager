@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createLibraryExercise, SETTINGS_ID } from "@/domain/exercise-library";
 import { createWorkout } from "@/domain/operations";
 import type { AppSupabaseClient } from "@/lib/supabase/client";
 import { RemoteError } from "./remote";
@@ -182,5 +183,73 @@ describe("SupabaseRemoteStore.push", () => {
     await expect(new SupabaseRemoteStore(client).push(USER, workout(W1))).rejects.toBeInstanceOf(
       RemoteError,
     );
+  });
+});
+
+describe("SupabaseRemoteStore : bibliothèque", () => {
+  const libraryRow = (id: string, kind: string, data: unknown, syncedAt: string) => ({
+    id,
+    kind,
+    data,
+    synced_at: syncedAt,
+  });
+  const exercise = createLibraryExercise({ id: W1, now: T0, name: "Pec fly" });
+
+  it("lit la table des documents, par pages, dans l'ordre des écritures du serveur", async () => {
+    const { client, calls } = fakeClient({ data: [] });
+    await new SupabaseRemoteStore(client).pullLibrary(null, 200);
+    expect(calls).toEqual([
+      ["from", ["library_items"]],
+      ["select", ["id, kind, data, synced_at"]],
+      ["order", ["synced_at", { ascending: true }]],
+      ["order", ["id", { ascending: true }]],
+      ["limit", [200]],
+    ]);
+  });
+
+  it("rend les documents reçus, écarte les illisibles en les comptant", async () => {
+    const { client } = fakeClient({
+      data: [
+        libraryRow(W1, "exercise", exercise, "2026-10-11T12:00:01.000001+00:00"),
+        libraryRow(W2, "exercise", { id: W2 }, "2026-10-11T12:00:02.000002+00:00"),
+        libraryRow(SETTINGS_ID, "inconnu", {}, "2026-10-11T12:00:03.000003+00:00"),
+      ],
+    });
+    const page = await new SupabaseRemoteStore(client).pullLibrary(null, 200);
+    expect(page.rows.map((r) => [r.entry.kind, r.entry.doc.id])).toEqual([["exercise", W1]]);
+    expect(page.invalid).toBe(2);
+    expect(page.last).toEqual({ syncedAt: "2026-10-11T12:00:03.000003+00:00", id: SETTINGS_ID });
+  });
+
+  it("envoie un document en une ligne, sa sorte et ses colonnes concordantes", async () => {
+    const { client, calls } = fakeClient({});
+    await new SupabaseRemoteStore(client).pushLibrary(USER, { kind: "exercise", doc: exercise });
+    expect(calls).toEqual([
+      ["from", ["library_items"]],
+      [
+        "upsert",
+        [
+          {
+            user_id: USER,
+            id: W1,
+            kind: "exercise",
+            data: exercise,
+            created_at: T0,
+            updated_at: T0,
+            deleted_at: null,
+          },
+          { onConflict: "user_id,id" },
+        ],
+      ],
+    ]);
+  });
+
+  it("remonte les erreurs du serveur en RemoteError", async () => {
+    const { client } = fakeClient({ error: { message: "relation does not exist" } });
+    const store = new SupabaseRemoteStore(client);
+    await expect(store.pullLibrary(null, 10)).rejects.toBeInstanceOf(RemoteError);
+    await expect(
+      store.pushLibrary(USER, { kind: "exercise", doc: exercise }),
+    ).rejects.toBeInstanceOf(RemoteError);
   });
 });

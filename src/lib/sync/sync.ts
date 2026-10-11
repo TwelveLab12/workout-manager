@@ -27,17 +27,17 @@ export interface SyncDeps {
   userId: string;
 }
 
-const isoMinus = (iso: string, ms: number) => new Date(Date.parse(iso) - ms).toISOString();
+export const isoMinus = (iso: string, ms: number) => new Date(Date.parse(iso) - ms).toISOString();
 
 /** Plus petit identifiant possible : « tout ce qui est à cette horloge ou après ». */
-const NIL_ID = "00000000-0000-0000-0000-000000000000";
+export const NIL_ID = "00000000-0000-0000-0000-000000000000";
 
 /** Ordre total des positions : l'horloge d'abord, l'identifiant pour départager. */
-const isAfter = (a: PullCursor, b: PullCursor) =>
+export const isAfter = (a: PullCursor, b: PullCursor) =>
   a.syncedAt > b.syncedAt || (a.syncedAt === b.syncedAt && a.id > b.id);
 
-const encodeCursor = (cursor: PullCursor) => `${cursor.syncedAt}|${cursor.id}`;
-function decodeCursor(value: string | null): PullCursor | null {
+export const encodeCursor = (cursor: PullCursor) => `${cursor.syncedAt}|${cursor.id}`;
+export function decodeCursor(value: string | null): PullCursor | null {
   if (!value) return null;
   const at = value.lastIndexOf("|");
   return at < 0 ? null : { syncedAt: value.slice(0, at), id: value.slice(at + 1) };

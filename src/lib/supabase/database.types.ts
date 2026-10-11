@@ -1,4 +1,4 @@
-// Types de la base, écrits à la main d'après `supabase/migrations/20261007190000_workouts.sql`, dans
+// Types de la base, écrits à la main d'après `supabase/migrations/` (séances, bibliothèque), dans
 // la forme que produit `supabase gen types typescript`. Une fois le projet lié à la CLI, les
 // régénérer (voir docs/supabase.md) remplace ce fichier sans rien changer d'autre.
 
@@ -32,6 +32,39 @@ export type Database = {
           user_id?: string;
           id?: string;
           date?: string;
+          data?: Json;
+          created_at?: string;
+          updated_at?: string;
+          deleted_at?: string | null;
+          synced_at?: string;
+        };
+        Relationships: [];
+      };
+      library_items: {
+        Row: {
+          user_id: string;
+          id: string;
+          kind: string;
+          data: Json;
+          created_at: string;
+          updated_at: string;
+          deleted_at: string | null;
+          synced_at: string;
+        };
+        Insert: {
+          user_id?: string;
+          id: string;
+          kind: string;
+          data: Json;
+          created_at: string;
+          updated_at: string;
+          deleted_at?: string | null;
+          synced_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          id?: string;
+          kind?: string;
           data?: Json;
           created_at?: string;
           updated_at?: string;
