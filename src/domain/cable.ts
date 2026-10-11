@@ -1,8 +1,5 @@
 import type { ExerciseRef, WorkoutSet } from "./workout";
 
-/** Une machine à poulie a 1 ou 2 poulies, chacune réglée sur un cran à partir de 1. */
-export const MAX_PULLEYS = 2;
-
 /** Cran suivant ou précédent, sans plafond : le nombre de crans de la machine n'est pas suivi. */
 export function stepCablePosition(
   position: number | undefined,

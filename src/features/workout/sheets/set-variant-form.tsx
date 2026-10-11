@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { MAX_PULLEYS, stepCablePosition } from "@/domain/cable";
+import { stepCablePosition } from "@/domain/cable";
 import { stepWeight } from "@/domain/weight-step";
 import type { ExerciseRef, WorkoutSet } from "@/domain/workout";
 import { formatNumber } from "@/lib/format";
@@ -61,24 +61,16 @@ export function SetVariantForm({
   const [reps, setReps] = useState(set.reps);
   const [weight, setWeight] = useState(set.weight);
   const [label, setLabel] = useState(adding ? "" : (set.label ?? ""));
-  const [pulleys, setPulleys] = useState<(number | undefined)[]>(
-    set.cablePositions ?? exercise.cablePositions ?? [undefined],
+  const [cablePosition, setCablePosition] = useState<number | undefined>(
+    (set.cablePositions ?? exercise.cablePositions)?.[0],
   );
   const [chained, setChained] = useState(!adding && set.restSec === 0);
-  const [pulleyError, setPulleyError] = useState("");
   const labelInput = useRef<HTMLInputElement>(null);
   useEffect(() => labelInput.current?.focus(), []);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    const someSet = pulleys.some((position) => position !== undefined);
-    const allSet = pulleys.every((position) => position !== undefined);
-    if (hasCable && someSet && !allSet) {
-      setPulleyError("Règle chaque poulie, ou laisse le réglage vide.");
-      return;
-    }
-    setPulleyError("");
-    const positions = hasCable && allSet && someSet ? (pulleys as number[]) : undefined;
+    const positions = hasCable && cablePosition !== undefined ? [cablePosition] : undefined;
     // Un réglage identique à celui de l'exercice n'est pas recopié sur la série.
     const own =
       positions && JSON.stringify(positions) !== JSON.stringify(exercise.cablePositions)
@@ -131,45 +123,18 @@ export function SetVariantForm({
           />
         </div>
         {hasCable && (
-          <fieldset aria-describedby="set-pulley-error" className="flex flex-col gap-2">
+          <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 text-sm font-medium">
               Réglage de la poulie pour cette série{" "}
               <span className="text-muted-foreground font-normal">(facultatif)</span>
             </legend>
-            {pulleys.map((position, index) => (
-              <Stepper
-                key={index}
-                label={pulleys.length > 1 ? `Poulie ${index + 1}` : "Position de la poulie"}
-                value={position === undefined ? "—" : String(position)}
-                onStep={(direction) =>
-                  setPulleys((current) =>
-                    current.map((value, i) =>
-                      i === index ? stepCablePosition(value, direction) : value,
-                    ),
-                  )
-                }
-              />
-            ))}
-            <p
-              id="set-pulley-error"
-              role="alert"
-              className="text-destructive text-sm font-semibold empty:hidden"
-            >
-              {pulleyError}
-            </p>
-            <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
-              <input
-                type="checkbox"
-                checked={pulleys.length === MAX_PULLEYS}
-                onChange={(event) =>
-                  setPulleys((current) =>
-                    event.target.checked ? [current[0], current[0]] : [current[0]],
-                  )
-                }
-                className="accent-primary size-6 shrink-0"
-              />
-              Deux poulies réglées
-            </label>
+            <Stepper
+              label="Position de la poulie"
+              value={cablePosition === undefined ? "—" : String(cablePosition)}
+              onStep={(direction) =>
+                setCablePosition((current) => stepCablePosition(current, direction))
+              }
+            />
           </fieldset>
         )}
         {canChain && (
