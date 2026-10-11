@@ -1,11 +1,14 @@
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it } from "vitest";
+import { DEFAULT_EQUIPMENT } from "@/domain/equipment";
 import { APP_DEFAULTS, createLibraryExercise } from "@/domain/exercise-library";
 import { WorkoutDatabase } from "@/lib/repositories/dexie-workout-repository";
 import {
   listLibrary,
+  loadEquipment,
   loadGlobalDefaults,
   removeLibraryExercise,
+  saveEquipment,
   saveGlobalDefaults,
   saveLibraryExercise,
 } from "./exercise-library-store";
@@ -62,5 +65,19 @@ describe("réglages globaux", () => {
     const defaults = { ...APP_DEFAULTS, unit: "lb" as const, reps: 10, restSec: 90 };
     await saveGlobalDefaults(db, defaults);
     expect(await loadGlobalDefaults(db)).toEqual(defaults);
+  });
+});
+
+describe("matériel", () => {
+  it("propose tout le matériel d'origine tant que rien n'est enregistré", async () => {
+    expect(await loadEquipment(database())).toEqual([...DEFAULT_EQUIPMENT]);
+  });
+
+  it("garde le choix de l'utilisateur, même vide", async () => {
+    const db = database();
+    await saveEquipment(db, ["Barre", " Landmine "]);
+    expect(await loadEquipment(db)).toEqual(["Barre", "Landmine"]);
+    await saveEquipment(db, []);
+    expect(await loadEquipment(db)).toEqual([]);
   });
 });

@@ -1,3 +1,4 @@
+import { cleanEquipment, parseEquipment } from "@/domain/equipment";
 import {
   parseGlobalDefaults,
   parseLibraryExercise,
@@ -46,4 +47,15 @@ export async function saveGlobalDefaults(
   defaults: ExerciseDefaults,
 ): Promise<void> {
   await db.preferences.put({ key: DEFAULTS_KEY, value: defaults });
+}
+
+const EQUIPMENT_KEY = "equipment";
+
+/** Le matériel de l'utilisateur ; tout le matériel d'origine tant qu'il n'a rien choisi. */
+export async function loadEquipment(db: WorkoutDatabase): Promise<string[]> {
+  return parseEquipment((await db.preferences.get(EQUIPMENT_KEY))?.value);
+}
+
+export async function saveEquipment(db: WorkoutDatabase, equipment: string[]): Promise<void> {
+  await db.preferences.put({ key: EQUIPMENT_KEY, value: cleanEquipment(equipment) });
 }
