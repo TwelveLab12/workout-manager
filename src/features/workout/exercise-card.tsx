@@ -86,9 +86,6 @@ export function ExerciseCard({
               <span className="tabular-nums">
                 {formatCablePositions(exercise.exercise.cablePositions)}
               </span>
-              {exercise.exercise.cableMax && (
-                <span className="font-normal"> (sur {exercise.exercise.cableMax})</span>
-              )}
             </p>
           )}
           {unilateral && (

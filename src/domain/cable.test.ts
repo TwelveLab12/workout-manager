@@ -8,13 +8,8 @@ describe("stepCablePosition", () => {
     expect(stepCablePosition(1, -1)).toBe(1);
   });
 
-  it("monte sans plafond tant que la machine n'en a pas", () => {
+  it("monte sans plafond", () => {
     expect(stepCablePosition(21, 1)).toBe(22);
-  });
-
-  it("s'arrête au dernier cran de la machine", () => {
-    expect(stepCablePosition(20, 1, 21)).toBe(21);
-    expect(stepCablePosition(21, 1, 21)).toBe(21);
   });
 });
 

@@ -52,7 +52,6 @@ export function ExerciseForm({
   const [pulleys, setPulleys] = useState<(number | undefined)[]>(
     initial.cablePositions ?? [undefined],
   );
-  const [cableMax, setCableMax] = useState(initial.cableMax ? String(initial.cableMax) : "");
   const [error, setError] = useState("");
   const [pulleyError, setPulleyError] = useState("");
   const pulleyFieldset = useRef<HTMLFieldSetElement>(null);
@@ -101,7 +100,6 @@ export function ExerciseForm({
         restSec,
         unilateral: unilateral || undefined,
         ...(isCable && allSet && someSet ? { cablePositions: pulleys as number[] } : {}),
-        ...(isCable && Number(cableMax) > 0 ? { cableMax: Math.round(Number(cableMax)) } : {}),
         // Le pas par défaut n'est pas écrit : l'exercice garde ainsi le réglage global futur.
         weightStep: weightStep === weightStepOf({ name: "" }, unit) ? undefined : weightStep,
       },
@@ -212,9 +210,7 @@ export function ExerciseForm({
                   onStep={(direction) =>
                     setPulleys((current) =>
                       current.map((value, i) =>
-                        i === index
-                          ? stepCablePosition(value, direction, Number(cableMax) || undefined)
-                          : value,
+                        i === index ? stepCablePosition(value, direction) : value,
                       ),
                     )
                   }
@@ -241,21 +237,6 @@ export function ExerciseForm({
               />
               Deux poulies réglées
             </label>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="cable-max">
-                Nombre de crans de la machine{" "}
-                <span className="text-muted-foreground font-normal">(facultatif)</span>
-              </Label>
-              <Input
-                id="cable-max"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                value={cableMax}
-                onChange={(event) => setCableMax(event.target.value)}
-                className="border-input h-12 text-base md:text-base"
-              />
-            </div>
           </fieldset>
         )}
         <label className="flex min-h-12 items-center gap-3 text-sm font-medium">

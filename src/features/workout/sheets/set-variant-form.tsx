@@ -144,7 +144,7 @@ export function SetVariantForm({
                 onStep={(direction) =>
                   setPulleys((current) =>
                     current.map((value, i) =>
-                      i === index ? stepCablePosition(value, direction, exercise.cableMax) : value,
+                      i === index ? stepCablePosition(value, direction) : value,
                     ),
                   )
                 }
