@@ -683,6 +683,7 @@ function WorkoutSession({
                     },
                   ]),
               { icon: "📋", label: "Modèles de séance", href: "/modeles" },
+              { icon: "🏋", label: "Exercices et réglages", href: "/exercices" },
               { icon: "🗓", label: "Historique des séances", href: "/historique" },
               { icon: "☁", label: "Compte et synchronisation", href: "/compte" },
               {
