@@ -195,6 +195,43 @@ describe("séance vide", () => {
     expect(screen.queryByRole("radio", { name: "Haltère" })).not.toBeInTheDocument();
   });
 
+  it("ajoute les variantes d'un exercice une à une, sans fermer la feuille", async () => {
+    await saveLibraryExercise(
+      holder.database as WorkoutDatabase,
+      createLibraryExercise({
+        id: crypto.randomUUID(),
+        now: T,
+        name: "Chest fly",
+        equipment: "Poulie",
+        variants: [
+          { id: "v1", name: "Haute", cablePosition: 15, reps: 12, weight: 10 },
+          { id: "v2", name: "Basse", cablePosition: 3 },
+        ],
+      }),
+    );
+    const user = await renderToday();
+    await screen.findByText("Aucun exercice");
+    await user.click(screen.getByRole("button", { name: "+ Exercice" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Ajouter la variante Haute de Chest fly" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Ajouter la variante Basse de Chest fly" }),
+    );
+
+    // La feuille reste ouverte et annonce l'ajout.
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await waitFor(async () => {
+      const items = (await stored())?.items ?? [];
+      expect(items).toHaveLength(1);
+      const first = items[0];
+      expect(first?.type === "exercise" && first.sets).toMatchObject([
+        { label: "Haute", cablePositions: [15], reps: 12, weight: 10 },
+        { label: "Basse", cablePositions: [3], reps: 8 },
+      ]);
+    });
+  });
+
   it("un exercice supprimé de la bibliothèque ne revient pas dans « + Exercice »", async () => {
     const db = holder.database as WorkoutDatabase;
     await saveLibraryExercise(db, {

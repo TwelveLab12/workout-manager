@@ -249,3 +249,53 @@ describe("mon matériel", () => {
     expect(screen.queryByRole("radio", { name: "Poulie" })).not.toBeInTheDocument();
   });
 });
+
+describe("variantes", () => {
+  it("ajoute des variantes à un exercice, avec leurs réglages, et les garde", async () => {
+    const user = await renderScreen();
+    await user.click(screen.getByRole("button", { name: "Ajouter un exercice" }));
+    await user.type(screen.getByLabelText(/^Nom/), "Chest fly");
+    await user.click(screen.getByRole("radio", { name: "Poulie" }));
+    await user.type(screen.getByLabelText("Ajouter une variante"), "Poulie haute{Enter}");
+    await user.type(screen.getByLabelText("Ajouter une variante"), "Poulie basse");
+    await user.click(screen.getAllByRole("button", { name: "Ajouter" }).at(-1)!);
+
+    expect(await screen.findByText("Variante « Poulie haute »")).toBeVisible();
+    // Entrée dans le champ ajoute la variante sans envoyer l'exercice.
+    expect(screen.getByRole("heading", { name: "Nouvel exercice" })).toBeVisible();
+    const plus = screen.getByRole("button", { name: "Position de la poulie, Poulie haute : plus" });
+    for (let i = 0; i < 3; i++) await user.click(plus);
+    await user.type(screen.getByLabelText(/Répétitions, Poulie basse/), "15");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    await waitFor(async () => {
+      const [row] = await listLibrary(db);
+      expect(row?.variants).toMatchObject([
+        { name: "Poulie haute", cablePosition: 3 },
+        { name: "Poulie basse", reps: 15 },
+      ]);
+    });
+  });
+
+  it("refuse un nom de variante vide ou en double, et la retire", async () => {
+    const user = await renderScreen();
+    await user.click(screen.getByRole("button", { name: "Ajouter un exercice" }));
+    await user.click(screen.getAllByRole("button", { name: "Ajouter" }).at(-1)!);
+    expect(await screen.findByText("Donne un nom à la variante.")).toHaveAttribute("role", "alert");
+    await user.type(screen.getByLabelText("Ajouter une variante"), "Haute{Enter}");
+    await user.type(screen.getByLabelText("Ajouter une variante"), "haute{Enter}");
+    expect(await screen.findByText("Une variante porte déjà ce nom.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Retirer la variante Haute" }));
+    expect(screen.queryByText("Variante « Haute »")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Ajouter une variante")).toHaveFocus();
+  });
+
+  it("n'affiche le réglage de poulie que pour un exercice à la poulie", async () => {
+    const user = await renderScreen();
+    await user.click(screen.getByRole("button", { name: "Ajouter un exercice" }));
+    await user.type(screen.getByLabelText("Ajouter une variante"), "Haute{Enter}");
+    expect(screen.queryByRole("group", { name: /Position de la poulie/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Poulie" }));
+    expect(screen.getByRole("group", { name: "Position de la poulie, Haute" })).toBeVisible();
+  });
+});

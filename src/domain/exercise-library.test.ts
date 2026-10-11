@@ -7,6 +7,7 @@ import {
   parseLibraryExercise,
   resolveDefaults,
   seedExercise,
+  variantSetValues,
   type ExerciseDefaults,
 } from "./exercise-library";
 
@@ -109,5 +110,56 @@ describe("lecture défensive", () => {
       ...exercise,
       defaults: { unit: "kg" },
     });
+  });
+});
+
+describe("variantes", () => {
+  const now = "2026-10-11T10:00:00.000Z";
+
+  it("se relisent avec l'exercice, sans clé vide", () => {
+    const exercise = createLibraryExercise({
+      id: "a",
+      now,
+      name: "Chest fly",
+      variants: [
+        { id: "v1", name: "Haute", cablePosition: 15, reps: undefined },
+        { id: "v2", name: "Basse", weight: 7.5, restSec: 60 },
+      ],
+    });
+    expect(exercise.variants?.[0]).toEqual({ id: "v1", name: "Haute", cablePosition: 15 });
+    expect(parseLibraryExercise(exercise)).toEqual(exercise);
+  });
+
+  it("n'écrit pas de liste vide, et lit un exercice sans variantes", () => {
+    const exercise = createLibraryExercise({ id: "a", now, name: "Squat", variants: [] });
+    expect("variants" in exercise).toBe(false);
+    expect(parseLibraryExercise(exercise)?.variants).toBeUndefined();
+  });
+
+  it("écarte une variante illisible sans perdre l'exercice ni les autres variantes", () => {
+    const exercise = createLibraryExercise({ id: "a", now, name: "Chest fly" });
+    const parsed = parseLibraryExercise({
+      ...exercise,
+      variants: [{ id: "v1", name: "Haute" }, { id: "", name: "x" }, { id: "v3", name: "  " }, 4],
+    });
+    expect(parsed?.variants).toEqual([{ id: "v1", name: "Haute" }]);
+    expect(parseLibraryExercise({ ...exercise, variants: "oups" })?.variants).toBeUndefined();
+  });
+
+  it("variantSetValues : réglages de la variante, sinon ceux de l'exercice", () => {
+    const defaults: ExerciseDefaults = { ...APP_DEFAULTS, reps: 12, weight: 10, doubled: true };
+    expect(variantSetValues({ id: "v", name: "Haute" }, defaults)).toEqual({
+      reps: 12,
+      weight: 10,
+      unit: "kg",
+      multiplier: 2,
+      label: "Haute",
+    });
+    expect(
+      variantSetValues(
+        { id: "v", name: "Basse", cablePosition: 3, reps: 15, weight: 0, restSec: 45 },
+        defaults,
+      ),
+    ).toMatchObject({ reps: 15, weight: 0, label: "Basse", cablePositions: [3], restSec: 45 });
   });
 });
