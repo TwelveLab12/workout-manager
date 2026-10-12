@@ -810,9 +810,7 @@ describe("exercices et pauses", () => {
       within(screen.getByRole("banner")).getByRole("button", { name: "Menu de l'application" }),
     );
     const dialog = await sheet();
-    expect(
-      within(dialog).getByRole("link", { name: /Historique des séances/ }),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Historique" })).toBeInTheDocument();
   });
 
   it("n'offre que les enchaînements valides pour une nouvelle pause", async () => {
@@ -1068,7 +1066,7 @@ describe("modèles", () => {
     expect(firstOriginal?.type === "exercise" ? firstOriginal.sets[0]?.done : null).toBe(true);
   });
 
-  it("propose le menu « Modèles de séance » mais pas l'enregistrement d'une séance vide", async () => {
+  it("propose le menu « Modèles » mais pas l'enregistrement d'une séance vide", async () => {
     const user = await renderToday();
     await screen.findByText("Aucun exercice");
     expect(screen.getByRole("link", { name: "Partir d'un modèle" })).toHaveAttribute(
@@ -1077,7 +1075,7 @@ describe("modèles", () => {
     );
     await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
     const dialog = await sheet();
-    expect(within(dialog).getByRole("link", { name: /Modèles de séance/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Modèles" })).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: /Enregistrer comme modèle/ })).toBeNull();
   });
 

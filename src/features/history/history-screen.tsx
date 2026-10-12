@@ -1,10 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { summarizeWorkout } from "@/domain/session-summary";
 import type { Workout } from "@/domain/workout";
+import { LoadState } from "@/components/load-state";
 import { BackupActions } from "@/features/backup/backup-actions";
+import { NAV_ITEMS } from "@/features/navigation/nav-items";
+import { PageHeader } from "@/features/navigation/page-header";
 import { formatTotals, SessionDetail } from "./session-detail";
 import { formatLongDate } from "@/lib/format";
 import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
@@ -112,21 +114,17 @@ export function HistoryScreen({
 
   return (
     <>
-      <header className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-2">
-        <h1 className="font-heading text-2xl font-bold tracking-wide uppercase">Historique</h1>
-        <Link
-          href="/"
-          className="border-border bg-card hover:bg-secondary inline-flex h-12 items-center rounded-xl border px-4 font-semibold"
-        >
-          Séance du jour
-        </Link>
-      </header>
+      <PageHeader title={NAV_ITEMS.history.label} />
       <main id="contenu" className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 pb-10">
-        {loaded.status === "loading" && <p className="text-muted-foreground">Chargement…</p>}
-        {loaded.status === "error" && (
-          <p role="alert" className="text-destructive font-semibold">
-            Les séances n&apos;ont pas pu être lues sur cet appareil.
-          </p>
+        {loaded.status !== "ready" && (
+          <LoadState
+            status={loaded.status}
+            error="Les séances n'ont pas pu être lues sur cet appareil."
+            onRetry={() => {
+              setLoaded({ status: "loading" });
+              setReload((n) => n + 1);
+            }}
+          />
         )}
         {loaded.status === "ready" &&
           (loaded.workouts.length === 0 ? (

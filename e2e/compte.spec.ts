@@ -19,7 +19,7 @@ test("le compte est facultatif : la séance marche sans, et la page du compte l'
   await expect(page.getByRole("banner").getByRole("link", { name: /synchro/i })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Menu de l'application" }).click();
-  await page.getByRole("link", { name: "Compte et synchronisation" }).click();
+  await page.getByRole("link", { name: "Compte" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Compte" })).toBeVisible();
   await expect(
@@ -28,6 +28,7 @@ test("le compte est facultatif : la séance marche sans, et la page du compte l'
   await expect(page.getByLabel("Adresse e-mail")).toHaveCount(0);
 
   // De là, on revient à la séance, intacte.
+  await page.getByRole("button", { name: "Menu de l'application" }).click();
   await page.getByRole("link", { name: "Séance du jour" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Squat" })).toBeVisible();
 });

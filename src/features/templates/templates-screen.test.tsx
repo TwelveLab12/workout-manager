@@ -18,7 +18,7 @@ import {
 import { TemplatesScreen, templateEntries } from "./templates-screen";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/modeles" }));
 
 const T = "2026-10-07T12:00:00.000Z";
 const databases: WorkoutDatabase[] = [];

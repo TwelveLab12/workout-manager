@@ -91,7 +91,7 @@ test.describe("hors ligne", () => {
     // Navigation interne : sans réseau, la requête client échoue et Next recharge la page, que le
     // worker sert depuis son précache.
     await page.getByRole("button", { name: "Menu de l'application" }).click();
-    await page.getByRole("link", { name: "Historique des séances" }).click();
+    await page.getByRole("link", { name: "Historique" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Historique" })).toBeVisible();
 
     // Le détail de la séance se déplie dans l'historique, lu hors ligne depuis IndexedDB.

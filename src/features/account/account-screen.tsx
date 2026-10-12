@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { NAV_ITEMS } from "@/features/navigation/nav-items";
+import { PageHeader } from "@/features/navigation/page-header";
 import { AlertSettings } from "@/features/preferences/alert-settings";
 import { authErrorMessage } from "./auth-error-message";
 import { ConsentPrompt } from "./consent-prompt";
@@ -52,15 +54,7 @@ export function AccountScreen() {
 
   return (
     <>
-      <header className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-2">
-        <h1 className="font-heading text-2xl font-bold tracking-wide uppercase">Compte</h1>
-        <Link
-          href="/"
-          className="border-border bg-card hover:bg-secondary inline-flex h-12 items-center rounded-xl border px-4 font-semibold"
-        >
-          Séance du jour
-        </Link>
-      </header>
+      <PageHeader title={NAV_ITEMS.account.label} />
       <main id="contenu" className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-10">
         {/* Toujours présente : une région d'état qui apparaît en même temps que son texte est annoncée de façon peu fiable. */}
         <div role="status" className="font-semibold not-empty:mb-6">

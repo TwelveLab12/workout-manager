@@ -18,7 +18,6 @@ function header(props: Partial<React.ComponentProps<typeof SessionHeader>> = {})
       date="2026-10-07"
       doneSets={2}
       onEdit={vi.fn()}
-      onMenu={vi.fn()}
       {...props}
     />
   );
@@ -37,42 +36,41 @@ async function renderHeader(
 
 const menuButton = () => screen.getByRole("button", { name: "Menu de l'application" });
 
-describe("SessionHeader : statut de synchronisation", () => {
-  it("affiche le statut sur la ligne du bouton de menu, à sa gauche, avant lui dans le DOM", async () => {
+describe("SessionHeader", () => {
+  it("place le statut de synchro sous le titre, avant le résumé dans le DOM", async () => {
     await renderHeader({ user: ALICE });
     const status = await screen.findByRole("link", { name: /Compte :/ });
-    const row = menuButton().parentElement!;
-    expect(row).toContainElement(status);
-    // Même ordre dans le DOM et à l'écran : le statut précède le bouton, qui reste à droite.
-    expect(
-      status.compareDocumentPosition(menuButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(row.className).toContain("justify-end");
     expect(status).toHaveAttribute("href", "/compte");
+    const heading = screen.getByRole("heading", { level: 1, name: "Séance du jour" });
+    expect(heading.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("n'ajoute ni statut ni ligne quand on n'est pas connecté", async () => {
-    await renderHeader({ user: null, auth: null });
+    const { container } = await renderHeader({ user: null, auth: null });
     expect(screen.queryByRole("link", { name: /Compte :|Synchro/ })).not.toBeInTheDocument();
-    const row = menuButton().parentElement!;
-    // Seul le bouton de menu occupe la ligne : pas de lien, pas de texte.
-    expect(row.querySelectorAll("a")).toHaveLength(0);
+    expect(container.querySelectorAll("header a")).toHaveLength(0);
     expect(screen.getByRole("heading", { level: 1, name: "Séance du jour" })).toBeInTheDocument();
   });
 
-  it("garde le lien « Modèles » avec le statut sur un modèle", async () => {
-    await renderHeader({ user: ALICE }, { template: { exercises: 2, sets: 5 } });
+  it("propose le retour à la liste sur un modèle, avec le statut", async () => {
+    await renderHeader(
+      { user: ALICE },
+      { template: { exercises: 2, sets: 5 }, back: { href: "/modeles", label: "Modèles" } },
+    );
     await screen.findByRole("link", { name: /Compte :/ });
-    const row = menuButton().parentElement!;
-    expect(row).toContainElement(screen.getByRole("link", { name: "Modèles" }));
+    expect(screen.getByRole("link", { name: "Modèles" })).toHaveAttribute("href", "/modeles");
     expect(screen.getByText(/Modèle · 2 exercices · 5 séries/)).toBeInTheDocument();
   });
 
-  it("laisse le bouton de menu d'au moins 44 px et sans réduction possible", async () => {
+  it("garde le bouton de menu d'au moins 44 px, à droite du titre", async () => {
     await renderHeader({ user: ALICE });
     await screen.findByRole("link", { name: /Compte :/ });
     expect(menuButton().className).toContain("size-12");
     expect(menuButton().className).toContain("shrink-0");
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(
+      heading.compareDocumentPosition(menuButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("n'a aucune violation détectable, connecté ou non", async () => {

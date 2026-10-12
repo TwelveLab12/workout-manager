@@ -180,7 +180,11 @@ test("termine la séance, la retrouve dans l'historique et la reprend", async ({
 
   // Une séance ouverte depuis l'historique se termine de nouveau, et renvoie vers l'historique.
   await page.getByRole("button", { name: "Terminer" }).click();
-  await expect(page.getByRole("link", { name: "Historique" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Séance terminée" }).getByRole("link", { name: "Historique" }),
+  ).toBeVisible();
+  // Le retour à la liste est aussi dans l'en-tête, sous le titre (WCAG 3.2.3).
+  await expect(page.getByRole("banner").getByRole("link", { name: "Historique" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Nouvelle séance" })).toHaveCount(0);
   await waitForAllWorkoutsEnded(page);
 
