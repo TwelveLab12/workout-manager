@@ -123,7 +123,9 @@ export function SortableList({ ids, labelOf, onMove, renderOverlay, children }: 
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         {children}
       </SortableContext>
-      <DragOverlay>{activeId ? renderOverlay(activeId) : null}</DragOverlay>
+      <DragOverlay dropAnimation={reducedMotion() ? null : undefined}>
+        {activeId ? renderOverlay(activeId) : null}
+      </DragOverlay>
     </DndContext>
   );
 }

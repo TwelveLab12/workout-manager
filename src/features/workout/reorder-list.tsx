@@ -43,7 +43,10 @@ export function ReorderList({ items, onMoveExercise, onMoveSet, announce }: Reor
   function moveExerciseBy(id: string, direction: -1 | 1) {
     const from = ids.indexOf(id);
     const to = from + direction;
-    if (to < 0 || to >= ids.length) return;
+    if (to < 0 || to >= ids.length) {
+      announce(`${nameOf(id)} est déjà en ${direction === -1 ? "première" : "dernière"} position`);
+      return;
+    }
     onMoveExercise(id, to);
     announce(`${nameOf(id)} : position ${to + 1} sur ${ids.length}`);
     refocus(`reorder-${direction === -1 ? "up" : "down"}:${id}`);
@@ -114,12 +117,15 @@ function MoveButton({
   blocked,
   focusKey,
   onClick,
+  onBlocked,
 }: {
   direction: -1 | 1;
   label: string;
   blocked: boolean;
   focusKey: string;
   onClick: () => void;
+  /** Appui en bout de liste : dit pourquoi rien ne bouge, au lieu de ne rien faire en silence. */
+  onBlocked: () => void;
 }) {
   const Icon = direction === -1 ? ArrowUp : ArrowDown;
   return (
@@ -129,9 +135,7 @@ function MoveButton({
       aria-label={label}
       aria-disabled={blocked}
       data-focus={focusKey}
-      onClick={() => {
-        if (!blocked) onClick();
-      }}
+      onClick={() => (blocked ? onBlocked() : onClick())}
       className="border-border bg-card hover:bg-secondary grid size-11 shrink-0 place-items-center rounded-[10px] border aria-disabled:opacity-50"
     >
       <Icon size={20} aria-hidden="true" />
@@ -172,7 +176,7 @@ function ReorderCard({
           {exercise.exercise.equipment ? ` · ${exercise.exercise.equipment}` : ""}
         </p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {grip}
         <MoveButton
           direction={-1}
@@ -180,6 +184,7 @@ function ReorderCard({
           blocked={index === 0}
           focusKey={`reorder-up:${exercise.id}`}
           onClick={() => onMoveBy(-1)}
+          onBlocked={() => onMoveBy(-1)}
         />
         <MoveButton
           direction={1}
@@ -187,6 +192,7 @@ function ReorderCard({
           blocked={index === count - 1}
           focusKey={`reorder-down:${exercise.id}`}
           onClick={() => onMoveBy(1)}
+          onBlocked={() => onMoveBy(1)}
         />
         {sets.length > 1 && (
           <button
@@ -236,7 +242,10 @@ function SetReorder({
   function moveBy(id: string, direction: -1 | 1) {
     const from = ids.indexOf(id);
     const to = from + direction;
-    if (to < 0 || to >= ids.length) return;
+    if (to < 0 || to >= ids.length) {
+      announce(`${label(id)} est déjà en ${direction === -1 ? "première" : "dernière"} position`);
+      return;
+    }
     onMoveSet(id, to);
     announce(`Série ${to + 1} de ${exerciseName} : position ${to + 1} sur ${ids.length}`);
     refocus(`reorder-set-${direction === -1 ? "up" : "down"}:${id}`);
@@ -284,6 +293,7 @@ function SetReorder({
                   blocked={index === 0}
                   focusKey={`reorder-set-up:${set.id}`}
                   onClick={() => moveBy(set.id, -1)}
+                  onBlocked={() => moveBy(set.id, -1)}
                 />
                 <MoveButton
                   direction={1}
@@ -291,6 +301,7 @@ function SetReorder({
                   blocked={index === sets.length - 1}
                   focusKey={`reorder-set-down:${set.id}`}
                   onClick={() => moveBy(set.id, 1)}
+                  onBlocked={() => moveBy(set.id, 1)}
                 />
               </div>
             )}

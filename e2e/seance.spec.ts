@@ -304,6 +304,31 @@ test("à 320 px, − / + et Valider font 44 px au moins et ne touchent plus de p
   );
 });
 
+test("le mode Réorganiser ne déborde pas à 320 px, séries dépliées", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openToday(page);
+  await addExercise(page, "Squat avec un nom assez long pour passer à la ligne");
+  await page
+    .getByRole("button", {
+      name: "Dupliquer la série 1 de Squat avec un nom assez long pour passer à la ligne",
+    })
+    .click();
+  await addExercise(page, "Curl");
+  await page.getByRole("button", { name: "Réorganiser" }).click();
+  await page.getByRole("button", { name: /^Séries de Squat/ }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  for (const button of await page
+    .getByRole("button", { name: /^(Déplacer|Monter|Descendre)/ })
+    .all()) {
+    if (!(await button.isVisible())) continue;
+    const box = await button.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
 test("enregistre une séance comme modèle, la démarre depuis la liste et modifie le modèle", async ({
   page,
 }) => {

@@ -1092,6 +1092,22 @@ describe("réordonner", () => {
     await waitFor(() => expect(up).toHaveFocus());
   });
 
+  it("un appui en bout de liste dit pourquoi rien ne bouge", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Réorganiser" }));
+    await user.click(screen.getByRole("button", { name: "Monter l'exercice Squat" }));
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("status")
+          .some((r) => /Squat est déjà en première position/.test(r.textContent ?? "")),
+      ).toBe(true),
+    );
+    expect(headings()).toEqual(["Squat", "Tirage"]);
+  });
+
   it("déplace une série avec ses réglages, depuis le mode Réorganiser", async () => {
     const seeded = await seedToday();
     const user = await renderToday();
