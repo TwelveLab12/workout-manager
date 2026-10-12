@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetClose, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { StickyFooter } from "./sticky-footer";
 import type { ExerciseVariant } from "@/domain/exercise-library";
 import type { ExerciseRef } from "@/domain/workout";
 import {
@@ -168,11 +169,11 @@ export function AddExercise({
           </li>
         )}
       </ul>
-      <SheetFooter>
+      <StickyFooter>
         <SheetClose render={<Button type="button" variant="outline" className="h-12 text-base" />}>
           Fermer
         </SheetClose>
-      </SheetFooter>
+      </StickyFooter>
     </form>
   );
 }

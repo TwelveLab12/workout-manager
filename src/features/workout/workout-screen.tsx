@@ -563,17 +563,6 @@ function WorkoutSession({
     );
   }
 
-  /** Monter / Descendre d'un cran, sans glissement : le formulaire reste ouvert, la position s'annonce. */
-  function moveExerciseBy(exerciseId: string, direction: -1 | 1) {
-    const toIndex = exerciseIds.indexOf(exerciseId) + direction;
-    apply((w) => moveExercise(w, exerciseId, toIndex, isoNow()));
-  }
-
-  function moveSetBy(exerciseId: string, setId: string, index: number, direction: -1 | 1) {
-    const toIndex = index + direction;
-    apply((w) => moveSet(w, exerciseId, setId, toIndex, isoNow()));
-  }
-
   /** Au moins deux exercices, ou un exercice de deux séries : sinon il n'y a rien à ordonner. */
   const canReorder =
     exerciseIds.length > 1 ||
@@ -664,11 +653,6 @@ function WorkoutSession({
             exercise={exercise.exercise}
             weightStep={weightStepOf(exercise.exercise, set.unit)}
             canChain={index < exercise.sets.length - 1}
-            position={{
-              index,
-              count: exercise.sets.length,
-              onMove: (direction) => moveSetBy(exercise.id, set.id, index, direction),
-            }}
             onSubmit={({ label, cablePositions, chained }) => {
               const restSec = chained ? 0 : set.restSec ? set.restSec : undefined;
               apply(
@@ -692,11 +676,6 @@ function WorkoutSession({
             equipment={equipment}
             unit={exercise.sets[0]?.unit}
             doubled={exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2)}
-            position={{
-              index: exerciseIds.indexOf(exercise.id),
-              count: exerciseIds.length,
-              onMove: (direction) => moveExerciseBy(exercise.id, direction),
-            }}
             onSubmit={(next, { doubled }) => {
               const wasDoubled =
                 exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2);

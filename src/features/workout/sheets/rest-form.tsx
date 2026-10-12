@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetClose, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { StickyFooter } from "./sticky-footer";
 import type { RestSlot } from "@/domain/rest-slots";
 import { formatClock } from "@/lib/format";
 import { Chip } from "../chip";
@@ -57,7 +58,7 @@ export function RestForm({ mode, onSubmit, onAddExercise, onReset }: RestFormPro
             ? "Chaque enchaînement d'exercices a déjà sa pause."
             : "Une pause se place entre deux exercices. Ajoute d'abord un deuxième exercice."}
         </p>
-        <SheetFooter>
+        <StickyFooter>
           {slots.length === 0 && (
             <Button
               ref={firstControl}
@@ -73,7 +74,7 @@ export function RestForm({ mode, onSubmit, onAddExercise, onReset }: RestFormPro
           >
             Fermer
           </SheetClose>
-        </SheetFooter>
+        </StickyFooter>
       </>
     );
   }
@@ -156,7 +157,7 @@ export function RestForm({ mode, onSubmit, onAddExercise, onReset }: RestFormPro
           </fieldset>
         )}
       </div>
-      <SheetFooter className="grid grid-cols-2">
+      <StickyFooter className="grid grid-cols-2">
         <SheetClose render={<Button type="button" variant="outline" className="h-12 text-base" />}>
           Annuler
         </SheetClose>
@@ -176,7 +177,7 @@ export function RestForm({ mode, onSubmit, onAddExercise, onReset }: RestFormPro
             Reprendre la pause de l&apos;exercice
           </Button>
         )}
-      </SheetFooter>
+      </StickyFooter>
     </form>
   );
 }

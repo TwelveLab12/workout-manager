@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetClose, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { StickyFooter } from "./sticky-footer";
 import { stepCablePosition } from "@/domain/cable";
 import { stepWeight } from "@/domain/weight-step";
 import type { ExerciseRef, WorkoutSet } from "@/domain/workout";
 import { formatNumber } from "@/lib/format";
 import { Stepper } from "../stepper";
-import { MoveButtons } from "./move-buttons";
 
 export interface SetVariantValues {
   reps: number;
@@ -36,8 +36,6 @@ interface SetVariantFormProps {
    */
   canChain: boolean;
   onSubmit: (values: SetVariantValues) => void;
-  /** Édition : position de la série et déplacement d'un cran (alternative au glissement). */
-  position?: { index: number; count: number; onMove: (direction: -1 | 1) => void };
 }
 
 /**
@@ -53,7 +51,6 @@ export function SetVariantForm({
   weightStep,
   canChain,
   onSubmit,
-  position,
 }: SetVariantFormProps) {
   const adding = mode === "add";
   const hasCable =
@@ -155,9 +152,8 @@ export function SetVariantForm({
             </span>
           </label>
         )}
-        {position && !adding && <MoveButtons what="la série" {...position} />}
       </div>
-      <SheetFooter className="grid grid-cols-2">
+      <StickyFooter className="grid grid-cols-2">
         <SheetClose render={<Button type="button" variant="outline" className="h-12 text-base" />}>
           Annuler
         </SheetClose>
@@ -167,7 +163,7 @@ export function SetVariantForm({
         >
           {adding ? "Ajouter la série" : "Enregistrer"}
         </Button>
-      </SheetFooter>
+      </StickyFooter>
     </form>
   );
 }
