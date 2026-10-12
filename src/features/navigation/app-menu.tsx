@@ -79,8 +79,8 @@ export function AppMenu({ actions = [], current }: AppMenuProps) {
           </SheetTitle>
         </SheetHeader>
         {actions.length > 0 && (
-          <section aria-label="Actions de la page" className="px-4">
-            <ul className="flex flex-col gap-2">
+          <div className="px-4">
+            <ul aria-label="Actions de la page" className="flex flex-col gap-2">
               {actions.map(({ label, icon: Icon, onSelect }) => (
                 <li key={label}>
                   <button
@@ -98,7 +98,7 @@ export function AppMenu({ actions = [], current }: AppMenuProps) {
                 </li>
               ))}
             </ul>
-          </section>
+          </div>
         )}
         <nav aria-label="Navigation principale" className="px-4">
           <ul className="flex flex-col gap-2">
@@ -109,7 +109,11 @@ export function AppMenu({ actions = [], current }: AppMenuProps) {
                   <Link
                     href={href}
                     aria-current={isCurrent ? "page" : undefined}
-                    onClick={() => setOpen(false)}
+                    onClick={() => {
+                      // Le lien mène ailleurs (ou à une ancre) : le menu ne reprend pas le focus.
+                      actionChosen.current = true;
+                      setOpen(false);
+                    }}
                     className={cn(
                       ITEM,
                       isCurrent && "bg-accent text-accent-foreground border-primary border-2",

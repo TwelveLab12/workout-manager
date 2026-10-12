@@ -50,7 +50,8 @@ export function SessionHeader({
         </button>
       }
     >
-      {/* Retour et statut de synchro sous le titre, dans l'ordre du DOM. Rien d'affiché, ni ligne
+      {/* Le conteneur ne s'affiche que s'il porte un lien : `SyncStatusLine` rend toujours un lien ou
+          rien (un statut sans lien serait masqué ici). Retour et statut de synchro sous le titre, dans l'ordre du DOM. Rien d'affiché, ni ligne
           vide, quand ni l'un ni l'autre n'existe. */}
       <div className="hidden flex-wrap items-center gap-x-3 gap-y-1 has-[a]:flex">
         {back && (
@@ -59,7 +60,7 @@ export function SessionHeader({
             className="text-primary inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold underline underline-offset-2"
           >
             <ArrowLeft size={16} aria-hidden="true" />
-            {back.label}
+            <span className="sr-only">Retour à</span> {back.label}
           </Link>
         )}
         <div className="min-w-0 empty:hidden">

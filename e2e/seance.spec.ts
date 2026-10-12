@@ -294,7 +294,7 @@ test("enregistre une séance comme modèle, la démarre depuis la liste et modif
   await expect(page.getByRole("heading", { level: 1, name: "Jambes A" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Valider la série/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Poids en kg, série 1 de Squat : plus" }).click();
-  await page.getByRole("link", { name: "Modèles", exact: true }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Retour à Modèles" }).click();
 
   // Démarrer : une séance du jour neuve, séries à valider, avec la charge du modèle.
   await page.getByRole("button", { name: "Démarrer une séance depuis Jambes A" }).click();

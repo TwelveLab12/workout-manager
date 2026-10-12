@@ -171,10 +171,8 @@ export function ExercisesScreen({
           <LoadState
             status={loaded.status}
             error="Les exercices n'ont pas pu être lus sur cet appareil."
-            onRetry={() => {
-              setLoaded({ status: "loading" });
-              setReload((n) => n + 1);
-            }}
+            // Le bouton reste monté pendant la relecture : le focus ne se perd pas (WCAG 2.4.3).
+            onRetry={() => setReload((n) => n + 1)}
           />
         )}
         {loaded.status === "ready" && editing && (

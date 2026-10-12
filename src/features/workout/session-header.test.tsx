@@ -58,7 +58,10 @@ describe("SessionHeader", () => {
       { template: { exercises: 2, sets: 5 }, back: { href: "/modeles", label: "Modèles" } },
     );
     await screen.findByRole("link", { name: /Compte :/ });
-    expect(screen.getByRole("link", { name: "Modèles" })).toHaveAttribute("href", "/modeles");
+    expect(screen.getByRole("link", { name: "Retour à Modèles" })).toHaveAttribute(
+      "href",
+      "/modeles",
+    );
     expect(screen.getByText(/Modèle · 2 exercices · 5 séries/)).toBeInTheDocument();
   });
 

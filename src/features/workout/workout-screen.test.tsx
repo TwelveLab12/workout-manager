@@ -1090,7 +1090,10 @@ describe("modèles", () => {
 
     render(<WorkoutScreen workoutId={template!.id} />);
     expect(await screen.findByRole("heading", { level: 1, name: "Jambes A" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Modèles" })).toHaveAttribute("href", "/modeles");
+    expect(screen.getByRole("link", { name: "Retour à Modèles" })).toHaveAttribute(
+      "href",
+      "/modeles",
+    );
     expect(document.title).toBe("Modèle : Jambes A | Workout Manager");
     expect(screen.queryByRole("button", { name: /^Valider la série/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Terminer" })).toBeNull();
