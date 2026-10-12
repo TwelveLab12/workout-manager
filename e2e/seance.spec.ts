@@ -212,6 +212,10 @@ test("réordonne les exercices au clavier et au glissement, l'ordre survit au re
   const titles = () => page.getByRole("main").getByRole("heading", { level: 2 });
   await expect(titles()).toHaveText(["Squat", "Tirage horizontal", "Curl"]);
 
+  // Aucune poignée en usage normal : on ne déplace rien par erreur. Le mode Réorganiser les montre.
+  await expect(page.getByRole("button", { name: /^Déplacer/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Réorganiser" }).click();
+
   // Clavier : Espace saisit, flèche bas déplace, Espace dépose.
   await page.getByRole("button", { name: "Déplacer l'exercice Squat" }).focus();
   await page.keyboard.press("Space");
@@ -243,14 +247,16 @@ test("réordonne les exercices au clavier et au glissement, l'ordre survit au re
   await page.reload();
   await expect(titles()).toHaveText(["Curl", "Tirage horizontal", "Squat"]);
 
-  // Alternative sans glissement : Monter / Descendre dans le formulaire de l'exercice.
-  await page.getByRole("button", { name: "Modifier l'exercice Squat" }).click();
-  await page.getByRole("button", { name: "Monter l'exercice" }).click();
-  await page.keyboard.press("Escape");
+  // Alternative sans glissement (WCAG 2.5.7) : Monter / Descendre sur la carte, le focus reste dessus.
+  await page.getByRole("button", { name: "Réorganiser" }).click();
+  await page.getByRole("button", { name: "Monter l'exercice Squat" }).click();
   await expect(titles()).toHaveText(["Curl", "Squat", "Tirage horizontal"]);
+  await expect(page.getByRole("button", { name: "Monter l'exercice Squat" })).toBeFocused();
+  await page.getByRole("button", { name: "Terminer la réorganisation" }).click();
+  await expect(page.getByRole("button", { name: "Réorganiser" })).toBeFocused();
 });
 
-test("les cinq actions d'une série tiennent dans la carte à 320 px", async ({ page }) => {
+test("les actions d'une série tiennent dans la carte à 320 px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await openToday(page);
   await addExercise(page, "Squat");
@@ -258,7 +264,7 @@ test("les cinq actions d'une série tiennent dans la carte à 320 px", async ({ 
   const group = page.getByRole("group", { name: "Actions de la série 1 de Squat" });
   const bounds = await group.boundingBox();
   const buttons = await group.getByRole("button").all();
-  expect(buttons).toHaveLength(5);
+  expect(buttons).toHaveLength(4);
   if (!bounds) throw new Error("groupe introuvable");
   for (const button of buttons) {
     const box = await button.boundingBox();
@@ -269,6 +275,58 @@ test("les cinq actions d'une série tiennent dans la carte à 320 px", async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+});
+
+test("à 320 px, − / + et Valider font 44 px au moins et ne touchent plus de poignée", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openToday(page);
+  await addExercise(page, "Squat");
+  const sizes = async (name: RegExp | string) => {
+    const box = await page.getByRole("button", { name }).first().boundingBox();
+    if (!box) throw new Error(`${name} introuvable`);
+    return box;
+  };
+  for (const name of [
+    "Répétitions, série 1 de Squat : moins",
+    "Répétitions, série 1 de Squat : plus",
+    "Poids en kg, série 1 de Squat : moins",
+    "Poids en kg, série 1 de Squat : plus",
+    "Valider la série 1 de Squat",
+  ]) {
+    const box = await sizes(name);
+    expect(box.width, name).toBeGreaterThanOrEqual(44);
+    expect(box.height, name).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+});
+
+test("le mode Réorganiser ne déborde pas à 320 px, séries dépliées", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openToday(page);
+  await addExercise(page, "Squat avec un nom assez long pour passer à la ligne");
+  await page
+    .getByRole("button", {
+      name: "Dupliquer la série 1 de Squat avec un nom assez long pour passer à la ligne",
+    })
+    .click();
+  await addExercise(page, "Curl");
+  await page.getByRole("button", { name: "Réorganiser" }).click();
+  await page.getByRole("button", { name: /^Séries de Squat/ }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  for (const button of await page
+    .getByRole("button", { name: /^(Déplacer|Monter|Descendre)/ })
+    .all()) {
+    if (!(await button.isVisible())) continue;
+    const box = await button.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test("enregistre une séance comme modèle, la démarre depuis la liste et modifie le modèle", async ({

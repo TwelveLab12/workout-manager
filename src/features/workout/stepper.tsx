@@ -11,7 +11,7 @@ interface StepperProps {
 /** Valeur numérique réglée par − / + : cibles tactiles hautes, valeur lisible d'un coup d'œil. */
 export function Stepper({ label, value, onStep, className }: StepperProps) {
   const button =
-    "grid h-full w-11 place-items-center text-xl text-muted-foreground active:bg-border max-[360px]:w-7 rounded-[10px]";
+    "grid h-full w-11 place-items-center text-xl text-muted-foreground active:bg-border rounded-[10px]";
   return (
     <div
       role="group"

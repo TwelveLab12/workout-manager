@@ -117,6 +117,7 @@ describe("WorkoutScreen (accessibilité)", () => {
 
   it("poignées de déplacement : nom constant, atteignables au clavier, saisie annoncée en français", async () => {
     const { container, user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Réorganiser" }));
     const handle = screen.getByRole("button", { name: "Déplacer l'exercice Squat" });
     expect(handle).toHaveAttribute("tabindex", "0");
     expect(handle).toHaveAttribute("aria-roledescription", "élément réordonnable");
@@ -140,6 +141,45 @@ describe("WorkoutScreen (accessibilité)", () => {
       ).toBe(true),
     );
     expect(handle).toHaveFocus();
+  });
+
+  it("mode Réorganiser : sans violation, séries dépliées comprises, bouton à l'état annoncé", async () => {
+    const { container, user } = await renderLoaded();
+    const toggle = screen.getByRole("button", { name: "Réorganiser" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(await a11yViolations(container)).toEqual([]);
+    const series = screen.getByRole("button", { name: "Séries de Squat" });
+    await user.click(series);
+    const panel = document.getElementById(series.getAttribute("aria-controls")!);
+    expect(panel).toBeVisible();
+    expect(await a11yViolations(container)).toEqual([]);
+    // Toutes les commandes du mode font au moins 44 px (classes `size-11`), au doigt comme à la souris.
+    for (const name of [/^Déplacer/, /^Monter/, /^Descendre/]) {
+      for (const button of screen.getAllByRole("button", { name })) {
+        expect(button.className).toContain("size-11");
+      }
+    }
+  });
+
+  it("mode Réorganiser : Échap ne quitte pas le mode, et le clavier de la poignée reste annoncé en français", async () => {
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Réorganiser" }));
+    const handle = screen.getByRole("button", { name: "Déplacer l'exercice Squat" });
+    expect(handle).toHaveAttribute("aria-roledescription", "élément réordonnable");
+    expect(handle.className).toContain("touch-none");
+    handle.focus();
+    await user.keyboard(" ");
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("status")
+          .some((region) => /Squat, position 1 sur 2/.test(region.textContent ?? "")),
+      ).toBe(true),
+    );
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Réorganiser", pressed: true })).toBeInTheDocument();
   });
 
   it("Monter / Descendre : utilisables au clavier, focus conservé, sans violation", async () => {
