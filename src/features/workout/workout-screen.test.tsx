@@ -961,6 +961,53 @@ describe("libellé et date", () => {
   });
 });
 
+/** « Réorganiser » vit dans le menu de l'application (actions de la page). */
+async function enterReorder(user: Awaited<ReturnType<typeof renderToday>>) {
+  await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Réorganiser" }));
+  await screen.findByRole("button", { name: "Terminer la réorganisation" });
+}
+
+describe("barre d'actions de la séance", () => {
+  it("propose le mode série par série dès qu'il y a une série, sans attendre une validation", async () => {
+    await seedToday();
+    await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    const bar = screen.getByRole("region", { name: "Actions de la séance" });
+    expect(within(bar).getByRole("button", { name: "Mode série par série" })).toBeVisible();
+  });
+
+  it("ne le propose pas sans série", async () => {
+    await renderToday();
+    await screen.findByText("Aucun exercice");
+    expect(screen.queryByRole("button", { name: "Mode série par série" })).not.toBeInTheDocument();
+  });
+
+  it("le plein écran se quitte par un bouton icône au nom constant, le focus revient à la barre", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Mode série par série" }));
+    const dialog = await screen.findByRole("dialog");
+    const quit = within(dialog).getByRole("button", { name: "Quitter le mode série par série" });
+    expect(quit).toHaveTextContent("");
+    await user.click(quit);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: /Série/ })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("« Réorganiser » est absent du menu quand il n'y a rien à ordonner", async () => {
+    await renderToday();
+    await screen.findByText("Aucun exercice");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Menu de l'application" }));
+    expect(
+      within(await screen.findByRole("dialog")).queryByRole("button", { name: "Réorganiser" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("réordonner", () => {
   const headings = () =>
     within(screen.getByRole("main", { hidden: true }))
@@ -1016,15 +1063,16 @@ describe("réordonner", () => {
     await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
     expect(screen.queryByRole("button", { name: /^Déplacer/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Réorganiser", pressed: false })).toBeVisible();
+    // « Réorganiser » n'est plus un bouton permanent : il est dans le menu.
+    expect(screen.queryByRole("button", { name: "Réorganiser" })).not.toBeInTheDocument();
   });
 
   it("le mode Réorganiser montre une poignée par exercice, et par série une fois dépliées", async () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Réorganiser" }));
-    expect(screen.getByRole("button", { name: "Réorganiser", pressed: true })).toBeVisible();
+    await enterReorder(user);
+    expect(screen.getByRole("button", { name: "Terminer la réorganisation" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Déplacer l'exercice Squat" })).toBeInTheDocument();
     // Replié : les séries ne sont pas là, mais leur panneau reste dans le DOM (aria-controls).
     expect(screen.queryByRole("button", { name: "Déplacer la série 2 de Squat" })).toBeNull();
@@ -1040,22 +1088,24 @@ describe("réordonner", () => {
     expect(screen.queryByRole("button", { name: "+ Exercice" })).toBeNull();
   });
 
-  it("Terminer la réorganisation referme le mode et rend le focus au bouton Réorganiser", async () => {
+  it("Terminer la réorganisation referme le mode et rend le focus au bouton du menu", async () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Réorganiser" }));
+    await enterReorder(user);
     await user.click(screen.getByRole("button", { name: "Terminer la réorganisation" }));
     expect(screen.queryByRole("button", { name: /^Déplacer/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "+ Exercice" })).toBeVisible();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Réorganiser" })).toHaveFocus());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Menu de l'application" })).toHaveFocus(),
+    );
   });
 
   it("monte et descend un exercice d'un appui : focus conservé, position annoncée, pauses en place", async () => {
     const seeded = await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Réorganiser" }));
+    await enterReorder(user);
     expect(headings()).toEqual(["Squat", "Tirage"]);
     expect(screen.getByRole("button", { name: "Monter l'exercice Squat" })).toHaveAttribute(
       "aria-disabled",
@@ -1096,7 +1146,7 @@ describe("réordonner", () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Réorganiser" }));
+    await enterReorder(user);
     await user.click(screen.getByRole("button", { name: "Monter l'exercice Squat" }));
     await waitFor(() =>
       expect(
@@ -1114,7 +1164,7 @@ describe("réordonner", () => {
     await screen.findByRole("heading", { name: "Squat" });
     const firstItem = seeded.items[0];
     const before = firstItem?.type === "exercise" ? firstItem.sets.map((s) => s.id) : [];
-    await user.click(screen.getByRole("button", { name: "Réorganiser" }));
+    await enterReorder(user);
     await user.click(screen.getByRole("button", { name: "Séries de Squat" }));
     await user.click(screen.getByRole("button", { name: "Descendre la série 1 de Squat" }));
 
@@ -1133,12 +1183,15 @@ describe("réordonner", () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Réorganiser" }));
+    await enterReorder(user);
     // Terminer la séance depuis l'en-tête quitte le mode.
     await user.click(screen.getByRole("button", { name: "Terminer" }));
     await screen.findByText("Séance terminée");
     expect(screen.queryByRole("button", { name: /^Déplacer/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Réorganiser" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
+    expect(
+      within(await screen.findByRole("dialog")).queryByRole("button", { name: "Réorganiser" }),
+    ).not.toBeInTheDocument();
   });
 });
 

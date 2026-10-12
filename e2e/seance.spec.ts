@@ -20,6 +20,13 @@ const historyEntries = (page: Page) =>
 // apporte : le geste de glissement, les minuteries, les téléchargements et le stockage du navigateur.
 // Chaque test démarre d'un navigateur neuf, donc d'une base IndexedDB vide.
 
+/** « Réorganiser » vit dans le menu de l'application (actions de la page). */
+async function enterReorder(page: Page) {
+  await page.getByRole("button", { name: "Menu de l'application" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Réorganiser" }).click();
+  await expect(page.getByRole("button", { name: "Terminer la réorganisation" })).toBeFocused();
+}
+
 test("crée une séance complète et la retrouve après rechargement", async ({ page }) => {
   await openToday(page);
   await addExercise(page, "Développé couché", "Haltère");
@@ -214,7 +221,7 @@ test("réordonne les exercices au clavier et au glissement, l'ordre survit au re
 
   // Aucune poignée en usage normal : on ne déplace rien par erreur. Le mode Réorganiser les montre.
   await expect(page.getByRole("button", { name: /^Déplacer/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Réorganiser" }).click();
+  await enterReorder(page);
 
   // Clavier : Espace saisit, flèche bas déplace, Espace dépose.
   await page.getByRole("button", { name: "Déplacer l'exercice Squat" }).focus();
@@ -248,12 +255,12 @@ test("réordonne les exercices au clavier et au glissement, l'ordre survit au re
   await expect(titles()).toHaveText(["Curl", "Tirage horizontal", "Squat"]);
 
   // Alternative sans glissement (WCAG 2.5.7) : Monter / Descendre sur la carte, le focus reste dessus.
-  await page.getByRole("button", { name: "Réorganiser" }).click();
+  await enterReorder(page);
   await page.getByRole("button", { name: "Monter l'exercice Squat" }).click();
   await expect(titles()).toHaveText(["Curl", "Squat", "Tirage horizontal"]);
   await expect(page.getByRole("button", { name: "Monter l'exercice Squat" })).toBeFocused();
   await page.getByRole("button", { name: "Terminer la réorganisation" }).click();
-  await expect(page.getByRole("button", { name: "Réorganiser" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Menu de l'application" })).toBeFocused();
 });
 
 test("les actions d'une série tiennent dans la carte à 320 px", async ({ page }) => {
@@ -275,6 +282,37 @@ test("les actions d'une série tiennent dans la carte à 320 px", async ({ page 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+});
+
+test("la barre du bas garde « + Exercice », « + Repos » et le mode série par série lisibles à 320 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openToday(page);
+  // Sans série, le bouton du mode série par série n'est pas proposé.
+  await expect(page.getByRole("button", { name: "Mode série par série" })).toHaveCount(0);
+  await addExercise(page, "Squat");
+  const bar = page.getByRole("region", { name: "Actions de la séance" });
+  const buttons = bar.getByRole("button");
+  await expect(buttons).toHaveCount(3);
+  const barBox = (await bar.boundingBox())!;
+  for (const button of await buttons.all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.width, await button.innerText()).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x + box.width).toBeLessThanOrEqual(barBox.x + barBox.width);
+    // Le texte tient dans son bouton (pas de coupure).
+    expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  // La barre n'a pas grandi : même hauteur qu'avec deux boutons (moins de 6,5 rem).
+  expect(barBox.height).toBeLessThan(104);
+  await bar.getByRole("button", { name: "Mode série par série" }).click();
+  // Sortie par la même famille d'icônes, nom constant ; le focus revient à la première série non
+  // validée (comportement du mode, voir fullscreen-session).
+  await page.getByRole("button", { name: "Quitter le mode série par série" }).click();
+  await expect(
+    page.locator("#contenu").getByRole("button", { name: "Valider la série 1 de Squat" }),
+  ).toBeFocused();
 });
 
 test("à 320 px, − / + et Valider font 44 px au moins et ne touchent plus de poignée", async ({
@@ -314,7 +352,7 @@ test("le mode Réorganiser ne déborde pas à 320 px, séries dépliées", async
     })
     .click();
   await addExercise(page, "Curl");
-  await page.getByRole("button", { name: "Réorganiser" }).click();
+  await enterReorder(page);
   await page.getByRole("button", { name: /^Séries de Squat/ }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
