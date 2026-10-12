@@ -484,6 +484,7 @@ test("la synthèse d'une séance se lit dans l'historique, à 320 px, sans ouvri
   await openToday(page);
   await addExercise(page, "Curl", "Haltère");
   await page.getByRole("button", { name: "Modifier l'exercice Curl" }).click();
+  await page.getByText("Plus d'options").click();
   await page.getByRole("checkbox", { name: /Deux haltères/ }).check();
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await page.getByRole("button", { name: "Valider la série 1 de Curl" }).click();
@@ -551,7 +552,7 @@ test("en quittant le plein écran, la page défile jusqu'à la première série 
       },
     ],
   };
-  await page.goto("/historique");
+  await page.goto("/compte#sauvegarde-titre");
   await page.locator('input[type="file"]').setInputFiles({
     name: "longue-seance.json",
     mimeType: "application/json",
@@ -581,7 +582,8 @@ test("exporte les séances puis les importe dans un autre navigateur", async ({
   await addExercise(page, "Squat", "Barre");
   await page.getByRole("button", { name: "Valider la série 1 de Squat" }).click();
   await waitForValidatedSetStored(page);
-  await page.goto("/historique");
+  // La sauvegarde est dans la page Compte (et dans le menu), plus dans l'historique.
+  await page.goto("/compte#sauvegarde-titre");
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -598,8 +600,11 @@ test("exporte les séances puis les importe dans un autre navigateur", async ({
   const other = await (await browser.newContext()).newPage();
   await other.goto("/historique");
   await expect(other.getByText(/Aucune séance enregistrée/)).toBeVisible();
+  await other.goto("/compte#sauvegarde-titre");
   await other.locator('input[type="file"]').setInputFiles(file);
   await expect(other.getByRole("status").filter({ hasText: "1 ajoutée" })).toBeVisible();
+  await other.goto("/historique");
+  await expect(other.getByRole("heading", { level: 2 })).toHaveCount(1);
   await expect(historyEntries(other)).toHaveCount(1);
   await historyEntries(other).first().getByText("En cours").click();
   await historyEntries(other)
@@ -613,7 +618,7 @@ test("exporte les séances puis les importe dans un autre navigateur", async ({
   );
 
   // Rejouer le même fichier ne change rien ; un fichier invalide est refusé sans rien écrire.
-  await other.goto("/historique");
+  await other.goto("/compte#sauvegarde-titre");
   await other.locator('input[type="file"]').setInputFiles(file);
   await expect(other.getByRole("status").filter({ hasText: "0 ajoutée" })).toBeVisible();
   await other.locator('input[type="file"]').setInputFiles({
@@ -622,6 +627,7 @@ test("exporte les séances puis les importe dans un autre navigateur", async ({
     buffer: Buffer.from("pas du json"),
   });
   await expect(other.getByRole("alert").filter({ hasText: "Import refusé" })).toBeVisible();
+  await other.goto("/historique");
   await expect(historyEntries(other)).toHaveCount(1);
 });
 
