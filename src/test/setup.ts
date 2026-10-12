@@ -6,6 +6,8 @@ import "@testing-library/jest-dom/vitest";
 // unmount rendered components between tests ourselves to avoid duplicate DOM nodes across tests.
 afterEach(() => {
   cleanup();
+  // L'URL est un état d'écran (`?exercice=…`) : elle ne doit pas fuir d'un test à l'autre.
+  if (typeof window !== "undefined") window.history.replaceState(null, "", "/");
 });
 
 // jsdom n'implémente pas `scrollIntoView` : sans ce stub, un défilement demandé par l'application
