@@ -67,6 +67,9 @@ export function ExercisesScreen({
   const nextFocus = useRef<string | null>(null);
   /** L'éditeur a été ouvert depuis cette page : le fermer revient en arrière dans l'historique. */
   const openedHere = useRef(false);
+  /** Le bouton qui a ouvert l'éditeur : le focus y revient aussi quand Retour le ferme. */
+  const lastOpened = useRef<string | null>(null);
+  const [query, setQuery] = useState("");
 
   const search = useUrlSearch();
   const sectionParam = search.get("section");
@@ -96,8 +99,9 @@ export function ExercisesScreen({
   }, [missing]);
 
   useEffect(() => {
-    const target = nextFocus.current;
+    const target = nextFocus.current ?? (editing ? null : lastOpened.current);
     nextFocus.current = null;
+    if (!editing) lastOpened.current = null;
     if (target) document.querySelector<HTMLElement>(`[data-focus="${target}"]`)?.focus();
   }, [editing, section]);
 
@@ -126,8 +130,9 @@ export function ExercisesScreen({
     };
   }, [repository, reload]);
 
-  function open(patch: Record<string, string>) {
+  function open(patch: Record<string, string>, focus: string) {
     openedHere.current = true;
+    lastOpened.current = focus;
     updateUrlSearch(patch, "push");
   }
 
@@ -259,8 +264,10 @@ export function ExercisesScreen({
             >
               <ExerciseList
                 catalog={ready.catalog}
-                onEdit={(entry) => open({ [EDIT]: entry.name })}
-                onAdd={() => open({ [CREATE]: "1" })}
+                query={query}
+                onQuery={setQuery}
+                onEdit={(entry) => open({ [EDIT]: entry.name }, `edit:${entry.name}`)}
+                onAdd={() => open({ [CREATE]: "1" }, "add")}
               />
             </TabsContent>
 
@@ -314,16 +321,24 @@ function SavedEcho({ message, visible }: { message: string; visible: boolean }) 
   );
 }
 
+/** Identifiant d'une ligne pour relier son nom, sa description et son équipement au bouton. */
+const rowId = (entry: CatalogEntry) =>
+  `exercise-${normalize(entry.name).replace(/[^a-z0-9]+/g, "-")}`;
+
 function ExerciseList({
   catalog,
+  query,
+  onQuery: setQuery,
   onEdit,
   onAdd,
 }: {
   catalog: CatalogEntry[];
+  /** Le filtre vit dans la page : il survit à l'ouverture de l'éditeur (WCAG 3.3.7). */
+  query: string;
+  onQuery: (query: string) => void;
   onEdit: (entry: CatalogEntry) => void;
   onAdd: () => void;
 }) {
-  const [query, setQuery] = useState("");
   const term = normalize(query);
   const shown = term ? catalog.filter((entry) => normalize(entry.name).includes(term)) : catalog;
 
@@ -373,21 +388,33 @@ function ExerciseList({
                 <button
                   type="button"
                   data-focus={`edit:${entry.name}`}
-                  aria-label={`Modifier ${entry.name}`}
+                  aria-labelledby={`${rowId(entry)}-action ${rowId(entry)}-name`}
+                  aria-describedby={`${rowId(entry)}-desc ${rowId(entry)}-equipment`}
                   onClick={() => onEdit(entry)}
                   className="border-border bg-card hover:bg-secondary flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2 text-left"
                 >
                   <span className="flex min-w-0 flex-col">
-                    <span className="font-heading text-lg leading-tight font-bold break-words">
+                    <span id={`${rowId(entry)}-action`} hidden>
+                      Modifier
+                    </span>
+                    <span
+                      id={`${rowId(entry)}-name`}
+                      className="font-heading text-lg leading-tight font-bold break-words"
+                    >
                       {entry.name}
                     </span>
                     {entry.description && (
-                      <span className="text-muted-foreground text-sm">{entry.description}</span>
+                      <span id={`${rowId(entry)}-desc`} className="text-muted-foreground text-sm">
+                        {entry.description}
+                      </span>
                     )}
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
                     {entry.equipment && (
-                      <span className="bg-accent text-accent-foreground rounded-md px-2 py-0.5 text-xs font-semibold tracking-wider uppercase">
+                      <span
+                        id={`${rowId(entry)}-equipment`}
+                        className="bg-accent text-accent-foreground rounded-md px-2 py-0.5 text-xs font-semibold tracking-wider uppercase"
+                      >
                         {entry.equipment}
                       </span>
                     )}

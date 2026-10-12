@@ -99,12 +99,17 @@ export function ExerciseEditor({
   const [confirming, setConfirming] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
   const cancelDelete = useRef<HTMLButtonElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
   const pendingFocus = useRef<string | null>(null);
   const [focusTick, setFocusTick] = useState(0);
 
   useEffect(() => nameInput.current?.focus(), []);
   useEffect(() => {
+    // Le bouton qui avait le focus disparaît : il passe à celui qui prend sa place.
     if (confirming) cancelDelete.current?.focus();
+    else if (wasConfirming.current) deleteButton.current?.focus();
+    wasConfirming.current = confirming;
   }, [confirming]);
 
   // La saisie est gardée à chaque changement ; `leave` l'efface quand l'éditeur se ferme pour de bon.
@@ -254,7 +259,11 @@ export function ExerciseEditor({
               autoComplete="off"
               aria-invalid={error !== ""}
               aria-describedby="exercise-name-error"
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => {
+                setName(event.target.value);
+                // L'erreur ne contredit pas la saisie corrigée.
+                if (error) setError("");
+              }}
               className="border-input h-12 text-base md:text-base"
             />
             <p
@@ -328,6 +337,7 @@ export function ExerciseEditor({
                 </div>
               ) : (
                 <Button
+                  ref={deleteButton}
                   type="button"
                   variant="outline"
                   onClick={() => setConfirming(true)}

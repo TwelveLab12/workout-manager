@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLibraryExercise } from "@/domain/exercise-library";
@@ -149,5 +149,44 @@ describe("ExercisesScreen (accessibilité)", () => {
     await user.type(screen.getByLabelText(/Répétitions, Haute/), "0");
     expect(await screen.findByText("Saisis un nombre entier, 1 ou plus.")).toBeVisible();
     expect(await a11yViolations(container)).toEqual([]);
+  });
+
+  it("Annuler la suppression rend le focus à « Supprimer l'exercice »", async () => {
+    const user = userEvent.setup();
+    render(<ExercisesScreen />);
+    await user.click(await screen.findByRole("button", { name: "Modifier Pec fly" }));
+    await user.click(screen.getByRole("button", { name: "Supprimer l'exercice" }));
+    await user.click(screen.getByRole("button", { name: "Annuler la suppression" }));
+    expect(screen.getByRole("button", { name: "Supprimer l'exercice" })).toHaveFocus();
+  });
+
+  it("Retour du système rend le focus à la ligne d'origine, et le filtre est gardé", async () => {
+    const user = userEvent.setup();
+    render(<ExercisesScreen />);
+    await user.type(await screen.findByLabelText("Rechercher un exercice"), "pec");
+    await user.click(screen.getByRole("button", { name: "Modifier Pec fly" }));
+    await act(async () => window.history.back());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Modifier Pec fly" })).toHaveFocus(),
+    );
+    expect(screen.getByLabelText("Rechercher un exercice")).toHaveValue("pec");
+  });
+
+  it("la ligne annonce l'équipement, pas seulement le nom", async () => {
+    render(<ExercisesScreen />);
+    const row = await screen.findByRole("button", { name: "Modifier Pec fly" });
+    expect(row).toHaveAccessibleDescription("Poulie");
+  });
+
+  it("corriger le nom efface l'erreur et la marque de l'onglet", async () => {
+    const user = userEvent.setup();
+    render(<ExercisesScreen />);
+    await screen.findByRole("button", { name: "Modifier Pec fly" });
+    await user.click(screen.getByRole("button", { name: "Ajouter un exercice" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(screen.getByRole("tab", { name: /^Fiche/ })).toHaveTextContent("À corriger");
+    await user.type(screen.getByLabelText(/Nom/), "Dips");
+    expect(screen.getByRole("tab", { name: /^Fiche/ })).not.toHaveTextContent("À corriger");
+    expect(screen.getByLabelText(/Nom/)).not.toHaveAttribute("aria-invalid", "true");
   });
 });
