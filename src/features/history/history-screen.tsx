@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { summarizeWorkout } from "@/domain/session-summary";
 import type { Workout } from "@/domain/workout";
 import { LoadState } from "@/components/load-state";
-import { BackupActions } from "@/features/backup/backup-actions";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { PageHeader } from "@/features/navigation/page-header";
 import { formatTotals, SessionDetail } from "./session-detail";
@@ -21,6 +20,24 @@ type Loaded =
  */
 export function historyEntries(workouts: readonly Workout[]): Workout[] {
   return workouts.filter((workout) => workout.items.length > 0 && !workout.template);
+}
+
+const monthFormat = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" });
+
+/** Les séances (déjà de la plus récente à la plus ancienne) rangées par mois, sans en changer l'ordre. */
+export function groupByMonth(workouts: readonly Workout[]) {
+  const groups: { month: string; label: string; workouts: Workout[] }[] = [];
+  for (const workout of workouts) {
+    const month = workout.date.slice(0, 7);
+    let group = groups.at(-1);
+    if (group?.month !== month) {
+      const [year = 0, mm = 1] = month.split("-").map(Number);
+      group = { month, label: monthFormat.format(new Date(year, mm - 1, 1)), workouts: [] };
+      groups.push(group);
+    }
+    group.workouts.push(workout);
+  }
+  return groups;
 }
 
 function summary(workout: Workout): string {
@@ -132,17 +149,25 @@ export function HistoryScreen({
             </p>
           ) : (
             <>
-              <h2 className="sr-only">Séances</h2>
-              <ul className="flex flex-col gap-2">
-                {loaded.workouts.map((workout) => (
-                  <li key={workout.id}>
-                    <SessionEntry workout={workout} />
-                  </li>
-                ))}
-              </ul>
+              {groupByMonth(loaded.workouts).map((group) => (
+                <section key={group.month} aria-labelledby={`mois-${group.month}`}>
+                  <h2
+                    id={`mois-${group.month}`}
+                    className="font-heading mb-2 text-xl font-bold first-letter:uppercase"
+                  >
+                    {group.label}
+                  </h2>
+                  <ul className="flex flex-col gap-2">
+                    {group.workouts.map((workout) => (
+                      <li key={workout.id}>
+                        <SessionEntry workout={workout} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
             </>
           ))}
-        <BackupActions repository={repository} onImported={() => setReload((n) => n + 1)} />
       </main>
     </>
   );

@@ -5,7 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { PageHeader } from "@/features/navigation/page-header";
+import { BackupActions } from "@/features/backup/backup-actions";
 import { AlertSettings } from "@/features/preferences/alert-settings";
+import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
+import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
 import { authErrorMessage } from "./auth-error-message";
 import { ConsentPrompt } from "./consent-prompt";
 import { DeleteAccountSheet } from "./delete-account-sheet";
@@ -25,7 +28,11 @@ const TONE_CLASS = {
 } as const;
 
 /** Page du compte : connexion facultative, état de la synchro, déconnexion et suppression. */
-export function AccountScreen() {
+export function AccountScreen({
+  repository = getWorkoutRepository(),
+}: {
+  repository?: WorkoutRepository;
+}) {
   const { state, store } = useAccount();
   const [notice, setNotice] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -81,6 +88,8 @@ export function AccountScreen() {
           )}
           {renderState(state)}
           <AlertSettings />
+          <BackupActions repository={repository} />
+          {renderAfter(state)}
         </div>
       </main>
     </>
@@ -104,11 +113,8 @@ export function AccountScreen() {
             <p>
               Cette installation n&apos;est pas reliée à un service en ligne. Tes séances sont
               enregistrées sur cet appareil, et tu peux en garder une copie depuis{" "}
-              <Link
-                href="/historique#sauvegarde-titre"
-                className="text-primary font-semibold underline"
-              >
-                la sauvegarde de l&apos;historique
+              <Link href="#sauvegarde-titre" className="text-primary font-semibold underline">
+                la sauvegarde ci-dessous
               </Link>
               .
             </p>
@@ -227,52 +233,64 @@ export function AccountScreen() {
                 </Button>
               </div>
             </section>
-            {/* Pendant la réinitialisation, la section de tête s'en charge : un seul formulaire (identifiants uniques). */}
-            {!current.recovery && (
-              <SetPasswordSection
-                hasPassword={current.user.hasPassword === true}
-                email={current.user.email}
-                onSet={(password) => store!.setPassword(password)}
-              />
-            )}
-            <section
-              aria-labelledby="danger-title"
-              className="border-destructive flex flex-col gap-3 rounded-2xl border p-3.5"
-            >
-              <h2 id="danger-title" className="font-heading text-xl font-bold">
-                Supprimer le compte
-              </h2>
-              <p className="text-sm">
-                Supprime ton compte et toutes tes séances en ligne. Les séances de cet appareil sont
-                conservées.
-              </p>
-              <Button
-                id="delete-account-trigger"
-                variant="outline"
-                className="border-destructive text-destructive h-auto min-h-12 py-2 text-base font-semibold whitespace-normal"
-                onClick={() => setDeleting(true)}
-              >
-                Supprimer mon compte
-              </Button>
-            </section>
-            <DeleteAccountSheet
-              open={deleting}
-              onOpenChange={setDeleting}
-              onConfirm={async () => {
-                moveFocus.current = true;
-                try {
-                  await store!.deleteAccount();
-                } catch (error) {
-                  moveFocus.current = false;
-                  throw error;
-                }
-                setNotice("Compte supprimé. Les séances de cet appareil sont conservées.");
-              }}
-            />
           </>
         );
       }
     }
+  }
+
+  /**
+   * Après les réglages de l'appareil et la sauvegarde : le mot de passe, puis la suppression du
+   * compte, **en dernier** (l'action destructive ne sépare jamais les réglages).
+   */
+  function renderAfter(current: AccountState) {
+    if (current.status !== "signed-in") return null;
+    return (
+      <>
+        {/* Pendant la réinitialisation, la section de tête s'en charge : un seul formulaire (identifiants uniques). */}
+        {!current.recovery && (
+          <SetPasswordSection
+            hasPassword={current.user.hasPassword === true}
+            email={current.user.email}
+            onSet={(password) => store!.setPassword(password)}
+          />
+        )}
+        <section
+          aria-labelledby="danger-title"
+          className="border-destructive flex flex-col gap-3 rounded-2xl border p-3.5"
+        >
+          <h2 id="danger-title" className="font-heading text-xl font-bold">
+            Supprimer le compte
+          </h2>
+          <p className="text-sm">
+            Supprime ton compte et toutes tes séances en ligne. Les séances de cet appareil sont
+            conservées.
+          </p>
+          <Button
+            id="delete-account-trigger"
+            variant="outline"
+            className="border-destructive text-destructive h-auto min-h-12 py-2 text-base font-semibold whitespace-normal"
+            onClick={() => setDeleting(true)}
+          >
+            Supprimer mon compte
+          </Button>
+        </section>
+        <DeleteAccountSheet
+          open={deleting}
+          onOpenChange={setDeleting}
+          onConfirm={async () => {
+            moveFocus.current = true;
+            try {
+              await store!.deleteAccount();
+            } catch (error) {
+              moveFocus.current = false;
+              throw error;
+            }
+            setNotice("Compte supprimé. Les séances de cet appareil sont conservées.");
+          }}
+        />
+      </>
+    );
   }
 }
 

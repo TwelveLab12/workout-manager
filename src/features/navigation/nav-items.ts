@@ -24,12 +24,12 @@ export const NAV_ITEMS = {
   account: { href: "/compte", label: "Compte", icon: UserRound },
 } as const satisfies Record<string, NavItem>;
 
-/** Les destinations du menu, la sauvegarde étant une section de l'Historique et non une page. */
+/** Les destinations du menu, la sauvegarde étant une section de la page Compte et non une page. */
 export const MENU_LINKS: readonly NavItem[] = [
   NAV_ITEMS.session,
   NAV_ITEMS.history,
   NAV_ITEMS.templates,
   NAV_ITEMS.exercises,
   NAV_ITEMS.account,
-  { href: "/historique#sauvegarde-titre", label: "Sauvegarde", icon: HardDriveDownload },
+  { href: "/compte#sauvegarde-titre", label: "Sauvegarde", icon: HardDriveDownload },
 ];
