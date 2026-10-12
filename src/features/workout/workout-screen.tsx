@@ -183,6 +183,23 @@ function WorkoutSession({
   const [globalDefaults, setGlobalDefaults] = useState<ExerciseDefaults>(APP_DEFAULTS);
   const { message: announcement, announce } = useAnnouncer();
   const returnFocus = useRef<HTMLElement | null>(null);
+  const reorderOpen = reordering && state.status === "ready" && !state.workout.endedAt;
+  // Échap quitte le mode, sauf pendant un glissement au clavier (où il l'annule) ou sous un dialogue.
+  useEffect(() => {
+    if (!reorderOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"], [data-focus^="move:"][aria-pressed="true"]')) {
+        return;
+      }
+      setReordering(false);
+      announce("Réorganisation terminée");
+      focusWhenReady("app-menu");
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [reorderOpen, announce]);
+
   /** Repères (`data-focus`) où poser le focus après une suppression, du plus au moins précis. */
   const pendingFocus = useRef<string[] | null>(null);
   const undoFocus = useRef<string[]>([]);
@@ -796,6 +813,7 @@ function WorkoutSession({
             ? { exercises: exerciseIds.length, sets: countItemsSets(workout.items) }
             : undefined
         }
+        reordering={reorderActive}
         onEdit={() => open({ kind: "edit-session" })}
         menuActions={[
           // Rare (une fois par séance au mieux) : dans le menu plutôt qu'en bouton permanent.

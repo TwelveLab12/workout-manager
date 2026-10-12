@@ -1142,6 +1142,35 @@ describe("réordonner", () => {
     await waitFor(() => expect(up).toHaveFocus());
   });
 
+  it("en mode Réorganiser, l'en-tête ne garde que le titre : ni menu, ni Terminer, ni renommage", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await enterReorder(user);
+    expect(screen.getByRole("heading", { level: 1, name: "Réorganiser" })).toBeVisible();
+    const banner = screen.getByRole("banner");
+    expect(within(banner).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(banner).queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Terminer" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Menu de l'application" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Terminer la réorganisation" }));
+    expect(screen.getByRole("button", { name: "Terminer" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Menu de l'application" })).toBeVisible();
+  });
+
+  it("Échap quitte le mode et rend le focus au menu", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await enterReorder(user);
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Menu de l'application" })).toHaveFocus(),
+    );
+    expect(screen.queryByRole("button", { name: "Terminer la réorganisation" })).toBeNull();
+  });
+
   it("un appui en bout de liste dit pourquoi rien ne bouge", async () => {
     await seedToday();
     const user = await renderToday();
@@ -1179,12 +1208,12 @@ describe("réordonner", () => {
     );
   });
 
-  it("sans rien à ordonner, pas de bouton Réorganiser ; terminée, plus de mode ni de poignée", async () => {
+  it("séance terminée : plus de poignée, et « Réorganiser » n'est plus proposé", async () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
     await enterReorder(user);
-    // Terminer la séance depuis l'en-tête quitte le mode.
+    await user.click(screen.getByRole("button", { name: "Terminer la réorganisation" }));
     await user.click(screen.getByRole("button", { name: "Terminer" }));
     await screen.findByText("Séance terminée");
     expect(screen.queryByRole("button", { name: /^Déplacer/ })).not.toBeInTheDocument();

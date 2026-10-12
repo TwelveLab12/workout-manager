@@ -20,6 +20,8 @@ interface SessionHeaderProps {
   template?: { exercises: number; sets: number };
   /** Séance qui n'est pas celle du jour (modèle, séance passée) : retour à sa liste. */
   back?: { href: string; label: string };
+  /** Mode « Réorganiser » : seul le titre reste, ni menu, ni renommage, ni « Terminer », ni retour. */
+  reordering?: boolean;
 }
 
 export function SessionHeader({
@@ -31,7 +33,15 @@ export function SessionHeader({
   menuActions,
   template,
   back,
+  reordering,
 }: SessionHeaderProps) {
+  if (reordering) {
+    return (
+      <PageHeader title="Réorganiser" bare>
+        <p className="text-muted-foreground text-sm">{title}</p>
+      </PageHeader>
+    );
+  }
   return (
     <PageHeader
       title={title}
