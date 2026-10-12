@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ClipboardPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   addExercise,
@@ -50,6 +51,9 @@ import {
   getWorkoutRepository,
 } from "@/lib/repositories/get-workout-repository";
 import { usePreferences } from "@/features/preferences/use-preferences";
+import { LoadState } from "@/components/load-state";
+import { NAV_ITEMS } from "@/features/navigation/nav-items";
+import { PageHeader } from "@/features/navigation/page-header";
 import { BottomBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
 import { firstUnvalidatedSet, flattenSets, FullscreenSession } from "./fullscreen-session";
@@ -65,7 +69,6 @@ import { RestRow } from "./rest-row";
 import { SessionHeader } from "./session-header";
 import { SortableItem, SortableList } from "./sortable";
 import { AddExercise } from "./sheets/add-exercise";
-import { ActionList } from "./sheets/action-list";
 import { ExerciseForm } from "./sheets/exercise-form";
 import { RestForm } from "./sheets/rest-form";
 import { SetVariantForm } from "./sheets/set-variant-form";
@@ -95,8 +98,7 @@ type SheetState =
     }
   | { kind: "rest"; restId: string | null }
   | { kind: "edit-session" }
-  | { kind: "save-template" }
-  | { kind: "more" };
+  | { kind: "save-template" };
 
 const uuid = () => crypto.randomUUID();
 const isoNow = () => new Date().toISOString();
@@ -220,9 +222,9 @@ function WorkoutSession({
   if (state.status !== "ready") {
     return (
       <>
-        <SessionHeaderPlaceholder title={defaultTitle} />
+        <PageHeader title={defaultTitle} current={workoutId ? null : undefined} />
         <main id="contenu" className="mx-auto w-full max-w-md flex-1 px-4 pb-10">
-          {state.status === "loading" && <p className="text-muted-foreground">Chargement…</p>}
+          {state.status === "loading" && <LoadState status="loading" error="" />}
           {state.status === "not-found" && (
             <p>
               Cette séance n&apos;existe pas sur cet appareil.{" "}
@@ -232,9 +234,11 @@ function WorkoutSession({
             </p>
           )}
           {state.status === "error" && (
-            <p role="alert" className="text-destructive font-semibold">
-              Les séances n&apos;ont pas pu être lues sur cet appareil.
-            </p>
+            <LoadState
+              status="error"
+              error="Les séances n'ont pas pu être lues sur cet appareil."
+              onRetry={onNewSession}
+            />
           )}
         </main>
       </>
@@ -253,6 +257,12 @@ function WorkoutSession({
       returnFocus.current =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }
+    setSheet(next);
+  }
+
+  /** Le menu se ferme en rendant le focus à son bouton : la feuille ouverte depuis lui le reprend aussi. */
+  function openFromMenu(next: SheetState) {
+    returnFocus.current = document.querySelector<HTMLElement>('[data-focus="app-menu"]');
     setSheet(next);
   }
 
@@ -736,36 +746,6 @@ function WorkoutSession({
             onSubmit={saveAsTemplate}
           />
         );
-      case "more":
-        return (
-          <ActionList
-            title="Menu"
-            actions={[
-              ...(isTemplate || workout.items.length === 0
-                ? []
-                : [
-                    {
-                      icon: "📋",
-                      label: "Enregistrer comme modèle",
-                      onSelect: () => {
-                        setSavedTemplate(null);
-                        setTemplateFailed(false);
-                        setSheet({ kind: "save-template" });
-                      },
-                    },
-                  ]),
-              { icon: "📋", label: "Modèles de séance", href: "/modeles" },
-              { icon: "🏋", label: "Exercices et réglages", href: "/exercices" },
-              { icon: "🗓", label: "Historique des séances", href: "/historique" },
-              { icon: "☁", label: "Compte et synchronisation", href: "/compte" },
-              {
-                icon: "💾",
-                label: "Sauvegarde : exporter, importer",
-                href: "/historique#sauvegarde-titre",
-              },
-            ]}
-          />
-        );
     }
   }
 
@@ -782,7 +762,28 @@ function WorkoutSession({
             : undefined
         }
         onEdit={() => open({ kind: "edit-session" })}
-        onMenu={() => open({ kind: "more" })}
+        menuActions={
+          isTemplate || workout.items.length === 0
+            ? []
+            : [
+                {
+                  label: "Enregistrer comme modèle",
+                  icon: ClipboardPlus,
+                  onSelect: () => {
+                    setSavedTemplate(null);
+                    setTemplateFailed(false);
+                    openFromMenu({ kind: "save-template" });
+                  },
+                },
+              ]
+        }
+        back={
+          isTemplate
+            ? { href: NAV_ITEMS.templates.href, label: NAV_ITEMS.templates.label }
+            : workoutId
+              ? { href: NAV_ITEMS.history.href, label: NAV_ITEMS.history.label }
+              : undefined
+        }
       />
       {timer.runningId !== null && (
         <TimerBanner
@@ -1047,26 +1048,14 @@ function WorkoutSession({
   );
 }
 
-/** Coque affichée avant le premier rendu client : un titre et un repère principal dès le HTML. */
+/** Coque affichée avant le premier rendu client : un titre, le menu et un repère principal dès le HTML. */
 export function WorkoutScreenFallback() {
   return (
     <>
-      <SessionHeaderPlaceholder title="Séance du jour" />
+      <PageHeader title={NAV_ITEMS.session.label} />
       <main id="contenu" className="mx-auto w-full max-w-md flex-1 px-4 pb-10">
-        <p className="text-muted-foreground">Chargement…</p>
+        <LoadState status="loading" error="" />
       </main>
     </>
-  );
-}
-
-function SessionHeaderPlaceholder({ title }: { title: string }) {
-  return (
-    <header className="bg-background px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
-      <div className="mx-auto w-full max-w-md">
-        <h1 className="font-heading text-2xl leading-none font-bold tracking-wide uppercase">
-          {title}
-        </h1>
-      </div>
-    </header>
   );
 }

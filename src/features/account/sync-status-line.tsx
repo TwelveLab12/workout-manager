@@ -14,7 +14,8 @@ const TONE_CLASS = {
 /**
  * L'état de la synchro dans l'en-tête de la séance, lien vers la page du compte. Rien tant qu'on n'est
  * pas connecté (le compte est facultatif) ; un appel à agir quand l'accord pour le premier envoi
- * est attendu, sinon la synchro ne démarrerait jamais.
+ * est attendu, sinon la synchro ne démarrerait jamais. Invariant : toujours un lien, ou rien
+ * (l'en-tête de la séance masque sa ligne sans lien).
  */
 export function SyncStatusLine() {
   const { state } = useAccount();

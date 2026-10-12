@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { LoadState } from "@/components/load-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +28,8 @@ import {
   getWorkoutRepository,
 } from "@/lib/repositories/get-workout-repository";
 import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
+import { NAV_ITEMS } from "@/features/navigation/nav-items";
+import { PageHeader } from "@/features/navigation/page-header";
 import { Chip } from "../workout/chip";
 import {
   buildCatalog,
@@ -155,18 +157,7 @@ export function ExercisesScreen({
 
   return (
     <>
-      <header className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-2">
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className="font-heading text-2xl font-bold tracking-wide uppercase outline-none"
-        >
-          Exercices
-        </h1>
-        <Link href="/" className={button}>
-          Séance du jour
-        </Link>
-      </header>
+      <PageHeader title={NAV_ITEMS.exercises.label} headingRef={heading} />
       <main id="contenu" className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-4 pb-10">
         <p role="status" className="text-muted-foreground text-sm empty:sr-only">
           {message}
@@ -176,15 +167,13 @@ export function ExercisesScreen({
             L&apos;opération a échoué sur cet appareil.
           </p>
         )}
-        {loaded.status === "loading" && (
-          <p role="status" className="text-muted-foreground">
-            Chargement…
-          </p>
-        )}
-        {loaded.status === "error" && (
-          <p role="alert" className="text-destructive font-semibold">
-            Les exercices n&apos;ont pas pu être lus sur cet appareil.
-          </p>
+        {loaded.status !== "ready" && (
+          <LoadState
+            status={loaded.status}
+            error="Les exercices n'ont pas pu être lus sur cet appareil."
+            // Le bouton reste monté pendant la relecture : le focus ne se perd pas (WCAG 2.4.3).
+            onRetry={() => setReload((n) => n + 1)}
+          />
         )}
         {loaded.status === "ready" && editing && (
           <ExerciseEditor

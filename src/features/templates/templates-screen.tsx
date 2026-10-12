@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { LoadState } from "@/components/load-state";
 import { createWorkoutFromTemplate } from "@/domain/operations";
 import { countItemsSets } from "@/domain/set-count";
 import type { Workout } from "@/domain/workout";
+import { NAV_ITEMS } from "@/features/navigation/nav-items";
+import { PageHeader } from "@/features/navigation/page-header";
 import { toLocalDate } from "@/lib/format";
 import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
 import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
@@ -103,18 +106,7 @@ export function TemplatesScreen({
 
   return (
     <>
-      <header className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-2">
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className="font-heading text-2xl font-bold tracking-wide uppercase outline-none"
-        >
-          Modèles
-        </h1>
-        <Link href="/" className={button}>
-          Séance du jour
-        </Link>
-      </header>
+      <PageHeader title={NAV_ITEMS.templates.label} headingRef={heading} />
       <main id="contenu" className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pb-10">
         <p role="status" className="text-muted-foreground text-sm empty:sr-only">
           {message}
@@ -124,21 +116,22 @@ export function TemplatesScreen({
             L&apos;opération a échoué sur cet appareil.
           </p>
         )}
-        {loaded.status === "loading" && (
-          <p role="status" className="text-muted-foreground">
-            Chargement…
-          </p>
-        )}
-        {loaded.status === "error" && (
-          <p role="alert" className="text-destructive font-semibold">
-            Les modèles n&apos;ont pas pu être lus sur cet appareil.
-          </p>
+        {loaded.status !== "ready" && (
+          <LoadState
+            status={loaded.status}
+            error="Les modèles n'ont pas pu être lus sur cet appareil."
+            // Le bouton reste monté pendant la relecture : le focus ne se perd pas (WCAG 2.4.3).
+            onRetry={() => setReload((n) => n + 1)}
+          />
         )}
         {loaded.status === "ready" &&
           (loaded.templates.length === 0 ? (
             <p className="text-muted-foreground">
               Aucun modèle pour le moment. Ouvre le menu d&apos;une séance et choisis « Enregistrer
-              comme modèle » pour en créer un.
+              comme modèle » pour en créer un.{" "}
+              <Link href={NAV_ITEMS.session.href} className="text-primary font-semibold underline">
+                Aller à la séance du jour
+              </Link>
             </p>
           ) : (
             <ul className="flex flex-col gap-3">
