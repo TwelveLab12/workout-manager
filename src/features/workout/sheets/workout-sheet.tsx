@@ -21,7 +21,7 @@ export function WorkoutSheet({ open, onClose, getReturnFocus, children }: Workou
         side="bottom"
         showCloseButton={false}
         finalFocus={getReturnFocus}
-        className="mx-auto max-h-[92dvh] max-w-md gap-3 overflow-y-auto rounded-t-2xl pb-0 data-[side=bottom]:inset-x-0 sm:max-w-md"
+        className="mx-auto max-h-[92dvh] max-w-md scroll-pb-32 gap-3 overflow-y-auto rounded-t-2xl pb-0 data-[side=bottom]:inset-x-0 sm:max-w-md"
       >
         {children}
       </SheetContent>

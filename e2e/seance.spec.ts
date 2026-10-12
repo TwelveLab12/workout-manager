@@ -315,6 +315,26 @@ test("la barre du bas garde « + Exercice », « + Repos » et le mode série pa
   ).toBeFocused();
 });
 
+test("à 320 px, le pied de la feuille d'exercice ne masque pas le dernier champ au clavier", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openToday(page);
+  await addExercise(page, "Squat", "Barre");
+  await page.getByRole("button", { name: "Modifier l'exercice Squat" }).click();
+  await page.getByText("Plus d'options").click();
+  const del = page.getByRole("button", { name: "Supprimer l'exercice" });
+  await del.focus();
+  const [field, footer] = await Promise.all([
+    del.boundingBox(),
+    page.getByRole("button", { name: "Enregistrer", exact: true }).boundingBox(),
+  ]);
+  expect(footer).not.toBeNull();
+  // Le bouton focalisé est amené au-dessus du pied collé (WCAG 2.4.11).
+  await expect(del).toBeInViewport({ ratio: 1 });
+  expect(field!.y + field!.height).toBeLessThanOrEqual(footer!.y + 1);
+});
+
 test("à 320 px, − / + et Valider font 44 px au moins et ne touchent plus de poignée", async ({
   page,
 }) => {

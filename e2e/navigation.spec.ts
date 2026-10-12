@@ -86,3 +86,21 @@ test("on passe d'une page à l'autre en deux appuis, avec le même nom dans le m
     await expect(menuButton(page)).toBeFocused();
   }
 });
+
+test("« Sauvegarde » du menu mène au titre de la section, focalisé, depuis une autre page puis depuis le Compte", async ({
+  page,
+}) => {
+  const title = page.getByRole("heading", { level: 2, name: "Sauvegarde" });
+  await page.goto("/historique");
+  await menuButton(page).click();
+  await page.getByRole("link", { name: "Sauvegarde" }).click();
+  await expect(page).toHaveURL(/\/compte#sauvegarde-titre/);
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
+
+  // Déjà sur la page : le focus reprend le titre, et non le corps du document.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await menuButton(page).click();
+  await page.getByRole("link", { name: "Sauvegarde" }).click();
+  await expect(title).toBeFocused();
+});

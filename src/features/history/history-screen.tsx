@@ -150,11 +150,8 @@ export function HistoryScreen({
           ) : (
             <>
               {groupByMonth(loaded.workouts).map((group) => (
-                <section key={group.month} aria-labelledby={`mois-${group.month}`}>
-                  <h2
-                    id={`mois-${group.month}`}
-                    className="font-heading mb-2 text-xl font-bold first-letter:uppercase"
-                  >
+                <section key={group.month}>
+                  <h2 className="font-heading mb-2 text-xl font-bold first-letter:uppercase">
                     {group.label}
                   </h2>
                   <ul className="flex flex-col gap-2">

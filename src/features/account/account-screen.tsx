@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { focusWhenReady } from "@/lib/focus";
 import { Button } from "@/components/ui/button";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { PageHeader } from "@/features/navigation/page-header";
@@ -39,6 +40,16 @@ export function AccountScreen({
   // Une action de l'utilisateur change le contenu de la page : le focus va au titre de la nouvelle section
   // (l'élément qui l'avait vient de disparaître).
   const moveFocus = useRef(false);
+  // Arrivé par « Sauvegarde » (menu ou lien) : le focus va au titre de la section, qui défile jusqu'à lui.
+  useEffect(() => {
+    const focusBackup = () => {
+      if (window.location.hash !== "#sauvegarde-titre") return;
+      focusWhenReady(() => document.getElementById("sauvegarde-titre"));
+    };
+    focusBackup();
+    window.addEventListener("hashchange", focusBackup);
+    return () => window.removeEventListener("hashchange", focusBackup);
+  }, []);
   useEffect(() => {
     if (!moveFocus.current) return;
     const heading = document.querySelector<HTMLElement>("[data-account-focus]");
@@ -113,7 +124,11 @@ export function AccountScreen({
             <p>
               Cette installation n&apos;est pas reliée à un service en ligne. Tes séances sont
               enregistrées sur cet appareil, et tu peux en garder une copie depuis{" "}
-              <Link href="#sauvegarde-titre" className="text-primary font-semibold underline">
+              <Link
+                href="#sauvegarde-titre"
+                onClick={() => focusWhenReady(() => document.getElementById("sauvegarde-titre"))}
+                className="text-primary font-semibold underline"
+              >
                 la sauvegarde ci-dessous
               </Link>
               .
