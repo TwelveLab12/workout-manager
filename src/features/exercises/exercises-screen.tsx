@@ -1,17 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { LoadState } from "@/components/load-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { equipmentOptionsFor } from "@/domain/equipment";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   APP_DEFAULTS,
   createLibraryExercise,
-  overrideFrom,
-  type ExerciseVariant,
-  resolveDefaults,
   type ExerciseDefaults,
 } from "@/domain/exercise-library";
 import {
@@ -28,9 +26,9 @@ import {
   getWorkoutRepository,
 } from "@/lib/repositories/get-workout-repository";
 import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
+import { updateUrlSearch, useUrlSearch } from "@/lib/url-search";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { PageHeader } from "@/features/navigation/page-header";
-import { Chip } from "../workout/chip";
 import {
   buildCatalog,
   mergeCatalog,
@@ -39,30 +37,20 @@ import {
 } from "../workout/exercise-catalog";
 import { DefaultsFields } from "./defaults-fields";
 import { EquipmentSection } from "./equipment-section";
-import { VariantsSection } from "./variants-section";
+import { ExerciseEditor } from "./exercise-editor";
+import { TAB_LIST, TAB_TRIGGER } from "./tab-styles";
 
 type Loaded =
   | { status: "loading" }
   | { status: "error" }
   | { status: "ready"; catalog: CatalogEntry[]; defaults: ExerciseDefaults; equipment: string[] };
 
-/** `null` : création ; sinon l'exercice modifié. */
-type Editing = { entry: CatalogEntry | null } | null;
+const SECTIONS = ["exercices", "defauts", "materiel"] as const;
+type Section = (typeof SECTIONS)[number];
 
-const button =
-  "border-border bg-card hover:bg-secondary inline-flex min-h-12 items-center justify-center rounded-xl border px-4 font-semibold";
-
-/** Les réglages d'un exercice tels que l'éditeur les montre : les siens, sinon ceux de sa fiche, sur le global. */
-function defaultsOf(entry: CatalogEntry | null, global: ExerciseDefaults): ExerciseDefaults {
-  if (!entry) return global;
-  if (entry.library) return resolveDefaults(global, entry.library.defaults);
-  return resolveDefaults(global, {
-    weightStep: entry.weightStep,
-    restSec: entry.restSec,
-    unilateral: entry.unilateral,
-    doubled: entry.doubled,
-  });
-}
+/** Paramètres d'URL de la page : l'éditeur ouvert (`exercice=<nom>` ou `nouvel-exercice`) et l'onglet. */
+const EDIT = "exercice";
+const CREATE = "nouvel-exercice";
 
 export function ExercisesScreen({
   repository = getWorkoutRepository(),
@@ -71,20 +59,47 @@ export function ExercisesScreen({
 }) {
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
   const [reload, setReload] = useState(0);
-  const [editing, setEditing] = useState<Editing>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const [resetCount, setResetCount] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   /** Repère (`data-focus`) à focaliser au prochain rendu : le bouton pressé disparaît à chaque étape. */
   const nextFocus = useRef<string | null>(null);
+  /** L'éditeur a été ouvert depuis cette page : le fermer revient en arrière dans l'historique. */
+  const openedHere = useRef(false);
+
+  const search = useUrlSearch();
+  const sectionParam = search.get("section");
+  const section: Section = SECTIONS.find((value) => value === sectionParam) ?? "exercices";
+  const editName = search.get(EDIT);
+  const creating = search.has(CREATE);
+
+  const ready = loaded.status === "ready" ? loaded : null;
+  const editedEntry = useMemo(
+    () =>
+      ready && editName !== null
+        ? (ready.catalog.find((entry) => normalize(entry.name) === normalize(editName)) ?? null)
+        : null,
+    [ready, editName],
+  );
+  const editing = creating || editedEntry !== null;
+
+  // Un lien vers un exercice qui n'existe plus (supprimé, renommé) ouvre la liste, en le disant.
+  const missing = ready && editName !== null && !editedEntry ? editName : null;
+  const [announcedMissing, setAnnouncedMissing] = useState<string | null>(null);
+  if (missing !== null && missing !== announcedMissing) {
+    setAnnouncedMissing(missing);
+    setMessage(`L'exercice « ${missing} » n'existe plus.`);
+  }
+  useEffect(() => {
+    if (missing !== null) updateUrlSearch({ [EDIT]: null }, "replace");
+  }, [missing]);
 
   useEffect(() => {
     const target = nextFocus.current;
     nextFocus.current = null;
     if (target) document.querySelector<HTMLElement>(`[data-focus="${target}"]`)?.focus();
-  }, [confirming, editing]);
+  }, [editing, section]);
 
   useEffect(() => {
     let cancelled = false;
@@ -110,6 +125,21 @@ export function ExercisesScreen({
       cancelled = true;
     };
   }, [repository, reload]);
+
+  function open(patch: Record<string, string>) {
+    openedHere.current = true;
+    updateUrlSearch(patch, "push");
+  }
+
+  /** Ferme l'éditeur : retour en arrière si on l'a ouvert d'ici (le bouton Retour fait pareil). */
+  function closeEditor() {
+    if (openedHere.current) {
+      openedHere.current = false;
+      window.history.back();
+    } else {
+      updateUrlSearch({ [EDIT]: null, [CREATE]: null }, "replace");
+    }
+  }
 
   async function changeGlobal(next: ExerciseDefaults) {
     setFailed(false);
@@ -146,9 +176,9 @@ export function ExercisesScreen({
         const tombstone = createLibraryExercise({ id: crypto.randomUUID(), now, name: entry.name });
         await saveLibraryExercise(database, { ...tombstone, deletedAt: now });
       }
-      setConfirming(null);
       setMessage(`Exercice « ${entry.name} » supprimé de la liste.`);
       setReload((n) => n + 1);
+      closeEditor();
       heading.current?.focus();
     } catch {
       setFailed(true);
@@ -159,7 +189,16 @@ export function ExercisesScreen({
     <>
       <PageHeader title={NAV_ITEMS.exercises.label} headingRef={heading} />
       <main id="contenu" className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-4 pb-10">
-        <p role="status" className="text-muted-foreground text-sm empty:sr-only">
+        {/* Région d'état toujours présente. Sur la liste le message se lit ; ailleurs il est répété
+            près des réglages modifiés (voir plus bas), hors de la vue d'ici. */}
+        <p
+          role="status"
+          className={
+            section === "exercices" && !editing
+              ? "text-muted-foreground text-sm empty:sr-only"
+              : "sr-only"
+          }
+        >
           {message}
         </p>
         {failed && (
@@ -171,337 +210,195 @@ export function ExercisesScreen({
           <LoadState
             status={loaded.status}
             error="Les exercices n'ont pas pu être lus sur cet appareil."
-            // Le bouton reste monté pendant la relecture : le focus ne se perd pas (WCAG 2.4.3).
             onRetry={() => setReload((n) => n + 1)}
           />
         )}
-        {loaded.status === "ready" && editing && (
+        {ready && editing && (
           <ExerciseEditor
-            key={editing.entry?.name ?? "nouveau"}
-            entry={editing.entry}
-            catalog={loaded.catalog}
-            equipmentList={loaded.equipment}
-            global={loaded.defaults}
+            key={editedEntry?.name ?? "nouveau"}
+            entry={editedEntry}
+            catalog={ready.catalog}
+            equipmentList={ready.equipment}
+            global={ready.defaults}
             onCancel={() => {
-              nextFocus.current = editing.entry ? `edit:${editing.entry.name}` : "add";
-              setEditing(null);
+              nextFocus.current = editedEntry ? `edit:${editedEntry.name}` : "add";
+              closeEditor();
             }}
             onSaved={(name) => {
-              setEditing(null);
               setMessage(`Exercice « ${name} » enregistré.`);
               setReload((n) => n + 1);
+              closeEditor();
               heading.current?.focus();
             }}
+            onDelete={remove}
           />
         )}
-        {loaded.status === "ready" && !editing && (
-          <>
-            <section aria-labelledby="defaults-title" className="flex flex-col gap-3">
-              <h2 id="defaults-title" className="font-heading text-xl font-bold">
-                Réglages par défaut
-              </h2>
-              <p className="text-muted-foreground text-sm">
-                Appliqués à un exercice quand tu l&apos;ajoutes à une séance, sauf si
-                l&apos;exercice a les siens.
-              </p>
-              <DefaultsFields key={resetCount} value={loaded.defaults} onChange={changeGlobal} />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  changeGlobal(APP_DEFAULTS);
-                  setResetCount((n) => n + 1);
-                }}
-                className="h-12 text-base"
-              >
-                Revenir aux valeurs de l&apos;application
-              </Button>
-            </section>
-            <EquipmentSection equipment={loaded.equipment} onChange={changeEquipment} />
-            <section aria-labelledby="library-title" className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-3">
-                <h2 id="library-title" className="font-heading text-xl font-bold">
-                  Mes exercices
+        {ready && !editing && (
+          <Tabs
+            value={section}
+            onValueChange={(next) =>
+              updateUrlSearch({ section: next === "exercices" ? null : String(next) }, "replace")
+            }
+          >
+            <TabsList className={TAB_LIST}>
+              <TabsTrigger value="exercices" className={TAB_TRIGGER}>
+                Exercices
+              </TabsTrigger>
+              <TabsTrigger value="defauts" className={TAB_TRIGGER}>
+                Par défaut
+              </TabsTrigger>
+              <TabsTrigger value="materiel" className={TAB_TRIGGER}>
+                Matériel
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent
+              value="exercices"
+              keepMounted
+              className="flex flex-col gap-3 pt-2 text-base"
+            >
+              <ExerciseList
+                catalog={ready.catalog}
+                onEdit={(entry) => open({ [EDIT]: entry.name })}
+                onAdd={() => open({ [CREATE]: "1" })}
+              />
+            </TabsContent>
+
+            <TabsContent value="defauts" keepMounted className="flex flex-col gap-3 pt-2 text-base">
+              <section aria-labelledby="defaults-title" className="flex flex-col gap-3">
+                <h2 id="defaults-title" className="font-heading text-xl font-bold">
+                  Réglages par défaut
                 </h2>
-                <button
-                  type="button"
-                  data-focus="add"
-                  onClick={() => setEditing({ entry: null })}
-                  className="bg-primary text-primary-foreground inline-flex min-h-12 items-center justify-center rounded-xl px-4 font-semibold"
-                >
-                  Ajouter un exercice
-                </button>
-              </div>
-              {loaded.catalog.length === 0 ? (
-                <p className="text-muted-foreground">
-                  Aucun exercice pour le moment. Ajoutes-en un ici, ou ajoute-le directement à une
-                  séance : il apparaîtra alors dans cette liste.
+                <p className="text-muted-foreground text-sm">
+                  Appliqués à un exercice quand tu l&apos;ajoutes à une séance, sauf si
+                  l&apos;exercice a les siens. Enregistrés dès que tu les changes.
                 </p>
-              ) : (
-                <ul className="flex flex-col gap-3">
-                  {loaded.catalog.map((entry) => (
-                    <li
-                      key={normalize(entry.name)}
-                      className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-3.5"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex min-w-0 flex-col">
-                          <h3 className="font-heading text-lg font-bold break-words">
-                            {entry.name}
-                          </h3>
-                          {entry.description && (
-                            <p className="text-muted-foreground text-sm">{entry.description}</p>
-                          )}
-                        </div>
-                        {entry.equipment && (
-                          <span className="bg-accent text-accent-foreground shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold tracking-wider uppercase">
-                            {entry.equipment}
-                          </span>
-                        )}
-                      </div>
-                      {confirming === entry.name ? (
-                        <div role="group" aria-label={`Supprimer ${entry.name}`}>
-                          <p className="mb-2 text-sm font-semibold">
-                            Supprimer cet exercice de la liste ? Les séances déjà enregistrées ne
-                            changent pas.
-                          </p>
-                          <div className="grid grid-cols-2 gap-2">
-                            <button
-                              type="button"
-                              data-focus={`cancel:${entry.name}`}
-                              onClick={() => {
-                                nextFocus.current = `delete:${entry.name}`;
-                                setConfirming(null);
-                              }}
-                              className={button}
-                            >
-                              Annuler
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => remove(entry)}
-                              className="border-destructive text-destructive hover:bg-secondary inline-flex min-h-12 items-center justify-center rounded-xl border px-4 font-semibold"
-                            >
-                              Confirmer la suppression
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            data-focus={`edit:${entry.name}`}
-                            onClick={() => setEditing({ entry })}
-                            aria-label={`Modifier ${entry.name}`}
-                            className={button}
-                          >
-                            <span aria-hidden="true">Modifier</span>
-                          </button>
-                          <button
-                            type="button"
-                            data-focus={`delete:${entry.name}`}
-                            onClick={() => {
-                              nextFocus.current = `cancel:${entry.name}`;
-                              setConfirming(entry.name);
-                            }}
-                            aria-label={`Supprimer ${entry.name}`}
-                            className="text-destructive border-border bg-card hover:bg-secondary inline-flex min-h-12 items-center justify-center rounded-xl border px-4 font-semibold"
-                          >
-                            <span aria-hidden="true">Supprimer</span>
-                          </button>
-                        </div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </>
+                <DefaultsFields key={resetCount} value={ready.defaults} onChange={changeGlobal} />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    changeGlobal(APP_DEFAULTS);
+                    setResetCount((n) => n + 1);
+                  }}
+                  className="h-12 text-base"
+                >
+                  Revenir aux valeurs de l&apos;application
+                </Button>
+                <SavedEcho message={message} visible={section === "defauts"} />
+              </section>
+            </TabsContent>
+
+            <TabsContent
+              value="materiel"
+              keepMounted
+              className="flex flex-col gap-3 pt-2 text-base"
+            >
+              <EquipmentSection equipment={ready.equipment} onChange={changeEquipment} />
+              <SavedEcho message={message} visible={section === "materiel"} />
+            </TabsContent>
+          </Tabs>
         )}
       </main>
     </>
   );
 }
 
-interface ExerciseEditorProps {
-  entry: CatalogEntry | null;
-  catalog: CatalogEntry[];
-  equipmentList: string[];
-  global: ExerciseDefaults;
-  onCancel: () => void;
-  onSaved: (name: string) => void;
+/** Le message d'enregistrement, répété sous les réglages (l'annonce, elle, vient de la région d'état). */
+function SavedEcho({ message, visible }: { message: string; visible: boolean }) {
+  if (!visible || !message) return null;
+  return (
+    <p aria-hidden="true" className="text-muted-foreground text-sm">
+      {message}
+    </p>
+  );
 }
 
-/** Création ou modification d'un exercice : sa fiche et ses réglages propres (écarts avec le global). */
-function ExerciseEditor({
-  entry,
+function ExerciseList({
   catalog,
-  equipmentList,
-  global,
-  onCancel,
-  onSaved,
-}: ExerciseEditorProps) {
-  const [name, setName] = useState(entry?.name ?? "");
-  const [equipment, setEquipment] = useState(entry?.equipment ?? "");
-  const [description, setDescription] = useState(entry?.description ?? "");
-  const [defaults, setDefaults] = useState(() => defaultsOf(entry, global));
-  const [variants, setVariants] = useState<ExerciseVariant[]>(entry?.library?.variants ?? []);
-  /** Change au retour aux réglages par défaut : les champs numériques repartent de la nouvelle valeur. */
-  const [resetCount, setResetCount] = useState(0);
-  const [error, setError] = useState("");
-  const [failed, setFailed] = useState(false);
-  const nameInput = useRef<HTMLInputElement>(null);
-
-  useEffect(() => nameInput.current?.focus(), []);
-
-  const equipmentOptions = ["", ...equipmentOptionsFor(equipmentList, entry?.equipment)];
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) {
-      setError("Donne un nom à l'exercice.");
-      nameInput.current?.focus();
-      return;
-    }
-    const taken = catalog.some(
-      (other) => other !== entry && normalize(other.name) === normalize(trimmed),
-    );
-    if (taken) {
-      setError("Un exercice porte déjà ce nom.");
-      nameInput.current?.focus();
-      return;
-    }
-    setError("");
-    setFailed(false);
-    const database = getWorkoutDatabase();
-    const now = new Date().toISOString();
-    const values = {
-      name: trimmed,
-      equipment: equipment || undefined,
-      description: description.trim() || undefined,
-      defaults: overrideFrom(defaults, global),
-      variants,
-    };
-    try {
-      // Renommer : l'ancien nom, s'il vient de l'historique, reviendrait dans la liste. Une ligne
-      // supprimée à son nom le masque.
-      if (entry && normalize(entry.name) !== normalize(trimmed)) {
-        const old = createLibraryExercise({ id: crypto.randomUUID(), now, name: entry.name });
-        await saveLibraryExercise(database, { ...old, deletedAt: now });
-      }
-      const base = entry?.library
-        ? (await listLibrary(database)).find((row) => row.id === entry.library?.id)
-        : undefined;
-      const saved = createLibraryExercise({
-        id: base?.id ?? crypto.randomUUID(),
-        now,
-        ...values,
-      });
-      await saveLibraryExercise(database, {
-        ...saved,
-        createdAt: base?.createdAt ?? now,
-      });
-      onSaved(trimmed);
-    } catch {
-      setFailed(true);
-    }
-  }
+  onEdit,
+  onAdd,
+}: {
+  catalog: CatalogEntry[];
+  onEdit: (entry: CatalogEntry) => void;
+  onAdd: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const term = normalize(query);
+  const shown = term ? catalog.filter((entry) => normalize(entry.name).includes(term)) : catalog;
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <h2 className="font-heading text-xl font-bold">
-        {entry ? `Modifier ${entry.name}` : "Nouvel exercice"}
-      </h2>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="exercise-name">
-          Nom <span className="text-muted-foreground font-normal">(obligatoire)</span>
-        </Label>
-        <Input
-          id="exercise-name"
-          ref={nameInput}
-          value={name}
-          autoComplete="off"
-          aria-invalid={error !== ""}
-          aria-describedby="exercise-name-error"
-          onChange={(event) => setName(event.target.value)}
-          className="border-input h-12 text-base md:text-base"
-        />
-        <p
-          id="exercise-name-error"
-          role="alert"
-          className="text-destructive text-sm font-semibold empty:hidden"
-        >
-          {error}
-        </p>
-      </div>
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">
-          Équipement <span className="text-muted-foreground font-normal">(facultatif)</span>
-        </legend>
-        <div className="flex flex-wrap gap-2">
-          {equipmentOptions.map((option) => (
-            <Chip
-              key={option || "aucun"}
-              name="equipment"
-              value={option}
-              checked={equipment === option}
-              onChange={() => setEquipment(option)}
-            >
-              {option || "Aucun"}
-            </Chip>
-          ))}
-        </div>
-      </fieldset>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="exercise-description">
-          Description <span className="text-muted-foreground font-normal">(facultatif)</span>
-        </Label>
-        <Input
-          id="exercise-description"
-          value={description}
-          autoComplete="off"
-          onChange={(event) => setDescription(event.target.value)}
-          className="border-input h-12 text-base md:text-base"
-        />
-      </div>
-      <section aria-labelledby="exercise-defaults-title" className="flex flex-col gap-3">
-        <h3 id="exercise-defaults-title" className="font-heading text-lg font-bold">
-          Réglages de cet exercice
-        </h3>
-        <p className="text-muted-foreground text-sm">
-          Seules les différences avec les réglages par défaut sont gardées pour cet exercice.
-        </p>
-        <DefaultsFields key={resetCount} value={defaults} onChange={setDefaults} />
-        <Button
+    <section aria-labelledby="library-title" className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="library-title" className="font-heading text-xl font-bold">
+          Mes exercices
+        </h2>
+        <button
           type="button"
-          variant="outline"
-          onClick={() => {
-            setDefaults(global);
-            setResetCount((n) => n + 1);
-          }}
-          className="h-12 text-base"
+          data-focus="add"
+          onClick={onAdd}
+          className="bg-primary text-primary-foreground inline-flex min-h-12 items-center justify-center rounded-xl px-4 font-semibold"
         >
-          Reprendre les réglages par défaut
-        </Button>
-      </section>
-      <VariantsSection variants={variants} cable={equipment === "Poulie"} onChange={setVariants} />
-      {failed && (
-        <p role="alert" className="text-destructive font-semibold">
-          L&apos;enregistrement a échoué sur cet appareil.
-        </p>
-      )}
-      <div className="grid grid-cols-2 gap-2">
-        <Button type="button" variant="outline" onClick={onCancel} className="h-12 text-base">
-          Annuler
-        </Button>
-        <Button
-          type="submit"
-          className="bg-primary text-primary-foreground h-12 text-base font-semibold"
-        >
-          Enregistrer
-        </Button>
+          Ajouter un exercice
+        </button>
       </div>
-    </form>
+      {catalog.length === 0 ? (
+        <p className="text-muted-foreground">
+          Aucun exercice pour le moment. Ajoutes-en un ici, ou ajoute-le directement à une séance :
+          il apparaîtra alors dans cette liste.
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="exercise-filter">Rechercher un exercice</Label>
+            <Input
+              id="exercise-filter"
+              type="search"
+              value={query}
+              autoComplete="off"
+              onChange={(event) => setQuery(event.target.value)}
+              className="border-input h-12 text-base md:text-base"
+            />
+            <p role="status" className="text-muted-foreground text-sm empty:hidden">
+              {term
+                ? shown.length === 0
+                  ? "Aucun exercice trouvé."
+                  : `${shown.length} exercice${shown.length > 1 ? "s" : ""} trouvé${shown.length > 1 ? "s" : ""}.`
+                : ""}
+            </p>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {shown.map((entry) => (
+              <li key={normalize(entry.name)}>
+                <button
+                  type="button"
+                  data-focus={`edit:${entry.name}`}
+                  aria-label={`Modifier ${entry.name}`}
+                  onClick={() => onEdit(entry)}
+                  className="border-border bg-card hover:bg-secondary flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2 text-left"
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="font-heading text-lg leading-tight font-bold break-words">
+                      {entry.name}
+                    </span>
+                    {entry.description && (
+                      <span className="text-muted-foreground text-sm">{entry.description}</span>
+                    )}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    {entry.equipment && (
+                      <span className="bg-accent text-accent-foreground rounded-md px-2 py-0.5 text-xs font-semibold tracking-wider uppercase">
+                        {entry.equipment}
+                      </span>
+                    )}
+                    <ChevronRight size={20} aria-hidden="true" />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
