@@ -1,10 +1,14 @@
+import { Maximize2 } from "lucide-react";
+
 interface BottomBarProps {
   onAddExercise: () => void;
   onAddRest: () => void;
+  /** Ouvre le mode « série par série » ; absent tant qu'il n'y a aucune série (ou sur un modèle). */
+  onFullscreen?: () => void;
 }
 
 /** Actions principales en bas d'écran, à portée du pouce. */
-export function BottomBar({ onAddExercise, onAddRest }: BottomBarProps) {
+export function BottomBar({ onAddExercise, onAddRest, onFullscreen }: BottomBarProps) {
   const secondary =
     "bg-card border-border hover:bg-secondary inline-flex h-13 items-center justify-center rounded-xl border px-4 font-semibold";
   return (
@@ -12,7 +16,9 @@ export function BottomBar({ onAddExercise, onAddRest }: BottomBarProps) {
       aria-label="Actions de la séance"
       className="bg-background border-border fixed inset-x-0 bottom-0 z-20 border-t px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
     >
-      <div className="mx-auto grid max-w-md grid-cols-[2fr_1fr] gap-2">
+      <div
+        className={`mx-auto grid max-w-md gap-2 ${onFullscreen ? "grid-cols-[1.4fr_1fr_3rem]" : "grid-cols-[2fr_1fr]"}`}
+      >
         <button
           type="button"
           onClick={onAddExercise}
@@ -24,6 +30,18 @@ export function BottomBar({ onAddExercise, onAddRest }: BottomBarProps) {
         <button type="button" onClick={onAddRest} data-focus="add-rest" className={secondary}>
           + Repos
         </button>
+        {onFullscreen && (
+          // Même icône « agrandir » à l'entrée que « réduire » à la sortie : le nom, lui, est constant.
+          <button
+            type="button"
+            onClick={onFullscreen}
+            data-focus="fullscreen"
+            aria-label="Mode série par série"
+            className="bg-card border-border hover:bg-secondary grid h-13 place-items-center rounded-xl border"
+          >
+            <Maximize2 size={22} aria-hidden="true" />
+          </button>
+        )}
       </div>
     </section>
   );

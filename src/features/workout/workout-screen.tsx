@@ -116,6 +116,23 @@ function revealAfterClose(element: HTMLElement) {
   );
 }
 
+/**
+ * Pose le focus sur un repère `data-focus` dès qu'il peut le recevoir. Le menu qui vient de se fermer
+ * garde un instant son piège à focus (fin de sa transition) : un seul essai serait repris par lui, on
+ * réessaie à chaque image, une demi-seconde au plus, jusqu'à ce que le dialogue ait disparu.
+ */
+function focusWhenReady(key: string, frames = 30) {
+  requestAnimationFrame(() => {
+    const element = document.querySelector<HTMLElement>(`[data-focus="${key}"]`);
+    // Tant qu'un dialogue est ouvert (le menu qui se ferme), son piège à focus reprend ce qu'on pose.
+    if (element && !element.closest("[inert]") && !document.querySelector('[role="dialog"]')) {
+      element.focus();
+      if (document.activeElement === element) return;
+    }
+    if (frames > 0) focusWhenReady(key, frames - 1);
+  });
+}
+
 function scrollToEnd() {
   const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   requestAnimationFrame(() =>
@@ -253,7 +270,6 @@ function WorkoutSession({
   const reorderActive = reordering && !ended;
   const isTemplate = Boolean(workout.template);
   const doneSets = countItemsSets(workout.items, true);
-  const doneSetsTotal = countItemsSets(workout.items);
   const exerciseIds = workout.items.filter((item) => item.type === "exercise").map((i) => i.id);
 
   function open(next: SheetState) {
@@ -547,8 +563,9 @@ function WorkoutSession({
   function toggleReorder(next: boolean) {
     setReordering(next);
     announce(next ? "Réorganisation : mode activé" : "Réorganisation terminée");
-    // La barre du bas disparaît avec le mode : le focus revient au bouton qui l'a ouvert.
-    if (!next) moveFocusTo(["reorder"]);
+    // Le mode s'ouvre depuis le menu et se ferme par la barre du bas, qui disparaît avec lui : le
+    // focus va à « Terminer la réorganisation » à l'entrée, au menu à la sortie.
+    focusWhenReady(next ? "reorder-done" : "app-menu");
   }
 
   function renderSheet() {
@@ -778,8 +795,12 @@ function WorkoutSession({
             : undefined
         }
         onEdit={() => open({ kind: "edit-session" })}
-        menuActions={
-          isTemplate || workout.items.length === 0
+        menuActions={[
+          // Rare (une fois par séance au mieux) : dans le menu plutôt qu'en bouton permanent.
+          ...(!ended && canReorder && !reorderActive
+            ? [{ label: "Réorganiser", icon: ArrowUpDown, onSelect: () => toggleReorder(true) }]
+            : []),
+          ...(isTemplate || workout.items.length === 0
             ? []
             : [
                 {
@@ -791,8 +812,8 @@ function WorkoutSession({
                     openFromMenu({ kind: "save-template" });
                   },
                 },
-              ]
-        }
+              ]),
+        ]}
         back={
           isTemplate
             ? { href: NAV_ITEMS.templates.href, label: NAV_ITEMS.templates.label }
@@ -877,29 +898,6 @@ function WorkoutSession({
               </Link>
             )}
           </section>
-        )}
-        {!ended && canReorder && (
-          <button
-            type="button"
-            data-focus="reorder"
-            aria-pressed={reorderActive}
-            onClick={() => toggleReorder(!reorderActive)}
-            className="border-border bg-card hover:bg-secondary aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground inline-flex min-h-13 items-center justify-center gap-2 rounded-xl border font-semibold aria-pressed:border-2"
-          >
-            <ArrowUpDown size={20} aria-hidden="true" />
-            Réorganiser
-          </button>
-        )}
-        {!ended && !isTemplate && !reorderActive && doneSetsTotal > 0 && (
-          <button
-            type="button"
-            data-focus="fullscreen"
-            onClick={() => setFullscreen(true)}
-            className="border-border bg-card hover:bg-secondary inline-flex min-h-13 items-center justify-center gap-2 rounded-xl border font-semibold"
-          >
-            <span aria-hidden="true">⛶</span>
-            Mode série par série
-          </button>
         )}
         {workout.items.length === 0 ? (
           <div className="border-border text-muted-foreground flex flex-col items-center gap-2 rounded-2xl border border-dashed p-6 text-center">
@@ -1010,6 +1008,9 @@ function WorkoutSession({
           <BottomBar
             onAddExercise={openAddExercise}
             onAddRest={() => open({ kind: "rest", restId: null })}
+            onFullscreen={
+              !isTemplate && setPositions.length > 0 ? () => setFullscreen(true) : undefined
+            }
           />
         ))}
       <UndoToast undo={undoState} onUndo={undoLast} onDismiss={dismissUndo} />
