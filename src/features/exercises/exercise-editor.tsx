@@ -18,7 +18,7 @@ import { getWorkoutDatabase } from "@/lib/repositories/get-workout-repository";
 import { Chip } from "../workout/chip";
 import { normalize, type CatalogEntry } from "../workout/exercise-catalog";
 import { DefaultsFields } from "./defaults-fields";
-import { TAB_LIST, TAB_TRIGGER } from "./tab-styles";
+import { TAB_LIST, TAB_PANEL, TAB_TRIGGER } from "./tab-styles";
 import { VariantsSection } from "./variants-section";
 
 type EditorTab = "fiche" | "reglages" | "variantes";
@@ -247,7 +247,11 @@ export function ExerciseEditor({
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="fiche" keepMounted className="flex flex-col gap-4 pt-2 text-base">
+        <TabsContent
+          value="fiche"
+          keepMounted
+          className={`${TAB_PANEL} flex flex-col gap-4 pt-2 text-base`}
+        >
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="exercise-name">
               Nom <span className="text-muted-foreground font-normal">(obligatoire)</span>
@@ -350,7 +354,11 @@ export function ExerciseEditor({
           )}
         </TabsContent>
 
-        <TabsContent value="reglages" keepMounted className="flex flex-col gap-3 pt-2 text-base">
+        <TabsContent
+          value="reglages"
+          keepMounted
+          className={`${TAB_PANEL} flex flex-col gap-3 pt-2 text-base`}
+        >
           <h3 className="font-heading text-lg font-bold">Réglages de cet exercice</h3>
           <p className="text-muted-foreground text-sm">
             Seules les différences avec les réglages par défaut sont gardées pour cet exercice.
@@ -374,7 +382,11 @@ export function ExerciseEditor({
           </Button>
         </TabsContent>
 
-        <TabsContent value="variantes" keepMounted className="flex flex-col gap-3 pt-2 text-base">
+        <TabsContent
+          value="variantes"
+          keepMounted
+          className={`${TAB_PANEL} flex flex-col gap-3 pt-2 text-base`}
+        >
           <VariantsSection
             variants={variants}
             cable={equipment === "Poulie"}

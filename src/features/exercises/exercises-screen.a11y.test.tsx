@@ -84,6 +84,14 @@ describe("ExercisesScreen (accessibilité)", () => {
     expect(panel).not.toBeVisible();
   });
 
+  it("le panneau d'un onglet garde un anneau de focus visible (le composant généré le supprime)", async () => {
+    render(<ExercisesScreen />);
+    await screen.findByRole("button", { name: "Modifier Pec fly" });
+    const panel = screen.getByRole("tabpanel", { name: "Exercices" });
+    expect(panel.className).toContain("focus-visible:outline-solid");
+    expect(panel.className).toContain("focus-visible:outline-3");
+  });
+
   it("l'éditeur n'a aucune violation axe dans chaque onglet et prend le focus sur le nom", async () => {
     const user = userEvent.setup();
     const { container } = render(<ExercisesScreen />);
