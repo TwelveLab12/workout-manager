@@ -206,7 +206,7 @@ export function FullscreenSession({
             </SheetTitle>
             <SheetClose
               aria-label="Quitter le mode série par série"
-              className="border-border bg-card hover:bg-secondary grid size-12 shrink-0 place-items-center rounded-[10px] border"
+              className="border-input bg-card hover:bg-secondary grid size-12 shrink-0 place-items-center rounded-[10px] border"
             >
               <Minimize2 size={22} aria-hidden="true" />
             </SheetClose>

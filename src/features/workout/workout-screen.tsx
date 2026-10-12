@@ -125,7 +125,9 @@ function focusWhenReady(key: string, frames = 30) {
   requestAnimationFrame(() => {
     const element = document.querySelector<HTMLElement>(`[data-focus="${key}"]`);
     // Tant qu'un dialogue est ouvert (le menu qui se ferme), son piège à focus reprend ce qu'on pose.
-    if (element && !element.closest("[inert]") && !document.querySelector('[role="dialog"]')) {
+    const free = !element?.closest("[inert]") && !document.querySelector('[role="dialog"]');
+    // Les essais épuisés (appareil lent), on pose le focus malgré tout plutôt que de le perdre.
+    if (element && (free || frames === 0)) {
       element.focus();
       if (document.activeElement === element) return;
     }

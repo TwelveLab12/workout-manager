@@ -37,7 +37,8 @@ export function BottomBar({ onAddExercise, onAddRest, onFullscreen }: BottomBarP
             onClick={onFullscreen}
             data-focus="fullscreen"
             aria-label="Mode série par série"
-            className="bg-card border-border hover:bg-secondary grid h-13 place-items-center rounded-xl border"
+            // Bouton icône seul : bordure à 3:1 (`border-input`) pour que sa limite se voie (WCAG 1.4.11).
+            className="bg-card border-input hover:bg-secondary grid h-13 place-items-center rounded-xl border"
           >
             <Maximize2 size={22} aria-hidden="true" />
           </button>
