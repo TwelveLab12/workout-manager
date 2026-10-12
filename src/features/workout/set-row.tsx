@@ -27,8 +27,6 @@ interface SetRowProps {
   onRest: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
-  /** Poignée de glissement (`SortableItem`), absente quand la série n'est pas déplaçable. */
-  handle?: React.ReactNode;
   /** Modèle de séance : rien à valider, la case disparaît. */
   template?: boolean;
 }
@@ -50,7 +48,6 @@ export function SetRow({
   onRest,
   onDuplicate,
   onDelete,
-  handle,
   template,
 }: SetRowProps) {
   const [offset, setOffset] = useState(0);
@@ -88,7 +85,15 @@ export function SetRow({
 
   return (
     <div className="flex flex-col gap-1">
-      <div role="group" aria-label={`Actions de la ${where}`} className="flex gap-1">
+      <div role="group" aria-label={`Actions de la ${where}`} className="flex items-center gap-1">
+        {/* Sous 360 px, la colonne du numéro disparaît de la ligne (la place va aux boutons − / +
+            de 44 px) : le numéro passe ici. */}
+        <span
+          aria-hidden="true"
+          className="font-heading text-muted-foreground grid w-6 shrink-0 place-items-center text-lg font-semibold min-[361px]:hidden"
+        >
+          {number}
+        </span>
         <ActionButton
           onClick={onVariant}
           label={`Modifier la ${where}`}
@@ -113,7 +118,6 @@ export function SetRow({
         >
           Supprimer
         </ActionButton>
-        {handle}
       </div>
       {details}
       <div
@@ -140,14 +144,14 @@ export function SetRow({
         </button>
         <div
           className={cn(
-            "bg-card relative grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-start gap-2",
+            "bg-card relative grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-start gap-2 max-[360px]:grid-cols-2",
             !dragging && "motion-safe:transition-transform motion-safe:duration-200",
           )}
           style={{ transform: `translateX(${offset}px)` }}
         >
           <span
             aria-hidden="true"
-            className="font-heading text-muted-foreground grid h-12 place-items-center text-lg font-semibold"
+            className="font-heading text-muted-foreground grid h-12 place-items-center text-lg font-semibold max-[360px]:hidden"
           >
             {number}
           </span>
@@ -173,7 +177,7 @@ export function SetRow({
             )}
           </div>
           {template ? (
-            <span />
+            <span className="max-[360px]:hidden" />
           ) : (
             <button
               type="button"
@@ -183,6 +187,8 @@ export function SetRow({
               onClick={() => onChange({ done: !set.done })}
               className={cn(
                 "mt-0.5 grid size-11 place-items-center justify-self-end rounded-[10px] border-2 text-lg",
+                // Sous 360 px, « Valider » prend toute la largeur sous les deux boutons − / +.
+                "max-[360px]:col-span-2 max-[360px]:w-full max-[360px]:justify-self-stretch",
                 set.done
                   ? "border-success bg-success text-success-foreground"
                   : "border-input bg-card text-transparent",
