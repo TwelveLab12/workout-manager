@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { Minimize2 } from "lucide-react";
 import { cn } from "cn";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { formatCablePositions } from "@/domain/cable";
@@ -203,8 +204,11 @@ export function FullscreenSession({
             >
               {current ? `Série ${index + 1} / ${total}` : "Aucune série"}
             </SheetTitle>
-            <SheetClose className="border-border bg-card hover:bg-secondary inline-flex h-12 items-center rounded-xl border px-4 font-semibold">
-              Quitter <span className="sr-only">le mode série par série</span>
+            <SheetClose
+              aria-label="Quitter le mode série par série"
+              className="border-input bg-card hover:bg-secondary grid size-12 shrink-0 place-items-center rounded-[10px] border"
+            >
+              <Minimize2 size={22} aria-hidden="true" />
             </SheetClose>
           </div>
           <p role="status" className="sr-only">

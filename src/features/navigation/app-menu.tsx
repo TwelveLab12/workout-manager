@@ -57,7 +57,7 @@ export function AppMenu({ actions = [], current }: AppMenuProps) {
         render={
           <button
             type="button"
-            className="border-border bg-card hover:bg-secondary grid size-12 shrink-0 place-items-center rounded-[10px] border"
+            className="border-input bg-card hover:bg-secondary grid size-12 shrink-0 place-items-center rounded-[10px] border"
           />
         }
       >

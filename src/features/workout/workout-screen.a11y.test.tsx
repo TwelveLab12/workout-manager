@@ -74,6 +74,14 @@ async function renderLoaded() {
   return { ...view, user: userEvent.setup() };
 }
 
+/** « Réorganiser » vit dans le menu de l'application (actions de la page). */
+async function enterReorder(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Réorganiser" }));
+  await screen.findByRole("button", { name: "Terminer la réorganisation" });
+}
+
 describe("WorkoutScreen (accessibilité)", () => {
   it("n'a aucune violation détectable sans mise en page", async () => {
     const { container } = await renderLoaded();
@@ -117,7 +125,7 @@ describe("WorkoutScreen (accessibilité)", () => {
 
   it("poignées de déplacement : nom constant, atteignables au clavier, saisie annoncée en français", async () => {
     const { container, user } = await renderLoaded();
-    await user.click(screen.getByRole("button", { name: "Réorganiser" }));
+    await enterReorder(user);
     const handle = screen.getByRole("button", { name: "Déplacer l'exercice Squat" });
     expect(handle).toHaveAttribute("tabindex", "0");
     expect(handle).toHaveAttribute("aria-roledescription", "élément réordonnable");
@@ -143,12 +151,13 @@ describe("WorkoutScreen (accessibilité)", () => {
     expect(handle).toHaveFocus();
   });
 
-  it("mode Réorganiser : sans violation, séries dépliées comprises, bouton à l'état annoncé", async () => {
+  it("mode Réorganiser : sans violation, séries dépliées comprises, entrée par le menu et focus sur la sortie", async () => {
     const { container, user } = await renderLoaded();
-    const toggle = screen.getByRole("button", { name: "Réorganiser" });
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await enterReorder(user);
+    // Le focus est sur la sortie du mode, qui remplace la barre du bas.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Terminer la réorganisation" })).toHaveFocus(),
+    );
     expect(await a11yViolations(container)).toEqual([]);
     const series = screen.getByRole("button", { name: "Séries de Squat" });
     await user.click(series);
@@ -165,7 +174,7 @@ describe("WorkoutScreen (accessibilité)", () => {
 
   it("mode Réorganiser : Échap ne quitte pas le mode, et le clavier de la poignée reste annoncé en français", async () => {
     const { user } = await renderLoaded();
-    await user.click(screen.getByRole("button", { name: "Réorganiser" }));
+    await enterReorder(user);
     const handle = screen.getByRole("button", { name: "Déplacer l'exercice Squat" });
     expect(handle).toHaveAttribute("aria-roledescription", "élément réordonnable");
     expect(handle.className).toContain("touch-none");
@@ -179,7 +188,7 @@ describe("WorkoutScreen (accessibilité)", () => {
       ).toBe(true),
     );
     await user.keyboard("{Escape}");
-    expect(screen.getByRole("button", { name: "Réorganiser", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Terminer la réorganisation" })).toBeInTheDocument();
   });
 
   it("Monter / Descendre : utilisables au clavier, focus conservé, sans violation", async () => {

@@ -12,6 +12,11 @@ interface PageHeaderProps {
   menuActions?: readonly MenuAction[];
   /** Voir `AppMenu` : `null` quand la page n'est aucune destination du menu. */
   current?: string | null;
+  /**
+   * Mode temporaire (réorganisation) : l'en-tête se réduit au titre, sans menu ni autre commande,
+   * comme le plein écran. La sortie du mode est ailleurs (barre du bas).
+   */
+  bare?: boolean;
   /** Lignes sous le titre : retour, statut, résumé, action principale. */
   children?: React.ReactNode;
 }
@@ -26,6 +31,7 @@ export function PageHeader({
   titleAddon,
   menuActions,
   current,
+  bare,
   children,
 }: PageHeaderProps) {
   return (
@@ -42,7 +48,7 @@ export function PageHeader({
             </h1>
             {titleAddon}
           </div>
-          <AppMenu actions={menuActions} current={current} />
+          {!bare && <AppMenu actions={menuActions} current={current} />}
         </div>
         {children}
       </div>
