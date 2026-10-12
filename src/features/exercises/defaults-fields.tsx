@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { normalizeWeightStep, type ExerciseDefaults } from "@/domain/exercise-library";
@@ -13,6 +13,8 @@ import { Chip } from "../workout/chip";
 interface DefaultsFieldsProps {
   value: ExerciseDefaults;
   onChange: (next: ExerciseDefaults) => void;
+  /** Signale un champ numérique invalide (ou corrigé) : la fiche attend avant de s'enregistrer. Stable. */
+  onInvalidChange?: (id: string, invalid: boolean) => void;
 }
 
 const UNITS: WeightUnit[] = ["kg", "lb"];
@@ -24,17 +26,24 @@ function NumberField({
   min,
   integer,
   onValid,
+  onInvalidChange,
 }: {
   label: string;
   value: number;
   min: number;
   integer?: boolean;
   onValid: (value: number) => void;
+  onInvalidChange?: (id: string, invalid: boolean) => void;
 }) {
   const id = useId();
   const [text, setText] = useState(String(value).replace(".", ","));
   const parsed = Number(text.replace(",", "."));
   const invalid = text.trim() === "" || !Number.isFinite(parsed) || parsed < min;
+  const errorId = `${id}-error`;
+  useEffect(() => {
+    onInvalidChange?.(id, invalid);
+    return () => onInvalidChange?.(id, false);
+  }, [id, invalid, onInvalidChange]);
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -43,6 +52,7 @@ function NumberField({
         inputMode={integer ? "numeric" : "decimal"}
         value={text}
         aria-invalid={invalid}
+        aria-describedby={errorId}
         onChange={(event) => {
           setText(event.target.value);
           const next = Number(event.target.value.replace(",", "."));
@@ -50,9 +60,17 @@ function NumberField({
             onValid(integer ? Math.round(next) : next);
           }
         }}
-        onBlur={() => invalid && setText(String(value).replace(".", ","))}
         className="border-input h-12 text-base md:text-base"
       />
+      {/* Le texte invalide reste affiché avec son message : rien n'est remis à zéro en silence, et
+          l'enregistrement de l'exercice attend qu'il soit corrigé. */}
+      <p id={errorId} role="alert" className="text-destructive text-sm font-semibold empty:hidden">
+        {invalid
+          ? integer
+            ? `Saisis un nombre entier, ${min} ou plus.`
+            : `Saisis un nombre, ${min} ou plus.`
+          : ""}
+      </p>
     </div>
   );
 }
@@ -61,7 +79,7 @@ function NumberField({
  * Les réglages par défaut d'un exercice : les mêmes champs pour le réglage global et pour un
  * exercice (qui affiche alors les valeurs résolues). Un pas par défaut de l'unité n'est pas écrit.
  */
-export function DefaultsFields({ value, onChange }: DefaultsFieldsProps) {
+export function DefaultsFields({ value, onChange, onInvalidChange }: DefaultsFieldsProps) {
   const group = useId();
   const step = value.weightStep ?? DEFAULT_WEIGHT_STEP[value.unit];
   const steps = [...new Set([...WEIGHT_STEPS[value.unit], step])].sort((a, b) => a - b);
@@ -121,12 +139,14 @@ export function DefaultsFields({ value, onChange }: DefaultsFieldsProps) {
           min={1}
           integer
           onValid={(reps) => set({ reps })}
+          onInvalidChange={onInvalidChange}
         />
         <NumberField
           label={`Poids de départ (${value.unit})`}
           value={value.weight}
           min={0}
           onValid={(weight) => set({ weight })}
+          onInvalidChange={onInvalidChange}
         />
       </div>
       <fieldset className="flex flex-col gap-1.5">
