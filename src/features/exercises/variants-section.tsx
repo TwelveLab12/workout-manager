@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,6 +16,8 @@ interface VariantsSectionProps {
   /** L'exercice est à la poulie : chaque variante peut régler un cran. */
   cable: boolean;
   onChange: (next: ExerciseVariant[]) => void;
+  /** Signale un champ numérique invalide (ou corrigé) : la fiche attend avant de s'enregistrer. Stable. */
+  onInvalidChange?: (id: string, invalid: boolean) => void;
 }
 
 /** Nombre facultatif : vide = « comme l'exercice ». La valeur n'est transmise que si elle est valide. */
@@ -26,6 +28,7 @@ function OptionalNumberField({
   min,
   integer,
   onValue,
+  onInvalidChange,
 }: {
   /** Libellé visible, court. */
   label: string;
@@ -35,12 +38,18 @@ function OptionalNumberField({
   min: number;
   integer?: boolean;
   onValue: (value: number | undefined) => void;
+  onInvalidChange?: (id: string, invalid: boolean) => void;
 }) {
   const id = useId();
   const [text, setText] = useState(value === undefined ? "" : String(value).replace(".", ","));
   const parsed = Number(text.replace(",", "."));
   const invalid = text.trim() !== "" && (!Number.isFinite(parsed) || parsed < min);
+  const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
+  useEffect(() => {
+    onInvalidChange?.(id, invalid);
+    return () => onInvalidChange?.(id, false);
+  }, [id, invalid, onInvalidChange]);
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -48,10 +57,10 @@ function OptionalNumberField({
         id={id}
         inputMode={integer ? "numeric" : "decimal"}
         value={text}
-        placeholder="Comme l'exercice"
+        placeholder="—"
         aria-label={name}
         aria-invalid={invalid}
-        aria-describedby={hintId}
+        aria-describedby={`${hintId} ${errorId}`}
         onChange={(event) => {
           setText(event.target.value);
           const raw = event.target.value.trim();
@@ -61,15 +70,28 @@ function OptionalNumberField({
         }}
         className="border-input h-12 text-base md:text-base"
       />
-      <p id={hintId} className="text-muted-foreground text-sm">
-        Vide : comme l&apos;exercice
+      {/* Visible hors du champ : un texte d'aide dans le placeholder serait coupé à 320 px. */}
+      <p id={hintId} className="text-muted-foreground text-sm empty:hidden">
+        {text.trim() === "" ? "Vide : comme l'exercice" : ""}
+      </p>
+      <p id={errorId} role="alert" className="text-destructive text-sm font-semibold empty:hidden">
+        {invalid
+          ? integer
+            ? `Saisis un nombre entier, ${min} ou plus.`
+            : `Saisis un nombre, ${min} ou plus.`
+          : ""}
       </p>
     </div>
   );
 }
 
 /** Les variantes d'un exercice : de quoi composer vite une séance (chaque position de poulie, chaque prise…). */
-export function VariantsSection({ variants, cable, onChange }: VariantsSectionProps) {
+export function VariantsSection({
+  variants,
+  cable,
+  onChange,
+  onInvalidChange,
+}: VariantsSectionProps) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -145,6 +167,7 @@ export function VariantsSection({ variants, cable, onChange }: VariantsSectionPr
                     value={variant.reps}
                     min={1}
                     integer
+                    onInvalidChange={onInvalidChange}
                     onValue={(reps) =>
                       reps === undefined ? clear(variant.id, "reps") : patch(variant.id, { reps })
                     }
@@ -154,6 +177,7 @@ export function VariantsSection({ variants, cable, onChange }: VariantsSectionPr
                     name={`Poids, ${variant.name}`}
                     value={variant.weight}
                     min={0}
+                    onInvalidChange={onInvalidChange}
                     onValue={(weight) =>
                       weight === undefined
                         ? clear(variant.id, "weight")
