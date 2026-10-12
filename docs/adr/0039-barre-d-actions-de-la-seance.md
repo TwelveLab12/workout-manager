@@ -25,6 +25,11 @@ repos, toast « Annuler ») : en ajouter un de plus mangerait la hauteur utile d
   menu de la page. Noms accessibles constants (« Mode série par série », « Quitter le mode série par
   série »).
 
+- **En-tête réduit en mode Réorganiser** : le titre « Réorganiser » (le nom de la séance dessous), rien
+  d'autre : ni menu, ni renommage, ni « Terminer » (qui clôt la séance), ni retour ni statut de
+  synchro, comme le plein écran. La sortie est « Terminer la réorganisation » en bas, ou Échap hors
+  glissement. Chaque déplacement étant déjà enregistré, quitter le mode ne perd rien.
+
 ## Conséquences
 
 - Moins découvrable : « Réorganiser » demande d'ouvrir le menu, et le mode plein écran s'annonce par
