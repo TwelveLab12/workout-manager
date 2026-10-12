@@ -29,8 +29,8 @@ export function PageHeader({
   children,
 }: PageHeaderProps) {
   return (
-    <header className="px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
-      <div className="mx-auto flex w-full max-w-md flex-col gap-3">
+    <header className="mx-auto w-full max-w-md px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
+      <div className="flex w-full flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-h-12 min-w-0 flex-1 items-center gap-1">
             <h1
