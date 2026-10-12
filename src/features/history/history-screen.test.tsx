@@ -11,7 +11,6 @@ import {
 } from "@/domain/operations";
 import type { Workout } from "@/domain/workout";
 import { a11yViolations } from "@/test/a11y";
-import { exportBackup } from "@/lib/import-export/backup";
 import {
   DexieWorkoutRepository,
   WorkoutDatabase,
@@ -101,17 +100,32 @@ describe("HistoryScreen", () => {
     expect(await screen.findByText(/n'ont pas pu être lues/)).toBeInTheDocument();
   });
 
-  it("affiche les séances importées sans recharger la page", async () => {
+  it("regroupe les séances par mois, du plus récent au plus ancien, un titre par mois", async () => {
     const repository = repo();
-    const { container } = render(<HistoryScreen repository={repository} />);
-    await screen.findByText(/Aucune séance enregistrée/);
+    await repository.save(workout("2026-09-30", 1));
+    await repository.save(workout("2026-10-07", 1));
+    await repository.save(workout("2026-10-01", 1));
+    render(<HistoryScreen repository={repository} />);
+    await screen.findAllByRole("listitem");
+    const months = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(months).toEqual(["octobre 2026", "septembre 2026"]);
+    const october = screen
+      .getByRole("heading", { level: 2, name: "octobre 2026" })
+      .closest("section")!;
+    expect(within(october).getAllByRole("listitem")).toHaveLength(2);
+    const september = screen
+      .getByRole("heading", { level: 2, name: "septembre 2026" })
+      .closest("section")!;
+    expect(within(september).getAllByRole("listitem")).toHaveLength(1);
+  });
 
-    const file = new File([exportBackup([workout("2026-10-07", 1)], T)], "s.json", {
-      type: "application/json",
-    });
-    await userEvent.upload(container.querySelector('input[type="file"]') as HTMLInputElement, file);
-
-    expect(await screen.findAllByRole("listitem")).toHaveLength(1);
+  it("n'héberge plus la sauvegarde : elle est dans la page Compte", async () => {
+    const repository = repo();
+    await repository.save(workout("2026-10-07", 1));
+    render(<HistoryScreen repository={repository} />);
+    await screen.findAllByRole("listitem");
+    expect(screen.queryByRole("button", { name: /Exporter/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Sauvegarde" })).not.toBeInTheDocument();
   });
 
   it("a un titre, un repère principal et aucune violation détectable", async () => {

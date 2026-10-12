@@ -40,9 +40,9 @@ describe("sans projet configuré", () => {
       screen.getByRole("heading", { level: 2, name: "Synchronisation indisponible" }),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Adresse e-mail")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /sauvegarde de l'historique/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /sauvegarde ci-dessous/ })).toHaveAttribute(
       "href",
-      "/historique#sauvegarde-titre",
+      "#sauvegarde-titre",
     );
   });
 
@@ -574,5 +574,26 @@ describe("AccountScreen : connexion avec Google", () => {
     expect(
       await screen.findByRole("heading", { level: 2, name: /Connecté|Synchroniser/ }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("page Compte : ordre des sections", () => {
+  it("range le compte, l'alerte de repos, la sauvegarde, le mot de passe, puis la suppression en dernier", async () => {
+    await renderAccount({ user: ALICE });
+    await screen.findByRole("heading", { level: 2, name: "Connecté" });
+    const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(titles).toEqual([
+      "Connecté",
+      "Alerte de fin de repos",
+      "Sauvegarde",
+      expect.stringMatching(/mot de passe/i),
+      "Supprimer le compte",
+    ]);
+  });
+
+  it("propose la sauvegarde même sans compte", async () => {
+    await renderAccount({ auth: null });
+    expect(await screen.findByRole("heading", { level: 2, name: "Sauvegarde" })).toBeVisible();
+    expect(screen.getByRole("button", { name: /Exporter/ })).toBeVisible();
   });
 });

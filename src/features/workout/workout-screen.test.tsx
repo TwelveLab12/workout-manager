@@ -1014,50 +1014,6 @@ describe("réordonner", () => {
       .getAllByRole("heading", { level: 2, hidden: true })
       .map((h) => h.textContent);
 
-  it("descend et remonte un exercice sans glissement, les pauses gardent leur place", async () => {
-    const seeded = await seedToday();
-    const user = await renderToday();
-    await screen.findByRole("heading", { name: "Squat" });
-    expect(headings()).toEqual(["Squat", "Tirage"]);
-
-    await user.click(screen.getByRole("button", { name: "Modifier l'exercice Squat" }));
-    const dialog = await sheet();
-    expect(within(dialog).getByText("Position : 1 sur 2")).toBeInTheDocument();
-    const up = within(dialog).getByRole("button", { name: "Monter l'exercice" });
-    expect(up).toHaveAttribute("aria-disabled", "true");
-    await user.click(within(dialog).getByRole("button", { name: "Descendre l'exercice" }));
-
-    expect(headings()).toEqual(["Tirage", "Squat"]);
-    expect(within(dialog).getByText("Position : 2 sur 2")).toBeInTheDocument();
-    await waitFor(async () => {
-      const items = (await repository.get(seeded.id))!.items;
-      expect(items.map((item) => item.type)).toEqual(["exercise", "rest", "exercise"]);
-      expect(items[0]).toMatchObject({ exercise: { name: "Tirage" } });
-    });
-    // Le focus reste sur le bouton qui vient d'agir, même arrivé en bout de liste.
-    await user.click(within(dialog).getByRole("button", { name: "Monter l'exercice" }));
-    expect(headings()).toEqual(["Squat", "Tirage"]);
-  });
-
-  it("déplace une série avec ses réglages", async () => {
-    const seeded = await seedToday();
-    const user = await renderToday();
-    await screen.findByRole("heading", { name: "Squat" });
-    const firstItem = seeded.items[0];
-    const before = firstItem?.type === "exercise" ? firstItem.sets.map((s) => s.id) : [];
-
-    await user.click(screen.getByRole("button", { name: "Modifier la série 1 de Squat" }));
-    const dialog = await sheet();
-    await user.click(within(dialog).getByRole("button", { name: "Descendre la série" }));
-
-    await waitFor(async () => {
-      const first = (await repository.get(seeded.id))!.items[0];
-      expect(first?.type === "exercise" ? first.sets.map((s) => s.id) : []).toEqual(
-        [...before].reverse(),
-      );
-    });
-  });
-
   it("n'a aucune poignée en usage normal : rien ne se déplace par erreur", async () => {
     await seedToday();
     await renderToday();

@@ -39,6 +39,7 @@ import { countItemsSets } from "@/domain/set-count";
 import { restAfterExercise, restAfterSet } from "@/domain/set-rest";
 import { weightStepOf } from "@/domain/weight-step";
 import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
+import { focusWhenReady, byFocusKey } from "@/lib/focus";
 import { formatClock, formatLongDate } from "@/lib/format";
 import { scheduleAlarm, cancelAlarm } from "@/lib/audio/rest-alarm";
 import {
@@ -116,25 +117,6 @@ function revealAfterClose(element: HTMLElement) {
   );
 }
 
-/**
- * Pose le focus sur un repère `data-focus` dès qu'il peut le recevoir. Le menu qui vient de se fermer
- * garde un instant son piège à focus (fin de sa transition) : un seul essai serait repris par lui, on
- * réessaie à chaque image, une demi-seconde au plus, jusqu'à ce que le dialogue ait disparu.
- */
-function focusWhenReady(key: string, frames = 30) {
-  requestAnimationFrame(() => {
-    const element = document.querySelector<HTMLElement>(`[data-focus="${key}"]`);
-    // Tant qu'un dialogue est ouvert (le menu qui se ferme), son piège à focus reprend ce qu'on pose.
-    const free = !element?.closest("[inert]") && !document.querySelector('[role="dialog"]');
-    // Les essais épuisés (appareil lent), on pose le focus malgré tout plutôt que de le perdre.
-    if (element && (free || frames === 0)) {
-      element.focus();
-      if (document.activeElement === element) return;
-    }
-    if (frames > 0) focusWhenReady(key, frames - 1);
-  });
-}
-
 function scrollToEnd() {
   const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   requestAnimationFrame(() =>
@@ -194,7 +176,7 @@ function WorkoutSession({
       }
       setReordering(false);
       announce("Réorganisation terminée");
-      focusWhenReady("app-menu");
+      focusWhenReady(byFocusKey("app-menu"));
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -563,17 +545,6 @@ function WorkoutSession({
     );
   }
 
-  /** Monter / Descendre d'un cran, sans glissement : le formulaire reste ouvert, la position s'annonce. */
-  function moveExerciseBy(exerciseId: string, direction: -1 | 1) {
-    const toIndex = exerciseIds.indexOf(exerciseId) + direction;
-    apply((w) => moveExercise(w, exerciseId, toIndex, isoNow()));
-  }
-
-  function moveSetBy(exerciseId: string, setId: string, index: number, direction: -1 | 1) {
-    const toIndex = index + direction;
-    apply((w) => moveSet(w, exerciseId, setId, toIndex, isoNow()));
-  }
-
   /** Au moins deux exercices, ou un exercice de deux séries : sinon il n'y a rien à ordonner. */
   const canReorder =
     exerciseIds.length > 1 ||
@@ -584,7 +555,7 @@ function WorkoutSession({
     announce(next ? "Réorganisation : mode activé" : "Réorganisation terminée");
     // Le mode s'ouvre depuis le menu et se ferme par la barre du bas, qui disparaît avec lui : le
     // focus va à « Terminer la réorganisation » à l'entrée, au menu à la sortie.
-    focusWhenReady(next ? "reorder-done" : "app-menu");
+    focusWhenReady(byFocusKey(next ? "reorder-done" : "app-menu"));
   }
 
   function renderSheet() {
@@ -664,11 +635,6 @@ function WorkoutSession({
             exercise={exercise.exercise}
             weightStep={weightStepOf(exercise.exercise, set.unit)}
             canChain={index < exercise.sets.length - 1}
-            position={{
-              index,
-              count: exercise.sets.length,
-              onMove: (direction) => moveSetBy(exercise.id, set.id, index, direction),
-            }}
             onSubmit={({ label, cablePositions, chained }) => {
               const restSec = chained ? 0 : set.restSec ? set.restSec : undefined;
               apply(
@@ -692,11 +658,6 @@ function WorkoutSession({
             equipment={equipment}
             unit={exercise.sets[0]?.unit}
             doubled={exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2)}
-            position={{
-              index: exerciseIds.indexOf(exercise.id),
-              count: exerciseIds.length,
-              onMove: (direction) => moveExerciseBy(exercise.id, direction),
-            }}
             onSubmit={(next, { doubled }) => {
               const wasDoubled =
                 exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2);

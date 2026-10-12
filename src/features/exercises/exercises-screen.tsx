@@ -38,7 +38,7 @@ import {
 import { DefaultsFields } from "./defaults-fields";
 import { EquipmentSection } from "./equipment-section";
 import { ExerciseEditor } from "./exercise-editor";
-import { TAB_LIST, TAB_TRIGGER } from "./tab-styles";
+import { TAB_LIST, TAB_PANEL, TAB_TRIGGER } from "./tab-styles";
 
 type Loaded =
   | { status: "loading" }
@@ -260,7 +260,7 @@ export function ExercisesScreen({
             <TabsContent
               value="exercices"
               keepMounted
-              className="flex flex-col gap-3 pt-2 text-base"
+              className={`${TAB_PANEL} flex flex-col gap-3 pt-2 text-base`}
             >
               <ExerciseList
                 catalog={ready.catalog}
@@ -271,7 +271,11 @@ export function ExercisesScreen({
               />
             </TabsContent>
 
-            <TabsContent value="defauts" keepMounted className="flex flex-col gap-3 pt-2 text-base">
+            <TabsContent
+              value="defauts"
+              keepMounted
+              className={`${TAB_PANEL} flex flex-col gap-3 pt-2 text-base`}
+            >
               <section aria-labelledby="defaults-title" className="flex flex-col gap-3">
                 <h2 id="defaults-title" className="font-heading text-xl font-bold">
                   Réglages par défaut
@@ -299,7 +303,7 @@ export function ExercisesScreen({
             <TabsContent
               value="materiel"
               keepMounted
-              className="flex flex-col gap-3 pt-2 text-base"
+              className={`${TAB_PANEL} flex flex-col gap-3 pt-2 text-base`}
             >
               <EquipmentSection equipment={ready.equipment} onChange={changeEquipment} />
               <SavedEcho message={message} visible={section === "materiel"} />

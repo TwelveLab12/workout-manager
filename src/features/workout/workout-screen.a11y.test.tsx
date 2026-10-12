@@ -191,22 +191,6 @@ describe("WorkoutScreen (accessibilité)", () => {
     expect(screen.getByRole("button", { name: "Terminer la réorganisation" })).toBeInTheDocument();
   });
 
-  it("Monter / Descendre : utilisables au clavier, focus conservé, sans violation", async () => {
-    const { user } = await renderLoaded();
-    await user.click(screen.getByRole("button", { name: "Modifier l'exercice Squat" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(await a11yViolations(dialog)).toEqual([]);
-    const down = within(dialog).getByRole("button", { name: "Descendre l'exercice" });
-    down.focus();
-    await user.keyboard("{Enter}");
-    // Arrivé en dernière place, le bouton reste focalisable (aria-disabled) : le focus ne se perd pas.
-    expect(down).toHaveFocus();
-    expect(down).toHaveAttribute("aria-disabled", "true");
-    await waitFor(() =>
-      expect(within(dialog).getByRole("status")).toHaveTextContent("Position 2 sur 2, enregistrée"),
-    );
-  });
-
   it("enregistrer comme modèle : formulaire puis résultat sans violation, focus sur l'annonce", async () => {
     const { user } = await renderLoaded();
     await user.click(screen.getByRole("button", { name: "Menu de l'application" }));

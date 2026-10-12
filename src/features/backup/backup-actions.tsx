@@ -73,7 +73,11 @@ export function BackupActions({ repository, onImported }: BackupActionsProps) {
 
   return (
     <section aria-labelledby="sauvegarde-titre" className="flex flex-col gap-3">
-      <h2 id="sauvegarde-titre" className="font-heading text-xl font-bold">
+      <h2
+        id="sauvegarde-titre"
+        tabIndex={-1}
+        className="font-heading text-xl font-bold outline-offset-4"
+      >
         Sauvegarde
       </h2>
       <p className="text-muted-foreground text-sm">
@@ -108,9 +112,13 @@ export function BackupActions({ repository, onImported }: BackupActionsProps) {
       <div role="status" className="text-sm">
         {message?.kind === "success" && <MessageBody message={message} />}
       </div>
-      <div role="alert" className="text-sm">
-        {message?.kind === "error" && <MessageBody message={message} />}
-      </div>
+      {/* Une alerte insérée est annoncée d'emblée : pas besoin de la garder vide dans la page, où elle
+          s'ajouterait aux alertes des formulaires voisins. */}
+      {message?.kind === "error" && (
+        <div role="alert" className="text-sm">
+          <MessageBody message={message} />
+        </div>
+      )}
     </section>
   );
 }

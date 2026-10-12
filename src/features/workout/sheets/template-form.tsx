@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetClose, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { StickyFooter } from "./sticky-footer";
 
 interface TemplateFormProps {
   /** Nom proposé : celui de la séance, sinon vide. */
@@ -49,11 +50,11 @@ export function TemplateForm({ defaultName, savedName, failed, onSubmit }: Templ
             Voir les modèles
           </Link>
         </div>
-        <SheetFooter>
+        <StickyFooter>
           <SheetClose render={<Button variant="outline" className="h-12 text-base" />}>
             Fermer
           </SheetClose>
-        </SheetFooter>
+        </StickyFooter>
       </div>
     );
   }
@@ -101,7 +102,7 @@ export function TemplateForm({ defaultName, savedName, failed, onSubmit }: Templ
           {failed ? "Le modèle n'a pas pu être enregistré sur cet appareil." : ""}
         </p>
       </div>
-      <SheetFooter className="grid grid-cols-2">
+      <StickyFooter className="grid grid-cols-2">
         <SheetClose render={<Button type="button" variant="outline" className="h-12 text-base" />}>
           Annuler
         </SheetClose>
@@ -111,7 +112,7 @@ export function TemplateForm({ defaultName, savedName, failed, onSubmit }: Templ
         >
           Enregistrer
         </Button>
-      </SheetFooter>
+      </StickyFooter>
     </form>
   );
 }

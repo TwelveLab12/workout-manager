@@ -1,10 +1,12 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SheetClose, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetClose, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { StickyFooter } from "./sticky-footer";
 import { Textarea } from "@/components/ui/textarea";
 import { stepCablePosition } from "@/domain/cable";
 import { DEFAULT_EQUIPMENT, equipmentOptionsFor } from "@/domain/equipment";
@@ -14,7 +16,6 @@ import type { ExerciseRef, WeightUnit } from "@/domain/workout";
 import { formatClock, formatNumber } from "@/lib/format";
 import { Chip } from "../chip";
 import { Stepper } from "../stepper";
-import { MoveButtons } from "./move-buttons";
 
 interface ExerciseFormProps {
   title: string;
@@ -29,8 +30,6 @@ interface ExerciseFormProps {
   onSubmit: (exercise: ExerciseRef, options: { doubled: boolean }) => void;
   /** Renseigné à la modification : ajoute « Supprimer l'exercice » sous les boutons d'envoi. */
   onDelete?: () => void;
-  /** Modification : position de l'exercice et déplacement d'un cran (alternative au glissement). */
-  position?: { index: number; count: number; onMove: (direction: -1 | 1) => void };
 }
 
 /** Nom, équipement et description : sert à modifier un exercice et à en créer un nouveau. */
@@ -43,7 +42,6 @@ export function ExerciseForm({
   doubled: initialDoubled,
   onSubmit,
   onDelete,
-  position,
 }: ExerciseFormProps) {
   const [name, setName] = useState(initial.name);
   const [equipment, setEquipment] = useState(initial.equipment ?? "");
@@ -57,6 +55,16 @@ export function ExerciseForm({
     initial.cablePositions?.[0],
   );
   const [error, setError] = useState("");
+  // « Plus d'options » s'ouvre d'office quand l'exercice a déjà l'un de ces réglages : on les voit.
+  const [moreOpen, setMoreOpen] = useState(
+    () =>
+      Boolean(initialDoubled) ||
+      Boolean(initial.unilateral) ||
+      initial.restSec !== undefined ||
+      Boolean(initial.description) ||
+      initial.weightStep !== undefined ||
+      initial.cablePositions !== undefined,
+  );
   const nameInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -140,106 +148,136 @@ export function ExerciseForm({
             ))}
           </div>
         </fieldset>
-        <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
-          <input
-            type="checkbox"
-            checked={doubled}
-            onChange={(event) => setDoubled(event.target.checked)}
-            className="accent-primary size-6 shrink-0"
-          />
-          <span>
-            {equipment === "Haltère" ? "Deux haltères" : "2 éléments chargés"}
-            <span className="text-muted-foreground block font-normal">
-              {equipment === "Haltère"
-                ? "Le poids est noté par haltère, le total s'affiche."
-                : "Haltères, poulies : le poids est noté par élément, le total s'affiche."}
-            </span>
-          </span>
-        </label>
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-sm font-medium">Pas du poids ({unit})</legend>
-          <div className="flex flex-wrap gap-2">
-            {[...new Set([...WEIGHT_STEPS[unit], weightStepOf(initial, unit)])]
-              .sort((a, b) => a - b)
-              .map((step) => (
-                <Chip
-                  key={step}
-                  name="weight-step"
-                  value={String(step)}
-                  checked={weightStep === step}
-                  onChange={() => setWeightStep(step)}
-                >
-                  {formatNumber(step)}
-                </Chip>
-              ))}
-          </div>
-        </fieldset>
-        {equipment === "Poulie" && (
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1.5 text-sm font-medium">
-              Réglage de la poulie{" "}
-              <span className="text-muted-foreground font-normal">(facultatif)</span>
-            </legend>
-            <Stepper
-              label="Position de la poulie"
-              value={cablePosition === undefined ? "—" : String(cablePosition)}
-              onStep={(direction) =>
-                setCablePosition((current) => stepCablePosition(current, direction))
-              }
+        <details
+          open={moreOpen}
+          onToggle={(event) => setMoreOpen(event.currentTarget.open)}
+          className="group border-border rounded-xl border"
+        >
+          <summary className="hover:bg-secondary flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3.5 font-semibold [&::-webkit-details-marker]:hidden">
+            Plus d&apos;options
+            <ChevronDown
+              size={18}
+              aria-hidden="true"
+              className="group-open:rotate-180 motion-safe:transition-transform"
             />
-          </fieldset>
-        )}
-        <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
-          <input
-            type="checkbox"
-            checked={unilateral}
-            onChange={(event) => setUnilateral(event.target.checked)}
-            className="accent-primary size-6 shrink-0"
-          />
-          <span>
-            Exercice unilatéral
-            <span className="text-muted-foreground block font-normal">
-              Chaque série se fait à gauche puis à droite : elle compte pour deux.
-            </span>
-          </span>
-        </label>
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-sm font-medium">Pause entre les séries</legend>
-          <div className="flex flex-wrap gap-2">
-            {[
-              undefined,
-              ...[
-                ...new Set([...SET_REST_PRESETS, ...(initial.restSec ? [initial.restSec] : [])]),
-              ].sort((a, b) => a - b),
-            ].map((seconds) => (
-              <Chip
-                key={seconds ?? "aucune"}
-                name="rest-sec"
-                value={String(seconds ?? "")}
-                checked={restSec === seconds}
-                onChange={() => setRestSec(seconds)}
-              >
-                {seconds === undefined ? "Aucune" : formatClock(seconds)}
-              </Chip>
-            ))}
+          </summary>
+          <div className="flex flex-col gap-4 px-3.5 pt-2 pb-3.5">
+            <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={doubled}
+                onChange={(event) => setDoubled(event.target.checked)}
+                className="accent-primary size-6 shrink-0"
+              />
+              <span>
+                {equipment === "Haltère" ? "Deux haltères" : "2 éléments chargés"}
+                <span className="text-muted-foreground block font-normal">
+                  {equipment === "Haltère"
+                    ? "Le poids est noté par haltère, le total s'affiche."
+                    : "Haltères, poulies : le poids est noté par élément, le total s'affiche."}
+                </span>
+              </span>
+            </label>
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="mb-1.5 text-sm font-medium">Pas du poids ({unit})</legend>
+              <div className="flex flex-wrap gap-2">
+                {[...new Set([...WEIGHT_STEPS[unit], weightStepOf(initial, unit)])]
+                  .sort((a, b) => a - b)
+                  .map((step) => (
+                    <Chip
+                      key={step}
+                      name="weight-step"
+                      value={String(step)}
+                      checked={weightStep === step}
+                      onChange={() => setWeightStep(step)}
+                    >
+                      {formatNumber(step)}
+                    </Chip>
+                  ))}
+              </div>
+            </fieldset>
+            {equipment === "Poulie" && (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1.5 text-sm font-medium">
+                  Réglage de la poulie{" "}
+                  <span className="text-muted-foreground font-normal">(facultatif)</span>
+                </legend>
+                <Stepper
+                  label="Position de la poulie"
+                  value={cablePosition === undefined ? "—" : String(cablePosition)}
+                  onStep={(direction) =>
+                    setCablePosition((current) => stepCablePosition(current, direction))
+                  }
+                />
+              </fieldset>
+            )}
+            <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={unilateral}
+                onChange={(event) => setUnilateral(event.target.checked)}
+                className="accent-primary size-6 shrink-0"
+              />
+              <span>
+                Exercice unilatéral
+                <span className="text-muted-foreground block font-normal">
+                  Chaque série se fait à gauche puis à droite : elle compte pour deux.
+                </span>
+              </span>
+            </label>
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="mb-1.5 text-sm font-medium">Pause entre les séries</legend>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  undefined,
+                  ...[
+                    ...new Set([
+                      ...SET_REST_PRESETS,
+                      ...(initial.restSec ? [initial.restSec] : []),
+                    ]),
+                  ].sort((a, b) => a - b),
+                ].map((seconds) => (
+                  <Chip
+                    key={seconds ?? "aucune"}
+                    name="rest-sec"
+                    value={String(seconds ?? "")}
+                    checked={restSec === seconds}
+                    onChange={() => setRestSec(seconds)}
+                  >
+                    {seconds === undefined ? "Aucune" : formatClock(seconds)}
+                  </Chip>
+                ))}
+              </div>
+            </fieldset>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="exercise-description">
+                Description <span className="text-muted-foreground font-normal">(facultatif)</span>
+              </Label>
+              <Textarea
+                id="exercise-description"
+                value={description}
+                rows={2}
+                maxLength={120}
+                onChange={(event) => setDescription(event.target.value)}
+                className="border-input text-base md:text-base"
+              />
+            </div>
           </div>
-        </fieldset>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="exercise-description">
-            Description <span className="text-muted-foreground font-normal">(facultatif)</span>
-          </Label>
-          <Textarea
-            id="exercise-description"
-            value={description}
-            rows={2}
-            maxLength={120}
-            onChange={(event) => setDescription(event.target.value)}
-            className="border-input text-base md:text-base"
-          />
-        </div>
-        {position && <MoveButtons what="l'exercice" {...position} />}
+        </details>
+        {onDelete && (
+          <div className="border-border border-t pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onDelete}
+              className="border-destructive text-destructive h-12 w-full text-base font-semibold"
+            >
+              Supprimer l&apos;exercice
+            </Button>
+          </div>
+        )}
       </div>
-      <SheetFooter className="grid grid-cols-2">
+      <StickyFooter className="grid grid-cols-2">
         <SheetClose render={<Button type="button" variant="outline" className="h-12 text-base" />}>
           Annuler
         </SheetClose>
@@ -249,19 +287,7 @@ export function ExerciseForm({
         >
           {submitLabel}
         </Button>
-      </SheetFooter>
-      {onDelete && (
-        <div className="border-border mx-4 mb-4 border-t pt-4">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onDelete}
-            className="border-destructive text-destructive h-12 w-full text-base font-semibold"
-          >
-            Supprimer l&apos;exercice
-          </Button>
-        </div>
-      )}
+      </StickyFooter>
     </form>
   );
 }
