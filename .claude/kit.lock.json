@@ -1,5 +1,5 @@
 {
-  "kitVersion": "0.3.0",
+  "kitVersion": "0.6.0",
   "modules": [
     "core",
     "tailwind-shadcn",
@@ -20,7 +20,7 @@
     "owner": "TwelveLab12",
     "run": "pnpm",
     "uiBase": "base",
-    "boardNumber": "3"
-  },
-  "updatedAt": "2026-10-07"
+    "boardNumber": "3",
+    "nodeVersion": "24"
+  }
 }
