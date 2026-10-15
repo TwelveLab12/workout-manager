@@ -18,7 +18,8 @@ qu'au dev/build/typegen, et sans eux `tsc` échoue sur un clone frais.
 `pnpm typecheck`, `pnpm lint:ci`, `pnpm test` et `pnpm build`.
 
 Version de Node : `.nvmrc`, lu
-aussi par la CI.
+aussi par la CI. `@types/node` suit la majeure de Node (`pnpm add -D @types/node@^<majeure>`
+quand on change Node) : les types doivent décrire l'exécution, pas la dernière version publiée.
 
 ## TypeScript
 
