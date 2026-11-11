@@ -138,12 +138,6 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* Anneau de focus opaque pour tout contrôle natif sans style de focus propre (WCAG 1.4.11, 2.4.7).
-     `:where` garde une spécificité nulle : les composants shadcn gardent leur propre style. */
-  :where(a, button, input, textarea, select, summary, [tabindex="0"]):focus-visible {
-    outline: 3px solid var(--ring);
-    outline-offset: 2px;
-  }
   html {
     @apply font-sans;
     /* En-tête collant et barre basse ne masquent jamais l'élément focalisé (WCAG 2.4.11). */
