@@ -20,6 +20,9 @@ Maquette de départ : `docs/mockups/session.html` (écran de séance).
   d'au moins 44 px.
 - Offline-first : l'état local (stockage sur l'appareil, service worker) est la source de vérité de
   l'UI ; le réseau n'est qu'une synchronisation différée. Choix techniques à consigner en ADR.
+- Supabase : en local, toujours la base locale jetable (`pnpm db:start`, `.env.local`), jamais la
+  production (ADR 0041, `docs/supabase.md`). Un e2e qui a besoin de la base porte l'étiquette
+  `@supabase` et refuse de tourner contre une base non locale.
 
 <!-- BEGIN:claude-kit -->
 
