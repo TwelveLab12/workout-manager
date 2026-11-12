@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { addExercise, openToday } from "./support";
 
-// Le compte est facultatif (ADR 0011). Sur le build de test, le projet Supabase n'est pas configuré
-// (pas de NEXT_PUBLIC_SUPABASE_*) : l'application doit rester entièrement utilisable et le dire sur
-// la page du compte, sans proposer une connexion qui ne peut pas aboutir.
+// Le compte est facultatif (ADR 0011). Sur le build sans Supabase (ci.yml, ou en local avec des
+// variables vides), l'application doit rester entièrement utilisable et le dire sur la page du
+// compte, sans proposer une connexion qui ne peut pas aboutir. Avec Supabase, le test se saute :
+// la configuration vient des fichiers `.env*`, chargés comme Next par playwright.config.ts.
 test.skip(
   Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL),
   "ce test suppose un projet Supabase non configuré",

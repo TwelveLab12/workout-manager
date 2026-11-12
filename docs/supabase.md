@@ -10,7 +10,8 @@ local. Elle s'applique soit par l'intégration GitHub de Supabase, soit à la ma
 - `supabase/migrations/` : le schéma (tables `workouts` et `library_items`, contraintes, sécurité par
   ligne, déclencheurs « la plus récente gagne »). Chaque fichier est appliqué une fois, dans l'ordre. Ne jamais modifier
   une migration déjà appliquée : en ajouter une nouvelle.
-- `supabase/config.toml` : configuration de la CLI Supabase.
+- `supabase/config.toml` : configuration de la CLI Supabase et de la base locale (services inutiles
+  désactivés, URLs de redirection de `localhost:3000`).
 - `src/lib/supabase/workouts-schema.test.ts` : teste la migration sur un Postgres en mémoire
   (PGlite), avec des rôles et `auth.uid()` simulés. Lancé par `pnpm test`, sans Docker ni compte.
 
@@ -48,12 +49,12 @@ dans le tableau de bord.
 
 ### À la main, avec la CLI
 
-Depuis la racine du dépôt (aucune installation : `pnpm dlx`) :
+Depuis la racine du dépôt (CLI en devDependency, version figée) :
 
 ```bash
-pnpm dlx supabase@latest login
-pnpm dlx supabase@latest link --project-ref <project-ref>
-pnpm dlx supabase@latest db push
+pnpm exec supabase login
+pnpm exec supabase link --project-ref <project-ref>
+pnpm exec supabase db push
 ```
 
 `login` ouvre le navigateur ; `link` et `db push` demandent le mot de passe de la base, saisi dans
@@ -273,12 +274,39 @@ qu'elles prennent effet. Une variable marquée « sensitive » reste utilisable 
 
 ### En local
 
-Les mettre dans un fichier `.env.local` à la racine du dépôt (ignoré par git), mêmes noms, mêmes
-valeurs.
+En local, l'application parle à un **Supabase local et jetable** (ADR
+[0041](adr/0041-tests-sur-supabase-local.md)), **jamais** au projet de production. Prérequis : Docker
+dans WSL (`docker run --rm hello-world` doit fonctionner).
+
+```bash
+pnpm db:start    # démarre la base, l'API et l'auth, applique les migrations du dépôt
+pnpm db:status   # URL, clés locales, Studio (http://127.0.0.1:54323), boîte mail (http://127.0.0.1:54324)
+pnpm db:reset    # repart d'une base vide, migrations rejouées
+pnpm db:stop     # arrête les conteneurs
+```
+
+Copier `.env.example` en `.env.local` et y reporter l'URL (`API_URL`) et la clé `anon` affichées par
+`pnpm db:status`. Ces valeurs locales sont publiques et identiques pour toute base locale. Les liens
+magiques ne partent pas : ils arrivent dans la boîte mail locale. La connexion Google et les e-mails
+réels (Resend) ne se testent qu'en production.
 
 Sans ces deux variables, l'application reste entièrement locale : le client Supabase vaut `null`, la
 page `/compte` explique que la synchronisation est indisponible et aucune synchro n'est tentée, sans
-erreur.
+erreur. Une seule des deux, ou une URL invalide, arrête le démarrage.
+
+### Tests e2e
+
+- `pnpm test:e2e:ci` teste l'application **configurée** si `.env.local` pointe vers la base locale
+  (démarrée) : `e2e/synchro.spec.ts` crée ses propres comptes et vérifie la synchro entre deux
+  navigateurs. Il refuse de tourner contre une base qui n'est pas locale.
+- Pour tester l'application **sans** Supabase, comme `ci.yml` :
+  `NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_ANON_KEY= pnpm test:e2e:ci`.
+- En CI, `ci.yml` teste l'application sans Supabase ; le workflow « E2E Supabase »
+  (`.github/workflows/e2e-supabase.yml`) démarre une base locale et lance les tests étiquetés
+  `@supabase`. Un nouveau test qui a besoin de la base porte cette étiquette.
+- Ce workflow est **bloquant par convention** : une PR ne se merge pas s'il est rouge, comme
+  `ci.yml`. Il n'est pas encore déclaré obligatoire dans GitHub ni dans Vercel ; il le deviendra en
+  passant dans le `ci.yml` du kit (TwelveLab12/claude-kit#57).
 
 ## Types de la base
 
@@ -286,7 +314,7 @@ erreur.
 produit la CLI. Une fois le projet lié (`link`), le régénérer et faire relire le diff :
 
 ```bash
-pnpm dlx supabase@latest gen types typescript --linked > src/lib/supabase/database.types.ts
+pnpm exec supabase gen types typescript --linked > src/lib/supabase/database.types.ts
 pnpm exec prettier --write src/lib/supabase/database.types.ts
 ```
 

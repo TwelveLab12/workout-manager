@@ -1,5 +1,45 @@
 import { describe, expect, it } from "vitest";
-import { publicSupabaseEnv } from "./public-env";
+import { assertPublicSupabaseEnv, publicSupabaseEnv } from "./public-env";
+
+describe("assertPublicSupabaseEnv", () => {
+  it("accepte une configuration complète, hébergée ou locale", () => {
+    for (const url of ["https://exemple.supabase.co", "http://127.0.0.1:54321"]) {
+      expect(() =>
+        assertPublicSupabaseEnv({
+          NEXT_PUBLIC_SUPABASE_URL: url,
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_x",
+        }),
+      ).not.toThrow();
+    }
+  });
+
+  it("accepte l'absence de configuration : l'application marche sans compte", () => {
+    expect(() => assertPublicSupabaseEnv({})).not.toThrow();
+  });
+
+  it("refuse une URL sans clé, en nommant ce qui manque", () => {
+    expect(() =>
+      assertPublicSupabaseEnv({ NEXT_PUBLIC_SUPABASE_URL: "https://exemple.supabase.co" }),
+    ).toThrow(/manque la clé publique/);
+  });
+
+  it("refuse une clé sans URL, en nommant ce qui manque", () => {
+    expect(() => assertPublicSupabaseEnv({ NEXT_PUBLIC_SUPABASE_ANON_KEY: "x" })).toThrow(
+      /manque l'URL/,
+    );
+  });
+
+  it("refuse une URL invalide ou d'un autre protocole", () => {
+    for (const url of ["exemple.supabase.co", "postgres://x", "ftp://exemple"]) {
+      expect(() =>
+        assertPublicSupabaseEnv({
+          NEXT_PUBLIC_SUPABASE_URL: url,
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: "x",
+        }),
+      ).toThrow(/URL Supabase invalide/);
+    }
+  });
+});
 
 describe("publicSupabaseEnv", () => {
   it("expose sous les noms lus par le code les variables sans préfixe", () => {

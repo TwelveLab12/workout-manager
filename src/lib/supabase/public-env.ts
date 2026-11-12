@@ -17,3 +17,31 @@ export function publicSupabaseEnv(env: Record<string, string | undefined>): Reco
   if (key) exposed.NEXT_PUBLIC_SUPABASE_ANON_KEY = key;
   return exposed;
 }
+
+/**
+ * Vérifie au démarrage (build, `next dev`, `next start`) la configuration exposée par
+ * `publicSupabaseEnv` (ADR 0041). Rien du tout reste valide : l'application fonctionne alors sans
+ * compte (ADR 0011). En revanche une URL sans clé, une clé sans URL ou une URL invalide est une erreur
+ * de configuration : elle arrête le démarrage au lieu de laisser une application sans compte, en
+ * silence.
+ */
+export function assertPublicSupabaseEnv(exposed: Record<string, string>): void {
+  const url = exposed.NEXT_PUBLIC_SUPABASE_URL;
+  const key = exposed.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url && !key) return;
+  if (!url || !key) {
+    const missing = url ? "la clé publique (SUPABASE_ANON_KEY)" : "l'URL (SUPABASE_URL)";
+    throw new Error(
+      `Configuration Supabase incomplète : il manque ${missing}. Renseigner les deux variables, ou aucune pour une application sans compte (voir .env.example).`,
+    );
+  }
+  let protocol: string;
+  try {
+    protocol = new URL(url).protocol;
+  } catch {
+    protocol = "";
+  }
+  if (protocol !== "https:" && protocol !== "http:") {
+    throw new Error(`URL Supabase invalide : « ${url} » (attendu : http(s)://…).`);
+  }
+}
