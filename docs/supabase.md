@@ -304,6 +304,9 @@ erreur. Une seule des deux, ou une URL invalide, arrête le démarrage.
 - En CI, `ci.yml` teste l'application sans Supabase ; le workflow « E2E Supabase »
   (`.github/workflows/e2e-supabase.yml`) démarre une base locale et lance les tests étiquetés
   `@supabase`. Un nouveau test qui a besoin de la base porte cette étiquette.
+- Ce workflow est **bloquant par convention** : une PR ne se merge pas s'il est rouge, comme
+  `ci.yml`. Il n'est pas encore déclaré obligatoire dans GitHub ni dans Vercel ; il le deviendra en
+  passant dans le `ci.yml` du kit (TwelveLab12/claude-kit#57).
 
 ## Types de la base
 
