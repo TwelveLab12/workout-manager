@@ -1,0 +1,60 @@
+# Pilote de l'ADR 0041 : e2e contre un Supabase local et jetable, sans aucun secret. Propre au projet
+# (ci.yml est géré par claude-kit) ; deviendra une étape du module `supabase` du kit
+# (TwelveLab12/claude-kit#57). ci.yml continue de tester l'application sans Supabase.
+name: E2E Supabase
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  e2e-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Seuls la base, l'API, l'auth et leur passerelle servent aux tests.
+      - name: Supabase local
+        run: pnpm exec supabase start -x studio,postgres-meta,mailpit,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,supavisor
+
+      # Les clés locales sont publiques (fixes pour toute base locale) : rien à masquer.
+      - name: Variables de la base locale
+        run: |
+          eval "$(pnpm exec supabase status -o env)"
+          echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+
+      - run: pnpm build
+
+      - name: Version de Playwright
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm exec playwright test --grep @supabase
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-supabase
+          path: playwright-report/
+          retention-days: 7

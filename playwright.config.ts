@@ -1,7 +1,16 @@
+// @next/env est un module CommonJS empaqueté : Node n'en détecte pas les exports nommés en ESM.
+import nextEnv from "@next/env";
 import { defineConfig, devices } from "@playwright/test";
+
+const { loadEnvConfig } = nextEnv;
 
 const PORT = 3000;
 const isCI = !!process.env.CI;
+
+// Les specs lisent la configuration que voit l'application testée (ADR 0041) : les fichiers `.env*`
+// sont chargés comme Next le fait, en mode dev pour `pnpm dev`, en mode production pour le build.
+// Une variable déjà présente dans l'environnement (CI) n'est jamais remplacée.
+loadEnvConfig(process.cwd(), !isCI, { info: () => {}, error: console.error });
 
 export default defineConfig({
   testDir: "./e2e",
