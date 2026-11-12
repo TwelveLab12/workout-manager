@@ -50,3 +50,6 @@ next-env.d.ts
 
 # export brut de l'ancienne application (le jeu de démo converti vit dans public/demo.json)
 /docs/samples/
+
+# supabase : état local de la CLI (supabase link). Prettier ne lit pas supabase/.gitignore (#143)
+/supabase/.temp/
