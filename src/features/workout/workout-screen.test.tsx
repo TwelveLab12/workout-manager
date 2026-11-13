@@ -1180,21 +1180,21 @@ describe("réordonner", () => {
   });
 });
 
-describe("modèles", () => {
+describe("routines", () => {
   const saveAsTemplate = async (user: Awaited<ReturnType<typeof renderToday>>, name?: string) => {
     await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
-    await user.click(await screen.findByRole("button", { name: /Enregistrer comme modèle/ }));
+    await user.click(await screen.findByRole("button", { name: /Enregistrer comme routine/ }));
     const dialog = await sheet();
     if (name) {
-      await user.clear(within(dialog).getByLabelText(/Nom du modèle/));
-      await user.type(within(dialog).getByLabelText(/Nom du modèle/), name);
+      await user.clear(within(dialog).getByLabelText(/Nom de la routine/));
+      await user.type(within(dialog).getByLabelText(/Nom de la routine/), name);
     }
     await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
     return dialog;
   };
   const templates = async () => (await repository.list()).filter((w) => w.template);
 
-  it("enregistre la structure comme modèle, sans validation, et annonce le résultat", async () => {
+  it("enregistre la structure comme routine, sans validation, et annonce le résultat", async () => {
     const seeded = await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
@@ -1202,11 +1202,11 @@ describe("modèles", () => {
     const dialog = await saveAsTemplate(user, "Jambes A");
 
     expect(await within(dialog).findByRole("status")).toHaveTextContent(
-      "« Jambes A » est enregistré.",
+      "La routine « Jambes A » est enregistrée.",
     );
-    expect(within(dialog).getByRole("link", { name: "Voir les modèles" })).toHaveAttribute(
+    expect(within(dialog).getByRole("link", { name: "Voir les routines" })).toHaveAttribute(
       "href",
-      "/modeles",
+      "/routines",
     );
     const [template] = await templates();
     expect(template).toMatchObject({ name: "Jambes A", template: true, endedAt: null });
@@ -1220,20 +1220,20 @@ describe("modèles", () => {
     expect(firstOriginal?.type === "exercise" ? firstOriginal.sets[0]?.done : null).toBe(true);
   });
 
-  it("propose le menu « Modèles » mais pas l'enregistrement d'une séance vide", async () => {
+  it("propose le menu « Routines » mais pas l'enregistrement d'une séance vide", async () => {
     const user = await renderToday();
     await screen.findByText("Aucun exercice");
-    expect(screen.getByRole("link", { name: "Partir d'un modèle" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Partir d'une routine" })).toHaveAttribute(
       "href",
-      "/modeles",
+      "/routines",
     );
     await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
     const dialog = await sheet();
-    expect(within(dialog).getByRole("link", { name: "Modèles" })).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: /Enregistrer comme modèle/ })).toBeNull();
+    expect(within(dialog).getByRole("link", { name: "Routines" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /Enregistrer comme routine/ })).toBeNull();
   });
 
-  it("ouvre un modèle pour l'éditer : ni validation, ni chrono, ni fin, et il se renomme", async () => {
+  it("ouvre une routine pour l'éditer : ni validation, ni chrono, ni fin, et elle se renomme", async () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
@@ -1244,21 +1244,23 @@ describe("modèles", () => {
 
     render(<WorkoutScreen workoutId={template!.id} />);
     expect(await screen.findByRole("heading", { level: 1, name: "Jambes A" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Retour à Modèles" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Retour à Routines" })).toHaveAttribute(
       "href",
-      "/modeles",
+      "/routines",
     );
-    expect(document.title).toBe("Modèle : Jambes A | Workout Manager");
+    expect(document.title).toBe("Routine : Jambes A | Workout Manager");
     expect(screen.queryByRole("button", { name: /^Valider la série/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Terminer" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Chrono du repos/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Lancer la pause" })).toBeNull();
-    expect(screen.getByRole("banner")).toHaveTextContent("Modèle · 2 exercices · 3 séries");
-    // Il se renomme, sans date.
+    expect(screen.getByRole("banner")).toHaveTextContent("Routine · 2 exercices · 3 séries");
+    // Elle se renomme, sans date.
     const edit = userEvent.setup();
-    await edit.click(screen.getByRole("button", { name: "Renommer le modèle" }));
+    await edit.click(screen.getByRole("button", { name: "Renommer la routine" }));
     const dialog = await sheet();
-    expect(within(dialog).getByRole("heading", { name: "Renommer le modèle" })).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("heading", { name: "Renommer la routine" }),
+    ).toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/Date/)).toBeNull();
     await edit.clear(within(dialog).getByLabelText(/Libellé/));
     await edit.type(within(dialog).getByLabelText(/Libellé/), "Jambes B");

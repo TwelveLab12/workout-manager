@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/sheet";
 import { MENU_LINKS } from "./nav-items";
 
-/** Une action de la page affichée (ex. « Enregistrer comme modèle »), au-dessus de la navigation. */
+/** Une action de la page affichée (ex. « Enregistrer comme routine »), au-dessus de la navigation. */
 export interface MenuAction {
   label: string;
   icon?: LucideIcon;

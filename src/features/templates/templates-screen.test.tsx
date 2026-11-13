@@ -18,7 +18,7 @@ import {
 import { TemplatesScreen, templateEntries } from "./templates-screen";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/modeles" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/routines" }));
 
 const T = "2026-10-07T12:00:00.000Z";
 const databases: WorkoutDatabase[] = [];
@@ -59,7 +59,7 @@ function template(name: string | undefined, exercises = 2): Workout {
 }
 
 describe("templateEntries", () => {
-  it("ne garde que les modèles, par nom, ceux sans nom en dernier", () => {
+  it("ne garde que les routines, par nom, celles sans nom en dernier", () => {
     const session = createWorkout({ id: crypto.randomUUID(), date: "2026-10-07", now: T });
     const names = templateEntries([
       template("Pull"),
@@ -72,13 +72,13 @@ describe("templateEntries", () => {
 });
 
 describe("TemplatesScreen", () => {
-  it("explique comment créer un modèle quand il n'y en a pas", async () => {
+  it("explique comment créer une routine quand il n'y en a pas", async () => {
     render(<TemplatesScreen repository={repo()} />);
-    expect(await screen.findByText(/Aucun modèle pour le moment/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: "Modèles" })).toBeInTheDocument();
+    expect(await screen.findByText(/Aucune routine pour le moment/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Routines" })).toBeInTheDocument();
   });
 
-  it("liste les modèles avec leur résumé, et mène à leur édition", async () => {
+  it("liste les routines avec leur résumé, et mène à leur édition", async () => {
     const repository = repo();
     await repository.save(template("Haut du corps A", 2));
     const saved = (await repository.list())[0]!;
@@ -91,7 +91,7 @@ describe("TemplatesScreen", () => {
     );
   });
 
-  it("démarre une séance du jour depuis le modèle : séries à valider, modèle inchangé", async () => {
+  it("démarre une séance du jour depuis la routine : séries à valider, routine inchangée", async () => {
     const repository = repo();
     const source = template("Pull");
     await repository.save(source);
@@ -126,9 +126,9 @@ describe("TemplatesScreen", () => {
     await waitFor(() =>
       expect(screen.queryByRole("heading", { level: 2, name: "Pull" })).not.toBeInTheDocument(),
     );
-    expect(screen.getByRole("status")).toHaveTextContent("Modèle « Pull » supprimé.");
+    expect(screen.getByRole("status")).toHaveTextContent("Routine « Pull » supprimée.");
     expect(screen.getByRole("heading", { level: 2, name: "Push" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: "Modèles" })).toHaveFocus();
+    expect(screen.getByRole("heading", { level: 1, name: "Routines" })).toHaveFocus();
     expect((await repository.list()).filter((w) => w.template)).toHaveLength(1);
   });
 

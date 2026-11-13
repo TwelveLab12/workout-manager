@@ -18,7 +18,8 @@ export interface NavItem {
 export const NAV_ITEMS = {
   session: { href: "/", label: "Séance du jour", icon: Dumbbell },
   history: { href: "/historique", label: "Historique", icon: History },
-  templates: { href: "/modeles", label: "Modèles", icon: ClipboardList },
+  // Les routines sont les « modèles » de l'ADR 0027 (`template` dans le code), ADR 0044.
+  templates: { href: "/routines", label: "Routines", icon: ClipboardList },
   exercises: { href: "/exercices", label: "Exercices", icon: ListChecks },
   settings: { href: "/reglages", label: "Réglages", icon: Settings },
 } as const satisfies Record<string, NavItem>;

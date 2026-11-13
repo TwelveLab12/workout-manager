@@ -53,7 +53,7 @@ export function SessionHeader({
           type="button"
           onClick={onEdit}
           data-focus="edit-session"
-          aria-label={template ? "Renommer le modèle" : "Modifier le libellé et la date"}
+          aria-label={template ? "Renommer la routine" : "Modifier le libellé et la date"}
           className="hover:bg-secondary grid size-11 shrink-0 place-items-center rounded-[10px]"
         >
           <Pencil size={18} strokeWidth={2} aria-hidden="true" />
@@ -81,7 +81,7 @@ export function SessionHeader({
         <p className="text-muted-foreground min-w-0 text-sm tabular-nums">
           {template ? (
             <>
-              Modèle · {template.exercises} exercice{template.exercises > 1 ? "s" : ""} ·{" "}
+              Routine · {template.exercises} exercice{template.exercises > 1 ? "s" : ""} ·{" "}
               {template.sets} série{template.sets > 1 ? "s" : ""}
             </>
           ) : (

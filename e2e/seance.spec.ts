@@ -387,7 +387,7 @@ test("le mode Réorganiser ne déborde pas à 320 px, séries dépliées", async
   }
 });
 
-test("enregistre une séance comme modèle, la démarre depuis la liste et modifie le modèle", async ({
+test("enregistre une séance comme routine, la démarre depuis la liste et modifie la routine", async ({
   page,
 }) => {
   await openToday(page);
@@ -396,23 +396,24 @@ test("enregistre une séance comme modèle, la démarre depuis la liste et modif
   await waitForValidatedSetStored(page);
 
   await page.getByRole("button", { name: "Menu de l'application" }).click();
-  await page.getByRole("button", { name: /Enregistrer comme modèle/ }).click();
-  await page.getByLabel(/Nom du modèle/).fill("Jambes A");
+  await page.getByRole("button", { name: /Enregistrer comme routine/ }).click();
+  await page.getByLabel(/Nom de la routine/).fill("Jambes A");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "est enregistré" })).toBeVisible();
-  await page.getByRole("link", { name: "Voir les modèles" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "est enregistrée" })).toBeVisible();
+  await page.getByRole("link", { name: "Voir les routines" }).click();
 
-  await expect(page.getByRole("heading", { level: 1, name: "Modèles" })).toBeVisible();
+  await expect(page).toHaveURL(/\/routines$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Routines" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Jambes A" })).toBeVisible();
 
-  // Le modèle s'ouvre dans l'écran de séance, sans validation ; on l'y fait évoluer.
+  // La routine s'ouvre dans l'écran de séance, sans validation ; on l'y fait évoluer.
   await page.getByRole("link", { name: "Modifier Jambes A" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Jambes A" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Valider la série/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Poids en kg, série 1 de Squat : plus" }).click();
-  await page.getByRole("banner").getByRole("link", { name: "Retour à Modèles" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Retour à Routines" }).click();
 
-  // Démarrer : une séance du jour neuve, séries à valider, avec la charge du modèle.
+  // Démarrer : une séance du jour neuve, séries à valider, avec la charge de la routine.
   await page.getByRole("button", { name: "Démarrer une séance depuis Jambes A" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Squat" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Valider la série 1 de Squat" })).toHaveAttribute(
@@ -422,7 +423,7 @@ test("enregistre une séance comme modèle, la démarre depuis la liste et modif
   await expect(page.getByRole("group", { name: "Poids en kg, série 1 de Squat" })).toContainText(
     "22,5",
   );
-  // Le modèle n'apparaît pas dans l'historique.
+  // La routine n'apparaît pas dans l'historique.
   await page.goto("/historique");
   await expect(historyEntries(page)).toHaveCount(2);
 });

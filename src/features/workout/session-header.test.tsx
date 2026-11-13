@@ -52,17 +52,17 @@ describe("SessionHeader", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Séance du jour" })).toBeInTheDocument();
   });
 
-  it("propose le retour à la liste sur un modèle, avec le statut", async () => {
+  it("propose le retour à la liste sur une routine, avec le statut", async () => {
     await renderHeader(
       { user: ALICE },
-      { template: { exercises: 2, sets: 5 }, back: { href: "/modeles", label: "Modèles" } },
+      { template: { exercises: 2, sets: 5 }, back: { href: "/routines", label: "Routines" } },
     );
     await screen.findByRole("link", { name: /Compte :/ });
-    expect(screen.getByRole("link", { name: "Retour à Modèles" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Retour à Routines" })).toHaveAttribute(
       "href",
-      "/modeles",
+      "/routines",
     );
-    expect(screen.getByText(/Modèle · 2 exercices · 5 séries/)).toBeInTheDocument();
+    expect(screen.getByText(/Routine · 2 exercices · 5 séries/)).toBeInTheDocument();
   });
 
   it("garde le bouton de menu d'au moins 44 px, à droite du titre", async () => {
