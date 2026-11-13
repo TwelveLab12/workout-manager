@@ -76,7 +76,7 @@ describe("AccountScreen (accessibilité)", () => {
   it("accord pour le premier envoi : aucune violation, l'avertissement sur l'autre compte est lu", async () => {
     const { container, user, auth } = await renderAccount({ user: ALICE, seed: [workout("a")] });
     await user.click(await screen.findByRole("button", { name: /Envoyer ma séance/ }));
-    await screen.findByRole("heading", { level: 2, name: "Connecté" });
+    await screen.findByRole("heading", { level: 2, name: "Compte : Connecté" });
     auth?.emit({ id: "22222222-2222-4222-8222-222222222222", email: "bob@exemple.fr" });
     expect(await screen.findByText(/Attention : cet appareil a déjà servi/)).toBeInTheDocument();
     expect(await a11yViolations(container)).toEqual([]);
@@ -244,7 +244,7 @@ describe("AccountScreen : le focus suit le contenu", () => {
   it("répondre à l'accord envoie le focus au titre « Connecté »", async () => {
     const { user } = await renderAccount({ user: ALICE, seed: [workout("a")] });
     await user.click(await screen.findByRole("button", { name: /Envoyer ma séance/ }));
-    const heading = await screen.findByRole("heading", { level: 2, name: "Connecté" });
+    const heading = await screen.findByRole("heading", { level: 2, name: "Compte : Connecté" });
     await waitFor(() => expect(heading).toHaveFocus());
   });
 
@@ -297,7 +297,7 @@ describe("AccountScreen : le focus suit le contenu", () => {
     await user.click(screen.getByRole("button", { name: "Me déconnecter" }));
     expect(await screen.findByText(/Tu es déconnecté/)).toBeInTheDocument();
     auth?.emit(ALICE);
-    await screen.findByRole("heading", { level: 2, name: "Connecté" });
+    await screen.findByRole("heading", { level: 2, name: "Compte : Connecté" });
     expect(screen.queryByText(/Tu es déconnecté/)).not.toBeInTheDocument();
   });
 });

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { AuthUser } from "@/lib/auth/auth-service";
 import type { SyncConsent } from "@/lib/sync/consent";
+import { AccountHeadingPrefix } from "./account-heading-prefix";
 
 interface ConsentPromptProps {
   user: AuthUser;
@@ -45,6 +46,7 @@ export function ConsentPrompt({
         data-account-focus
         className="font-heading text-xl font-bold outline-offset-4"
       >
+        <AccountHeadingPrefix />
         Que faire des séances de cet appareil ?
       </h2>
       <p>

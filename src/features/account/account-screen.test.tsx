@@ -37,7 +37,7 @@ describe("sans projet configuré", () => {
     await renderAccount({ auth: null });
     expect(screen.getByRole("heading", { level: 1, name: "Réglages" })).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { level: 2, name: "Synchronisation indisponible" }),
+      screen.getByRole("heading", { level: 2, name: "Compte : Synchronisation indisponible" }),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Adresse e-mail")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /sauvegarde ci-dessous/ })).toHaveAttribute(
@@ -49,7 +49,7 @@ describe("sans projet configuré", () => {
   it("fonctionne sans fournisseur (rendu isolé)", () => {
     render(<AccountScreen />);
     expect(
-      screen.getByRole("heading", { level: 2, name: "Synchronisation indisponible" }),
+      screen.getByRole("heading", { level: 2, name: "Compte : Synchronisation indisponible" }),
     ).toBeInTheDocument();
   });
 });
@@ -153,7 +153,9 @@ describe("connexion par lien magique", () => {
     const { auth } = await renderAccount();
     await screen.findByLabelText("Adresse e-mail");
     auth?.emit(ALICE);
-    expect(await screen.findByRole("heading", { level: 2, name: "Connecté" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Compte : Connecté" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -164,13 +166,17 @@ describe("premier envoi : l'accord", () => {
       seed: [workout("a"), workout("b")],
     });
     expect(
-      await screen.findByRole("heading", { name: "Que faire des séances de cet appareil ?" }),
+      await screen.findByRole("heading", {
+        name: "Compte : Que faire des séances de cet appareil ?",
+      }),
     ).toBeInTheDocument();
     expect(screen.getByText(/contient déjà\s+2 séances/)).toBeInTheDocument();
     expect(remote.pushes).toBe(0);
 
     await user.click(screen.getByRole("button", { name: /Envoyer mes 2 séances vers ce compte/ }));
-    expect(await screen.findByRole("heading", { level: 2, name: "Connecté" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Compte : Connecté" }),
+    ).toBeInTheDocument();
     await waitFor(() => expect(remote.rows.size).toBe(2));
   });
 
@@ -179,7 +185,9 @@ describe("premier envoi : l'accord", () => {
     await user.click(
       await screen.findByRole("button", { name: "Les garder sur cet appareil seulement" }),
     );
-    expect(await screen.findByRole("heading", { level: 2, name: "Connecté" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Compte : Connecté" }),
+    ).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(remote.rows.size).toBe(0);
   });
@@ -187,7 +195,7 @@ describe("premier envoi : l'accord", () => {
   it("signale un appareil déjà relié à un autre compte", async () => {
     const { user, auth } = await renderAccount({ user: ALICE, seed: [workout("a")] });
     await user.click(await screen.findByRole("button", { name: /Envoyer ma séance/ }));
-    await screen.findByRole("heading", { level: 2, name: "Connecté" });
+    await screen.findByRole("heading", { level: 2, name: "Compte : Connecté" });
 
     auth?.emit({ id: "22222222-2222-4222-8222-222222222222", email: "bob@exemple.fr" });
     expect(
@@ -206,7 +214,9 @@ describe("premier envoi : l'accord", () => {
 describe("connecté", () => {
   it("montre le compte, l'état de la synchro et les actions", async () => {
     await renderAccount({ user: ALICE });
-    expect(await screen.findByRole("heading", { level: 2, name: "Connecté" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Compte : Connecté" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("alice@exemple.fr")).toBeInTheDocument();
     expect(
       await screen.findByText(/À jour, dernière synchronisation à \d{2}:\d{2}/),
@@ -350,7 +360,9 @@ describe("connexion par mot de passe", () => {
     await user.type(await screen.findByLabelText("Adresse e-mail"), " alice@exemple.fr ");
     await user.type(screen.getByLabelText("Mot de passe"), "correct horse");
     await user.click(screen.getByRole("button", { name: "Me connecter" }));
-    expect(await screen.findByRole("heading", { level: 2, name: "Connecté" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Compte : Connecté" }),
+    ).toBeInTheDocument();
     expect(auth?.calls).toEqual(["signInWithPassword:alice@exemple.fr"]);
   });
 
@@ -491,7 +503,9 @@ describe("mot de passe oublié", () => {
 
     expect(await screen.findByText("Mot de passe modifié. Tu es connecté.")).toBeInTheDocument();
     // Le focus suit le contenu : la section a disparu, il va au titre de la page du compte.
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Connecté" })).toHaveFocus());
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Compte : Connecté" })).toHaveFocus(),
+    );
     expect(auth.calls).toEqual(["setPassword:une phrase longue"]);
     await waitFor(() =>
       expect(
@@ -594,9 +608,23 @@ describe("page Réglages : sections et sommaire", () => {
     }
   }
 
+  it("le sommaire a sa cible dès le chargement du compte, avant que la session soit lue", async () => {
+    const fixture = createAccountFixture({ user: ALICE });
+    closers.push(fixture.close);
+    render(
+      <AccountProvider store={fixture.store}>
+        <AccountScreen />
+      </AccountProvider>,
+    );
+    expect(screen.getByText("Chargement du compte…")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Compte" })).toBeInTheDocument();
+    expectSummaryTargetsHeadings();
+    await screen.findByRole("heading", { level: 2, name: "Compte : Connecté" });
+  });
+
   it("le sommaire mène aux titres, sans projet configuré", async () => {
     await renderAccount({ auth: null });
-    await screen.findByRole("heading", { level: 2, name: "Synchronisation indisponible" });
+    await screen.findByRole("heading", { level: 2, name: "Compte : Synchronisation indisponible" });
     expectSummaryTargetsHeadings();
   });
 
@@ -608,22 +636,24 @@ describe("page Réglages : sections et sommaire", () => {
 
   it("le sommaire mène aux titres, connecté", async () => {
     await renderAccount({ user: ALICE });
-    await screen.findByRole("heading", { level: 2, name: "Connecté" });
+    await screen.findByRole("heading", { level: 2, name: "Compte : Connecté" });
     expectSummaryTargetsHeadings();
   });
 
   it("le sommaire mène au titre de l'accord quand il est attendu", async () => {
     await renderAccount({ user: ALICE, seed: [workout("a")] });
-    await screen.findByRole("heading", { name: "Que faire des séances de cet appareil ?" });
+    await screen.findByRole("heading", {
+      name: "Compte : Que faire des séances de cet appareil ?",
+    });
     expectSummaryTargetsHeadings();
   });
 
   it("range le compte, l'alerte de repos, la sauvegarde, le mot de passe, puis la suppression en dernier", async () => {
     await renderAccount({ user: ALICE });
-    await screen.findByRole("heading", { level: 2, name: "Connecté" });
+    await screen.findByRole("heading", { level: 2, name: "Compte : Connecté" });
     const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(titles).toEqual([
-      "Connecté",
+      "Compte : Connecté",
       "Alerte de fin de repos",
       "Sauvegarde",
       expect.stringMatching(/mot de passe/i),

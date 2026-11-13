@@ -42,7 +42,8 @@ export function SectionNav({ sections }: { sections: readonly PageSection[] }) {
             <a
               href={`#${id}`}
               onClick={() => focusWhenReady(() => document.getElementById(id))}
-              className="bg-secondary text-secondary-foreground hover:bg-border inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold"
+              // Bordure `input` (3:1 mesuré sur le fond) : sans soulignement, elle signale le lien.
+              className="border-input bg-card hover:bg-secondary inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold"
             >
               {label}
             </a>

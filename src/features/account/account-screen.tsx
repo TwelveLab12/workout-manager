@@ -11,6 +11,7 @@ import { BackupActions } from "@/features/backup/backup-actions";
 import { AlertSettings } from "@/features/preferences/alert-settings";
 import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
 import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
+import { AccountHeadingPrefix } from "./account-heading-prefix";
 import { authErrorMessage } from "./auth-error-message";
 import { ConsentPrompt } from "./consent-prompt";
 import { DeleteAccountSheet } from "./delete-account-sheet";
@@ -112,10 +113,20 @@ export function AccountScreen({
   function renderState(current: AccountState) {
     switch (current.status) {
       case "loading":
+        // Le titre existe dès le chargement : le lien « Compte » du sommaire a toujours sa cible.
         return (
-          <p role="status" className="text-muted-foreground">
-            Chargement du compte…
-          </p>
+          <section aria-labelledby="account-title" className="flex flex-col gap-3">
+            <h2
+              id="account-title"
+              tabIndex={-1}
+              className="font-heading text-xl font-bold outline-offset-4"
+            >
+              Compte
+            </h2>
+            <p role="status" className="text-muted-foreground">
+              Chargement du compte…
+            </p>
+          </section>
         );
 
       case "unavailable":
@@ -126,6 +137,7 @@ export function AccountScreen({
               tabIndex={-1}
               className="font-heading text-xl font-bold outline-offset-4"
             >
+              <AccountHeadingPrefix />
               Synchronisation indisponible
             </h2>
             <p>
@@ -153,6 +165,7 @@ export function AccountScreen({
                 data-account-focus
                 className="font-heading text-xl font-bold outline-offset-4"
               >
+                <AccountHeadingPrefix />
                 Retrouve tes séances sur tous tes appareils
               </h2>
               <p>
@@ -199,6 +212,7 @@ export function AccountScreen({
                 data-account-focus
                 className="font-heading text-xl font-bold outline-offset-4"
               >
+                <AccountHeadingPrefix />
                 Connecté
               </h2>
               <p>
