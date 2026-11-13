@@ -1248,7 +1248,9 @@ describe("routines", () => {
       "href",
       "/routines",
     );
-    expect(document.title).toBe("Routine : Jambes A | Workout Manager");
+    // Le titre de page est posé par un effet, après l'affichage : on l'attend (sinon instable sous
+    // charge, l'effet n'ayant pas toujours tourné quand le titre h1 apparaît).
+    await waitFor(() => expect(document.title).toBe("Routine : Jambes A | Workout Manager"));
     expect(screen.queryByRole("button", { name: /^Valider la série/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Terminer" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Chrono du repos/ })).toBeNull();
