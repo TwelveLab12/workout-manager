@@ -108,9 +108,16 @@ describe("NumberField", () => {
     const field = screen.getByLabelText("Poids (kg)");
     await user.clear(field);
     expect(field).toHaveValue("");
+    // Vidé pour retaper : rien n'est encore signalé tant que le champ a le focus.
+    expect(field).toHaveAttribute("aria-invalid", "false");
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+    await user.tab();
     expect(field).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("alert")).toHaveTextContent("Saisis un nombre, 0 ou plus.");
     expect(field).toHaveAccessibleDescription("Saisis un nombre, 0 ou plus.");
+    // Revenu dans le champ, le message reste jusqu'à un nombre valide.
+    await user.click(field);
+    expect(screen.getByRole("alert")).toHaveTextContent("Saisis un nombre, 0 ou plus.");
     // Une lettre est refusée : le champ garde son texte.
     await user.type(field, "abc");
     expect(field).toHaveValue("");
@@ -136,6 +143,40 @@ describe("NumberField", () => {
     expect(field).toHaveValue("40");
     await user.paste("kg");
     expect(field).toHaveValue("40");
+  });
+
+  it("bloque un formulaire tout de suite, et montre l'erreur d'un champ vide à l'envoi par Entrée", async () => {
+    const user = userEvent.setup();
+    const onInvalidChange = vi.fn();
+    render(
+      <form noValidate onSubmit={(event) => event.preventDefault()}>
+        <NumberField
+          label="Reps"
+          min={0}
+          integer
+          value={8}
+          onValue={() => {}}
+          onInvalidChange={onInvalidChange}
+        />
+      </form>,
+    );
+    const field = screen.getByLabelText("Reps");
+    await user.clear(field);
+    expect(onInvalidChange).toHaveBeenLastCalledWith(expect.any(String), true);
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+    await user.keyboard("{Enter}");
+    expect(field).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent("Saisis un nombre entier, 0 ou plus.");
+  });
+
+  it("une valeur sous le minimum est signalée tout de suite", async () => {
+    const user = userEvent.setup();
+    render(<NumberField label="Cran" min={1} integer optional value={3} onValue={() => {}} />);
+    const field = screen.getByLabelText("Cran");
+    await user.click(field);
+    await user.keyboard("0");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("alert")).toHaveTextContent("Saisis un nombre entier, 1 ou plus.");
   });
 
   it("un entier refuse la virgule", async () => {

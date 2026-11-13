@@ -316,6 +316,10 @@ describe("onglets de l'éditeur", () => {
     await goToTab(user, "Réglages");
     const reps = screen.getByLabelText("Répétitions de départ");
     await user.clear(reps);
+    // Vidé pour retaper : la fiche attend déjà, le message vient à la sortie du champ.
+    expect(screen.getByRole("tab", { name: /^Réglages/ })).toHaveTextContent("À corriger");
+    expect(screen.queryByText("Saisis un nombre entier, 1 ou plus.")).not.toBeInTheDocument();
+    await user.tab();
     expect(await screen.findByText("Saisis un nombre entier, 1 ou plus.")).toHaveAttribute(
       "role",
       "alert",

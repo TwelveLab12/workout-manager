@@ -51,6 +51,9 @@ export function typedText(next: string, integer?: boolean): string | null {
   return (integer ? TYPABLE.integer : TYPABLE.decimal).test(cleaned) ? cleaned : null;
 }
 
+/** Saisie en cours : vide, ou un séparateur seul (« , » avant « ,5 »). */
+const isIncomplete = (text: string) => /^[.,]?$/.test(text.trim());
+
 interface CommonProps extends NumberRules {
   /** Identifiant du champ, pour un libellé placé ailleurs (`<label htmlFor>`) ; généré sinon. */
   id?: string;
@@ -101,30 +104,48 @@ export function NumberField(props: NumberFieldProps) {
   // Une valeur changée ailleurs (annulation, mode plein écran) remplace le texte, sauf s'il la dit
   // déjà (« 22, » pendant la frappe de « 22,5 »).
   const [shown, setShown] = useState(props.value);
+  // Une saisie en cours (champ vidé pour retaper) n'est signalée qu'à la sortie du champ ou à
+  // l'envoi du formulaire : l'alerte couperait la parole avant la frappe du nouveau nombre.
+  const [revealed, setRevealed] = useState(false);
   if (!Object.is(props.value, shown)) {
     setShown(props.value);
     const current = readNumber(text, rules);
-    if (!("value" in current) || current.value !== props.value) setText(numberText(props.value));
+    if (!("value" in current) || current.value !== props.value) {
+      setText(numberText(props.value));
+      setRevealed(false);
+    }
   }
   const read = readNumber(text, rules);
-  const error = "error" in read ? read.error : "";
-  const invalid = error !== "";
+  // `invalid` bloque un formulaire tout de suite ; `error` est le message affiché.
+  const invalid = "error" in read;
+  const error = "error" in read && (revealed || !isIncomplete(text)) ? read.error : "";
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
   // L'aide d'un champ facultatif le décrit toujours, lue dès le focus ; elle ne s'affiche qu'une fois
   // le champ vide. Le message d'erreur ne le décrit que lorsqu'il est affiché.
-  const describedBy = [emptyHint && hintId, invalid && errorId].filter(Boolean).join(" ");
+  const describedBy = [emptyHint && hintId, error && errorId].filter(Boolean).join(" ");
   const selectOnRelease = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     onInvalidChange?.(id, invalid);
     return () => onInvalidChange?.(id, false);
   }, [id, invalid, onInvalidChange]);
 
+  // Un envoi montre aussi l'erreur d'un champ resté vide qui a encore le focus (Entrée).
+  useEffect(() => {
+    const form = input.current?.form;
+    if (!form) return;
+    const reveal = () => setRevealed(true);
+    form.addEventListener("submit", reveal);
+    return () => form.removeEventListener("submit", reveal);
+  }, []);
+
   function change(typed: string) {
     const next = typedText(typed, rules.integer);
     if (next === null) return;
     setText(next);
+    if (!isIncomplete(next)) setRevealed(false);
     const result = readNumber(next, rules);
     if (!("value" in result) || result.value === props.value) return;
     if (props.optional) props.onValue(result.value);
@@ -135,12 +156,13 @@ export function NumberField(props: NumberFieldProps) {
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       {label !== undefined && <Label htmlFor={id}>{label}</Label>}
       <Input
+        ref={input}
         id={id}
         inputMode={rules.integer ? "numeric" : "decimal"}
         autoComplete="off"
         value={text}
         aria-label={name}
-        aria-invalid={invalid}
+        aria-invalid={error !== ""}
         aria-required={rules.optional ? undefined : true}
         aria-describedby={describedBy || undefined}
         onChange={(event) => change(event.target.value)}
@@ -157,6 +179,7 @@ export function NumberField(props: NumberFieldProps) {
         }}
         onBlur={() => {
           selectOnRelease.current = false;
+          setRevealed(true);
         }}
         // Bordure d'erreur opaque en sombre aussi : la variante à 50 % du champ shadcn tombe sous 3:1
         // (WCAG 1.4.11).
