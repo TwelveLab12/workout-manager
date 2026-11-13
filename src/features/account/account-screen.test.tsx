@@ -35,7 +35,7 @@ async function renderAccount(
 describe("sans projet configuré", () => {
   it("explique que l'application reste locale, sans proposer de connexion", async () => {
     await renderAccount({ auth: null });
-    expect(screen.getByRole("heading", { level: 1, name: "Compte" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Réglages" })).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { level: 2, name: "Synchronisation indisponible" }),
     ).toBeInTheDocument();
@@ -317,19 +317,19 @@ describe("SyncStatusLine (en-tête de la séance)", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("renvoie vers le compte avec l'état de la synchro, en texte", async () => {
+  it("renvoie vers les réglages avec l'état de la synchro, en texte", async () => {
     await renderAccount({ user: ALICE }, <SyncStatusLine />);
     const link = await screen.findByRole("link", {
       name: /Synchronisé|En attente|Synchronisation…/,
     });
-    expect(link).toHaveAttribute("href", "/compte");
+    expect(link).toHaveAttribute("href", "/reglages");
   });
 
   it("appelle à agir quand l'accord pour le premier envoi est attendu", async () => {
     await renderAccount({ user: ALICE, seed: [workout("a")] }, <SyncStatusLine />);
     expect(await screen.findByRole("link", { name: /Synchro à confirmer/ })).toHaveAttribute(
       "href",
-      "/compte",
+      "/reglages",
     );
   });
 });
@@ -577,7 +577,47 @@ describe("AccountScreen : connexion avec Google", () => {
   });
 });
 
-describe("page Compte : ordre des sections", () => {
+describe("page Réglages : sections et sommaire", () => {
+  /** Chaque lien du sommaire mène à un titre de section présent et focalisable. */
+  function expectSummaryTargetsHeadings() {
+    const summary = screen.getByRole("navigation", { name: "Sections de la page" });
+    const links = within(summary).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Compte",
+      "Alerte de fin de repos",
+      "Sauvegarde",
+    ]);
+    for (const link of links) {
+      const target = document.getElementById(link.getAttribute("href")!.slice(1));
+      expect(target?.tagName, link.textContent!).toBe("H2");
+      expect(target).toHaveAttribute("tabindex", "-1");
+    }
+  }
+
+  it("le sommaire mène aux titres, sans projet configuré", async () => {
+    await renderAccount({ auth: null });
+    await screen.findByRole("heading", { level: 2, name: "Synchronisation indisponible" });
+    expectSummaryTargetsHeadings();
+  });
+
+  it("le sommaire mène aux titres, déconnecté", async () => {
+    await renderAccount({ form: "password" });
+    await screen.findByRole("heading", { level: 2, name: /Retrouve tes séances/ });
+    expectSummaryTargetsHeadings();
+  });
+
+  it("le sommaire mène aux titres, connecté", async () => {
+    await renderAccount({ user: ALICE });
+    await screen.findByRole("heading", { level: 2, name: "Connecté" });
+    expectSummaryTargetsHeadings();
+  });
+
+  it("le sommaire mène au titre de l'accord quand il est attendu", async () => {
+    await renderAccount({ user: ALICE, seed: [workout("a")] });
+    await screen.findByRole("heading", { name: "Que faire des séances de cet appareil ?" });
+    expectSummaryTargetsHeadings();
+  });
+
   it("range le compte, l'alerte de repos, la sauvegarde, le mot de passe, puis la suppression en dernier", async () => {
     await renderAccount({ user: ALICE });
     await screen.findByRole("heading", { level: 2, name: "Connecté" });

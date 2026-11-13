@@ -134,7 +134,7 @@ describe("AccountScreen : clavier et focus", () => {
     await waitFor(() => expect(auth?.calls).toEqual(["signInWithEmail:alice@exemple.fr"]));
   });
 
-  it("parcourt la page dans l'ordre du DOM : menu de l'en-tête, Google, champ, puis bouton", async () => {
+  it("parcourt la page dans l'ordre du DOM : menu de l'en-tête, sommaire, Google, champ, puis bouton", async () => {
     const { user } = await renderAccount();
     const field = await screen.findByLabelText("Adresse e-mail");
     // Le changement de formulaire a posé le focus dans le champ : on repart du début de la page.
@@ -142,6 +142,10 @@ describe("AccountScreen : clavier et focus", () => {
     (document.activeElement as HTMLElement).blur();
     await user.tab();
     expect(screen.getByRole("button", { name: "Menu de l'application" })).toHaveFocus();
+    for (const name of ["Compte", "Alerte de fin de repos", "Sauvegarde"]) {
+      await user.tab();
+      expect(screen.getByRole("link", { name })).toHaveFocus();
+    }
     await user.tab();
     expect(screen.getByRole("button", { name: "Continuer avec Google" })).toHaveFocus();
     await user.tab();

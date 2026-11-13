@@ -12,6 +12,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   reactCompiler: true,
   env: supabaseEnv,
+  // La page Compte est devenue Réglages (ADR 0042) : favoris, liens de connexion déjà envoyés par
+  // e-mail. La requête suit la redirection, le fragment (`#sauvegarde-titre`) aussi (navigateur).
+  redirects: async () => [{ source: "/compte", destination: "/reglages", permanent: true }],
 };
 
 // Service worker hors ligne (ADR 0009) : compilé au build et servi par `src/app/serwist/[path]`.

@@ -6,6 +6,7 @@ import { focusWhenReady } from "@/lib/focus";
 import { Button } from "@/components/ui/button";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { PageHeader } from "@/features/navigation/page-header";
+import { SectionNav } from "@/features/navigation/section-nav";
 import { BackupActions } from "@/features/backup/backup-actions";
 import { AlertSettings } from "@/features/preferences/alert-settings";
 import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
@@ -28,7 +29,10 @@ const TONE_CLASS = {
   error: "text-destructive",
 } as const;
 
-/** Page du compte : connexion facultative, état de la synchro, déconnexion et suppression. */
+/**
+ * Page Réglages (ADR 0042) : le compte (connexion facultative, état de la synchro, déconnexion,
+ * suppression), puis les réglages de l'appareil et la sauvegarde, annoncés par un sommaire.
+ */
 export function AccountScreen({
   repository = getWorkoutRepository(),
 }: {
@@ -40,16 +44,6 @@ export function AccountScreen({
   // Une action de l'utilisateur change le contenu de la page : le focus va au titre de la nouvelle section
   // (l'élément qui l'avait vient de disparaître).
   const moveFocus = useRef(false);
-  // Arrivé par « Sauvegarde » (menu ou lien) : le focus va au titre de la section, qui défile jusqu'à lui.
-  useEffect(() => {
-    const focusBackup = () => {
-      if (window.location.hash !== "#sauvegarde-titre") return;
-      focusWhenReady(() => document.getElementById("sauvegarde-titre"));
-    };
-    focusBackup();
-    window.addEventListener("hashchange", focusBackup);
-    return () => window.removeEventListener("hashchange", focusBackup);
-  }, []);
   useEffect(() => {
     if (!moveFocus.current) return;
     const heading = document.querySelector<HTMLElement>("[data-account-focus]");
@@ -70,10 +64,19 @@ export function AccountScreen({
           : notice
       : recoveryNotice;
 
+  // Les sections, dans l'ordre de la page. Le titre du compte dépend de son état : celui de l'accord
+  // attendu remplace « Connecté ».
+  const sections = [
+    { id: state.status === "consent" ? "consent-title" : "account-title", label: "Compte" },
+    { id: "alert-title", label: "Alerte de fin de repos" },
+    { id: "sauvegarde-titre", label: "Sauvegarde" },
+  ];
+
   return (
     <>
-      <PageHeader title={NAV_ITEMS.account.label} />
+      <PageHeader title={NAV_ITEMS.settings.label} />
       <main id="contenu" className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-10">
+        <SectionNav sections={sections} />
         {/* Toujours présente : une région d'état qui apparaît en même temps que son texte est annoncée de façon peu fiable. */}
         <div role="status" className="font-semibold not-empty:mb-6">
           {visibleNotice}
@@ -118,7 +121,11 @@ export function AccountScreen({
       case "unavailable":
         return (
           <section aria-labelledby="account-title" className="flex flex-col gap-3">
-            <h2 id="account-title" className="font-heading text-xl font-bold">
+            <h2
+              id="account-title"
+              tabIndex={-1}
+              className="font-heading text-xl font-bold outline-offset-4"
+            >
               Synchronisation indisponible
             </h2>
             <p>

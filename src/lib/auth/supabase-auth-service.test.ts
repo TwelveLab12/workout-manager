@@ -3,7 +3,7 @@ import type { AppSupabaseClient } from "@/lib/supabase/client";
 import { AuthError } from "./auth-service";
 import { readLinkResult, SupabaseAuthService } from "./supabase-auth-service";
 
-const REDIRECT = "https://workout.brunoschvartz.dev/compte";
+const REDIRECT = "https://workout.brunoschvartz.dev/reglages";
 const session = { user: { id: "u1", email: "bruno@exemple.fr", hasPassword: false } };
 
 /** Un faux client Supabase : seuls les appels d'authentification qu'utilise le service. */
@@ -52,7 +52,7 @@ describe("SupabaseAuthService : session", () => {
 });
 
 describe("SupabaseAuthService : connexion", () => {
-  it("envoie un lien par e-mail qui ramène sur la page du compte, et crée le compte au premier usage", async () => {
+  it("envoie un lien par e-mail qui ramène sur la page des réglages, et crée le compte au premier usage", async () => {
     const { service, auth } = fakeClient();
     await service.signInWithEmail("bruno@exemple.fr");
     expect(auth.signInWithOtp).toHaveBeenCalledWith({
@@ -86,7 +86,7 @@ describe("SupabaseAuthService : connexion", () => {
 describe("SupabaseAuthService : connexion avec Google", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("redirige vers Google, qui ramène sur la page du compte, en laissant choisir le compte", async () => {
+  it("redirige vers Google, qui ramène sur la page des réglages, en laissant choisir le compte", async () => {
     const signInWithOAuth = vi.fn().mockResolvedValue({ data: {}, error: null });
     const { service } = fakeClient({ signInWithOAuth });
     await service.signInWithGoogle();
@@ -213,7 +213,7 @@ describe("SupabaseAuthService : mot de passe", () => {
 });
 
 describe("SupabaseAuthService : mot de passe oublié", () => {
-  it("demande un lien qui ramène sur la page du compte", async () => {
+  it("demande un lien qui ramène sur la page des réglages", async () => {
     const resetPasswordForEmail = vi.fn().mockResolvedValue({ data: {}, error: null });
     const { service } = fakeClient({ resetPasswordForEmail });
     await service.requestPasswordReset("bruno@exemple.fr");

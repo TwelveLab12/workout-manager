@@ -40,7 +40,7 @@ describe("SessionHeader", () => {
   it("place le statut de synchro sous le titre, avant le résumé dans le DOM", async () => {
     await renderHeader({ user: ALICE });
     const status = await screen.findByRole("link", { name: /Compte :/ });
-    expect(status).toHaveAttribute("href", "/compte");
+    expect(status).toHaveAttribute("href", "/reglages");
     const heading = screen.getByRole("heading", { level: 1, name: "Séance du jour" });
     expect(heading.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

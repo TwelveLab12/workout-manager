@@ -62,6 +62,14 @@ describe("AppMenu : clavier et accessibilité", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("a une seule entrée par page, jamais une section d'une page (WCAG 3.2.4)", () => {
+    const paths = MENU_LINKS.map(({ href }) => href);
+    // Une ancre vers une section ne peut jamais être marquée page courante (#160).
+    expect(paths.filter((href) => href.includes("#"))).toEqual([]);
+    expect(new Set(paths).size).toBe(paths.length);
+    expect(new Set(MENU_LINKS.map(({ label }) => label)).size).toBe(MENU_LINKS.length);
+  });
+
   it("a le même libellé dans le menu et dans le titre de chaque page (WCAG 3.2.4)", async () => {
     const user = userEvent.setup();
     for (const item of Object.values(NAV_ITEMS)) {

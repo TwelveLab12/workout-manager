@@ -10,7 +10,12 @@ export function AlertSettings() {
 
   return (
     <section aria-labelledby="alert-title" className="flex flex-col gap-3">
-      <h2 id="alert-title" className="font-heading text-xl font-bold">
+      {/* Focalisable par script : cible du sommaire de la page Réglages. */}
+      <h2
+        id="alert-title"
+        tabIndex={-1}
+        className="font-heading text-xl font-bold outline-offset-4"
+      >
         Alerte de fin de repos
       </h2>
       {/* Case décochée par défaut tant que la lecture n'est pas finie : évite d'afficher un état faux. */}

@@ -15,7 +15,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { focusWhenReady } from "@/lib/focus";
 import { MENU_LINKS } from "./nav-items";
 
 /** Une action de la page affichée (ex. « Enregistrer comme modèle »), au-dessus de la navigation. */
@@ -111,14 +110,9 @@ export function AppMenu({ actions = [], current }: AppMenuProps) {
                     href={href}
                     aria-current={isCurrent ? "page" : undefined}
                     onClick={() => {
-                      // Le lien mène ailleurs (ou à une ancre) : le menu ne reprend pas le focus.
+                      // Le lien mène ailleurs : le menu ne reprend pas le focus.
                       actionChosen.current = true;
                       setOpen(false);
-                      // Ancre d'une section de la page déjà ouverte : le focus va à son titre.
-                      const [path, hash] = href.split("#");
-                      if (hash && path === pathname) {
-                        focusWhenReady(() => document.getElementById(hash));
-                      }
                     }}
                     className={cn(
                       ITEM,

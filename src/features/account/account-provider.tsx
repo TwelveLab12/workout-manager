@@ -16,6 +16,7 @@ import {
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { browserSyncEnvironment } from "@/lib/sync/start-sync";
 import { SupabaseRemoteStore } from "@/lib/sync/supabase-remote-store";
+import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { useAnnouncer } from "@/features/workout/use-announcer";
 import { AccountStore, type AccountState } from "./account-store";
 
@@ -66,8 +67,8 @@ export function AccountProvider({
     const before = previous.current;
     previous.current = key;
     if (key === before) return;
-    // Sur la page du compte, l'état de la synchro est lu dans la page même : on ne l'annonce pas deux fois.
-    if (window.location.pathname === "/compte") return;
+    // Sur la page des réglages, l'état de la synchro est lu dans la page même : on ne l'annonce pas deux fois.
+    if (window.location.pathname === NAV_ITEMS.settings.href) return;
     if (key === "in:error")
       announce("La synchronisation a échoué. Nouvelle tentative automatique.");
     else if (key === "in:offline")
