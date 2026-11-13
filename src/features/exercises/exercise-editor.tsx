@@ -28,7 +28,6 @@ function defaultsOf(entry: CatalogEntry | null, global: ExerciseDefaults): Exerc
   if (!entry) return global;
   if (entry.library) return resolveDefaults(global, entry.library.defaults);
   return resolveDefaults(global, {
-    weightStep: entry.weightStep,
     restSec: entry.restSec,
     unilateral: entry.unilateral,
     doubled: entry.doubled,

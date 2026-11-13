@@ -1,11 +1,10 @@
 import type { ExerciseItem, WorkoutSet } from "@/domain/workout";
 import { Button } from "@/components/ui/button";
 import { isChainedToNext, restAfterSet } from "@/domain/set-rest";
-import { weightStepOf } from "@/domain/weight-step";
 import { formatCablePositions } from "@/domain/cable";
 import { formatClock } from "@/lib/format";
 import { SetRestRow } from "./set-rest-row";
-import { ReadOnlySetRow, SetRow } from "./set-row";
+import { ReadOnlySetRow, REPS_LABEL, SetRow, weightLabel } from "./set-row";
 
 interface ExerciseCardProps {
   exercise: ExerciseItem;
@@ -52,7 +51,6 @@ export function ExerciseCard({
   const doubled = sets.length > 0 && sets.every((set) => set.multiplier === 2);
   const unilateral = Boolean(exercise.exercise.unilateral);
   const unit = sets[0]?.unit ?? "kg";
-  const weightStep = weightStepOf(exercise.exercise, unit);
   const setDetails = (set: WorkoutSet) =>
     (set.label || set.cablePositions) && (
       <p className="bg-accent text-accent-foreground -mt-1 rounded-md px-2 py-1 text-sm font-semibold">
@@ -115,18 +113,18 @@ export function ExerciseCard({
         {sets.length > 0 && (
           <div
             aria-hidden="true"
-            className="text-muted-foreground grid h-6 grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-center gap-2 text-center text-xs font-semibold tracking-wider uppercase max-[360px]:grid-cols-2"
+            className="text-muted-foreground grid h-6 grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-center gap-2 text-center text-xs font-semibold tracking-wider uppercase"
           >
-            <span className="max-[360px]:hidden">#</span>
+            <span>#</span>
             <span className="inline-flex items-center justify-center gap-1.5">
-              Reps
+              {REPS_LABEL}
               {unilateral && <Badge>G+D</Badge>}
             </span>
             <span className="inline-flex items-center justify-center gap-1.5">
-              Poids {unit}
+              {weightLabel(unit)}
               {doubled && <Badge>×2</Badge>}
             </span>
-            <span className="max-[360px]:hidden" />
+            <span />
           </div>
         )}
         {sets.length === 0 ? (
@@ -149,7 +147,6 @@ export function ExerciseCard({
                     <SetRow
                       exerciseName={name}
                       set={set}
-                      weightStep={weightStep}
                       index={index}
                       onChange={(patch) => onChangeSet(set.id, patch)}
                       isLast={index === sets.length - 1}

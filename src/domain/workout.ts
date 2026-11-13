@@ -40,8 +40,6 @@ export interface ExerciseRef {
   name: string;
   equipment?: string;
   description?: string;
-  /** Pas des boutons − / + du poids, dans l'unité des séries ; absent = pas par défaut. */
-  weightStep?: number;
   /** Pause (s) entre deux séries de l'exercice ; absent = pas de chrono automatique (ADR 0014). */
   restSec?: number;
   /** Exercice fait d'un côté puis de l'autre : chaque série compte pour deux (ADR 0016). */

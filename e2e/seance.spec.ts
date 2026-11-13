@@ -31,18 +31,19 @@ test("crée une séance complète et la retrouve après rechargement", async ({ 
   await openToday(page);
   await addExercise(page, "Développé couché", "Haltère");
 
-  await page
-    .getByRole("button", { name: "Répétitions, série 1 de Développé couché : plus" })
-    .click();
-  await page
-    .getByRole("button", { name: "Poids en kg, série 1 de Développé couché : plus" })
-    .click();
+  // Saisie au clavier : la valeur est sélectionnée au focus, la frappe la remplace.
+  await page.getByRole("textbox", { name: "Reps, série 1 de Développé couché" }).click();
+  // Seuls les chiffres se tapent : la lettre est refusée par le champ.
+  await page.keyboard.type("9a");
+  await page.getByRole("textbox", { name: "Poids kg, série 1 de Développé couché" }).click();
+  // Refusée avant d'entrer, la lettre laisse la valeur sélectionnée : « 22,5 » la remplace.
+  await page.keyboard.type("a22,5");
   await expect(
-    page.getByRole("group", { name: "Répétitions, série 1 de Développé couché" }),
-  ).toContainText("9");
+    page.getByRole("textbox", { name: "Reps, série 1 de Développé couché" }),
+  ).toHaveValue("9");
   await expect(
-    page.getByRole("group", { name: "Poids en kg, série 1 de Développé couché" }),
-  ).toContainText("22,5");
+    page.getByRole("textbox", { name: "Poids kg, série 1 de Développé couché" }),
+  ).toHaveValue("22,5");
 
   await page.getByRole("button", { name: "Valider la série 1 de Développé couché" }).click();
   await page.getByRole("button", { name: "Dupliquer la série 1 de Développé couché" }).click();
@@ -67,8 +68,8 @@ test("crée une séance complète et la retrouve après rechargement", async ({ 
     page.getByRole("button", { name: "Valider la série 2 de Développé couché" }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(
-    page.getByRole("group", { name: "Poids en kg, série 2 de Développé couché" }),
-  ).toContainText("22,5");
+    page.getByRole("textbox", { name: "Poids kg, série 2 de Développé couché" }),
+  ).toHaveValue("22,5");
   await expect(page.getByRole("banner")).toContainText("2 séries validées");
 });
 
@@ -112,21 +113,20 @@ test("supprime une série en la faisant glisser, puis l'annule au clavier", asyn
   await page.getByRole("button", { name: "Dupliquer la série 1 de Squat" }).click();
   await expect(page.getByRole("button", { name: "Valider la série 2 de Squat" })).toBeVisible();
 
-  // Glissement réel à la souris sur la valeur des répétitions (hors boutons), vers la gauche.
-  const value = page
-    .getByRole("group", { name: "Répétitions, série 2 de Squat" })
-    .locator("output");
-  const box = await value.boundingBox();
-  if (!box) throw new Error("valeur introuvable");
+  // Glissement réel à la souris depuis le numéro de la série (à gauche du champ des répétitions :
+  // à la souris, glisser dans un champ sélectionne son texte), vers la gauche.
+  const reps = page.getByRole("textbox", { name: "Reps, série 2 de Squat" });
+  const box = await reps.boundingBox();
+  if (!box) throw new Error("champ introuvable");
   const y = box.y + box.height / 2;
-  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.move(box.x - 20, y);
   await page.mouse.down();
   await page.mouse.move(box.x - 40, y, { steps: 5 });
   await page.mouse.move(box.x - 140, y, { steps: 5 });
   await page.mouse.up();
 
   // Le bouton du glissement est un raccourci masqué aux technologies d'assistance (aria-hidden).
-  const remove = value
+  const remove = reps
     .locator("xpath=ancestor::div[contains(@class,'touch-pan-y')]")
     .locator("button[aria-hidden='true']");
   await expect(remove).toBeVisible();
@@ -335,28 +335,37 @@ test("à 320 px, le pied de la feuille d'exercice ne masque pas le dernier champ
   expect(field!.y + field!.height).toBeLessThanOrEqual(footer!.y + 1);
 });
 
-test("à 320 px, − / + et Valider font 44 px au moins et ne touchent plus de poignée", async ({
+test("à 320 px, la ligne de série tient sur une ligne : champs de 44 px de haut, Valider de 44 px", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await openToday(page);
   await addExercise(page, "Squat");
-  const sizes = async (name: RegExp | string) => {
-    const box = await page.getByRole("button", { name }).first().boundingBox();
+  await page.getByRole("textbox", { name: "Poids kg, série 1 de Squat" }).click();
+  await page.keyboard.type("102,5");
+  const boxes = [];
+  for (const [role, name] of [
+    ["textbox", "Reps, série 1 de Squat"],
+    ["textbox", "Poids kg, série 1 de Squat"],
+    ["button", "Valider la série 1 de Squat"],
+  ] as const) {
+    const box = await page.getByRole(role, { name }).boundingBox();
     if (!box) throw new Error(`${name} introuvable`);
-    return box;
-  };
-  for (const name of [
-    "Répétitions, série 1 de Squat : moins",
-    "Répétitions, série 1 de Squat : plus",
-    "Poids en kg, série 1 de Squat : moins",
-    "Poids en kg, série 1 de Squat : plus",
-    "Valider la série 1 de Squat",
-  ]) {
-    const box = await sizes(name);
-    expect(box.width, name).toBeGreaterThanOrEqual(44);
     expect(box.height, name).toBeGreaterThanOrEqual(44);
+    if (role === "button") expect(box.width, name).toBeGreaterThanOrEqual(44);
+    boxes.push(box);
   }
+  // Les trois sur la même ligne, de gauche à droite.
+  const [reps, weight, validate] = boxes;
+  expect(Math.abs(reps!.y - weight!.y)).toBeLessThan(2);
+  expect(weight!.x).toBeGreaterThan(reps!.x + reps!.width - 1);
+  expect(validate!.x).toBeGreaterThan(weight!.x + weight!.width - 1);
+  // « 102,5 » tient dans son champ, sans être coupé.
+  expect(
+    await page
+      .getByRole("textbox", { name: "Poids kg, série 1 de Squat" })
+      .evaluate((input: HTMLInputElement) => input.scrollWidth <= input.clientWidth),
+  ).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -414,7 +423,8 @@ test("enregistre une séance comme routine, la démarre depuis la liste et modif
   await page.getByRole("link", { name: "Modifier Jambes A" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Jambes A" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Valider la série/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Poids en kg, série 1 de Squat : plus" }).click();
+  await page.getByRole("textbox", { name: "Poids kg, série 1 de Squat" }).click();
+  await page.keyboard.type("22,5");
   await page.getByRole("banner").getByRole("link", { name: "Retour à Routines" }).click();
 
   // Démarrer : une séance du jour neuve, séries à valider, avec la charge de la routine.
@@ -424,7 +434,7 @@ test("enregistre une séance comme routine, la démarre depuis la liste et modif
     "aria-pressed",
     "false",
   );
-  await expect(page.getByRole("group", { name: "Poids en kg, série 1 de Squat" })).toContainText(
+  await expect(page.getByRole("textbox", { name: "Poids kg, série 1 de Squat" })).toHaveValue(
     "22,5",
   );
   // La routine n'apparaît pas dans l'historique.

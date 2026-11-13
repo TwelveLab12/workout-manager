@@ -276,15 +276,13 @@ describe("WorkoutScreen (accessibilité)", () => {
     expect(screen.queryByRole("region", { name: "Chrono de repos" })).not.toBeInTheDocument();
   });
 
-  it("règle un stepper et valide une série au clavier seul", async () => {
+  it("saisit les répétitions et valide une série au clavier seul", async () => {
     const { user } = await renderLoaded();
-    const plus = screen.getByRole("button", { name: "Répétitions, série 1 de Squat : plus" });
-    plus.focus();
-    await user.keyboard("{Enter}");
-    await user.keyboard(" ");
-    expect(screen.getByRole("group", { name: "Répétitions, série 1 de Squat" })).toHaveTextContent(
-      "10",
-    );
+    const reps = screen.getByRole("textbox", { name: "Reps, série 1 de Squat" });
+    reps.focus();
+    // Atteint au clavier, le champ a sa valeur sélectionnée : la frappe la remplace.
+    await user.keyboard("12");
+    expect(reps).toHaveValue("12");
 
     const check = screen.getByRole("button", { name: "Valider la série 1 de Squat" });
     check.focus();

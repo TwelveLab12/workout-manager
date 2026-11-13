@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { NumberField } from "@/components/number-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { stepCablePosition } from "@/domain/cable";
 import type { ExerciseVariant } from "@/domain/exercise-library";
 import { SET_REST_PRESETS } from "@/domain/set-rest";
 import { formatClock } from "@/lib/format";
+import { CableField } from "../workout/cable-field";
 import { Chip } from "../workout/chip";
-import { Stepper } from "../workout/stepper";
 
 interface VariantsSectionProps {
   variants: ExerciseVariant[];
@@ -20,70 +20,8 @@ interface VariantsSectionProps {
   onInvalidChange?: (id: string, invalid: boolean) => void;
 }
 
-/** Nombre facultatif : vide = « comme l'exercice ». La valeur n'est transmise que si elle est valide. */
-function OptionalNumberField({
-  label,
-  name,
-  value,
-  min,
-  integer,
-  onValue,
-  onInvalidChange,
-}: {
-  /** Libellé visible, court. */
-  label: string;
-  /** Nom accessible complet (contient le libellé visible) : distingue les variantes entre elles. */
-  name: string;
-  value: number | undefined;
-  min: number;
-  integer?: boolean;
-  onValue: (value: number | undefined) => void;
-  onInvalidChange?: (id: string, invalid: boolean) => void;
-}) {
-  const id = useId();
-  const [text, setText] = useState(value === undefined ? "" : String(value).replace(".", ","));
-  const parsed = Number(text.replace(",", "."));
-  const invalid = text.trim() !== "" && (!Number.isFinite(parsed) || parsed < min);
-  const errorId = `${id}-error`;
-  const hintId = `${id}-hint`;
-  useEffect(() => {
-    onInvalidChange?.(id, invalid);
-    return () => onInvalidChange?.(id, false);
-  }, [id, invalid, onInvalidChange]);
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        inputMode={integer ? "numeric" : "decimal"}
-        value={text}
-        placeholder="—"
-        aria-label={name}
-        aria-invalid={invalid}
-        aria-describedby={`${hintId} ${errorId}`}
-        onChange={(event) => {
-          setText(event.target.value);
-          const raw = event.target.value.trim();
-          if (raw === "") return onValue(undefined);
-          const next = Number(raw.replace(",", "."));
-          if (Number.isFinite(next) && next >= min) onValue(integer ? Math.round(next) : next);
-        }}
-        className="border-input h-12 text-base md:text-base"
-      />
-      {/* Visible hors du champ : un texte d'aide dans le placeholder serait coupé à 320 px. */}
-      <p id={hintId} className="text-muted-foreground text-sm empty:hidden">
-        {text.trim() === "" ? "Vide : comme l'exercice" : ""}
-      </p>
-      <p id={errorId} role="alert" className="text-destructive text-sm font-semibold empty:hidden">
-        {invalid
-          ? integer
-            ? `Saisis un nombre entier, ${min} ou plus.`
-            : `Saisis un nombre, ${min} ou plus.`
-          : ""}
-      </p>
-    </div>
-  );
-}
+/** Aide d'un réglage de variante laissé vide (visible hors du champ : un placeholder serait coupé à 320 px). */
+const SAME_AS_EXERCISE = "Vide : comme l'exercice";
 
 /** Les variantes d'un exercice : de quoi composer vite une séance (chaque position de poulie, chaque prise…). */
 export function VariantsSection({
@@ -143,27 +81,26 @@ export function VariantsSection({
               <fieldset className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-3.5">
                 <legend className="px-1 text-sm font-semibold">Variante « {variant.name} »</legend>
                 {cable && (
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-sm font-medium" aria-hidden="true">
-                      Position de la poulie
-                    </span>
-                    <Stepper
-                      label={`Position de la poulie, ${variant.name}`}
-                      value={
-                        variant.cablePosition === undefined ? "—" : String(variant.cablePosition)
-                      }
-                      onStep={(direction) => {
-                        const next = stepCablePosition(variant.cablePosition, direction);
-                        if (next === undefined) clear(variant.id, "cablePosition");
-                        else patch(variant.id, { cablePosition: next });
-                      }}
-                    />
-                  </div>
+                  <CableField
+                    label="Position de la poulie"
+                    name={`Position de la poulie, ${variant.name}`}
+                    buttonName={`Position de la poulie, ${variant.name}`}
+                    value={variant.cablePosition}
+                    emptyHint={SAME_AS_EXERCISE}
+                    onValue={(cablePosition) =>
+                      cablePosition === undefined
+                        ? clear(variant.id, "cablePosition")
+                        : patch(variant.id, { cablePosition })
+                    }
+                    onInvalidChange={onInvalidChange}
+                  />
                 )}
                 <div className="grid grid-cols-2 items-start gap-3">
-                  <OptionalNumberField
+                  <NumberField
                     label="Répétitions"
                     name={`Répétitions, ${variant.name}`}
+                    optional
+                    emptyHint={SAME_AS_EXERCISE}
                     value={variant.reps}
                     min={1}
                     integer
@@ -172,9 +109,11 @@ export function VariantsSection({
                       reps === undefined ? clear(variant.id, "reps") : patch(variant.id, { reps })
                     }
                   />
-                  <OptionalNumberField
+                  <NumberField
                     label="Poids"
                     name={`Poids, ${variant.name}`}
+                    optional
+                    emptyHint={SAME_AS_EXERCISE}
                     value={variant.weight}
                     min={0}
                     onInvalidChange={onInvalidChange}
