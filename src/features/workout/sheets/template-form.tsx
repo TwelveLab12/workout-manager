@@ -10,7 +10,7 @@ import { SheetClose, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { StickyFooter } from "./sticky-footer";
 
 interface TemplateFormProps {
-  /** Nom proposé : celui de la séance, sinon vide. */
+  /** Nom proposé : le libellé de la séance, sinon celui d'une routine neuve (« Routine N »). */
   defaultName: string;
   /** Après l'enregistrement : le nom du modèle créé, `null` avant. */
   savedName: string | null;
@@ -27,7 +27,11 @@ export function TemplateForm({ defaultName, savedName, failed, onSubmit }: Templ
   const [name, setName] = useState(defaultName);
   const nameInput = useRef<HTMLInputElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
-  useEffect(() => nameInput.current?.focus(), []);
+  // Le nom proposé est sélectionné : le taper le remplace, Entrée le garde.
+  useEffect(() => {
+    nameInput.current?.focus();
+    nameInput.current?.select();
+  }, []);
   useEffect(() => {
     if (savedName !== null) result.current?.focus();
   }, [savedName]);

@@ -198,7 +198,8 @@ describe("WorkoutScreen (accessibilité)", () => {
     const dialog = await screen.findByRole("dialog");
     expect(await a11yViolations(dialog)).toEqual([]);
     expect(within(dialog).getByLabelText(/Nom de la routine/)).toHaveFocus();
-    await user.type(within(dialog).getByLabelText(/Nom de la routine/), "Jambes A");
+    // Le nom proposé (« Routine 1 ») est sélectionné : la frappe le remplace.
+    await user.keyboard("Jambes A");
     await user.keyboard("{Enter}");
     const status = await within(dialog).findByRole("status");
     expect(status).toHaveTextContent("La routine « Jambes A » est enregistrée.");

@@ -56,7 +56,11 @@ import { LoadState } from "@/components/load-state";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { PageHeader } from "@/features/navigation/page-header";
 import { NEW_TEMPLATE_LABEL } from "@/features/templates/new-template";
-import { templatePageTitle, UNNAMED_TEMPLATE } from "@/features/templates/template-name";
+import {
+  nextTemplateName,
+  templatePageTitle,
+  UNNAMED_TEMPLATE,
+} from "@/features/templates/template-name";
 import { BottomBar, ReorderBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
 import { firstUnvalidatedSet, flattenSets, FullscreenSession } from "./fullscreen-session";
@@ -101,7 +105,8 @@ type SheetState =
     }
   | { kind: "rest"; restId: string | null }
   | { kind: "edit-session" }
-  | { kind: "save-template" };
+  /** `defaultName` : nom proposé, le libellé de la séance ou celui d'une routine neuve. */
+  | { kind: "save-template"; defaultName: string };
 
 const uuid = () => crypto.randomUUID();
 const isoNow = () => new Date().toISOString();
@@ -299,6 +304,20 @@ function WorkoutSession({
   function openFromMenu(next: SheetState) {
     returnFocus.current = document.querySelector<HTMLElement>('[data-focus="app-menu"]');
     setSheet(next);
+  }
+
+  /**
+   * « Enregistrer comme routine » propose le libellé de la séance, sinon le nom d'une routine neuve
+   * (« Routine N », ADR 0045), comme « Nouvelle routine ». Ce nom dépend des routines enregistrées :
+   * elles sont lues avant d'ouvrir la feuille, qui s'ouvre avec un champ vide si la lecture échoue.
+   */
+  function openSaveTemplate() {
+    setSavedTemplate(null);
+    setTemplateFailed(false);
+    const name = workout.name
+      ? Promise.resolve(workout.name)
+      : repository.list().then(nextTemplateName, () => "");
+    name.then((defaultName) => openFromMenu({ kind: "save-template", defaultName }));
   }
 
   const findFocusTarget = (selectors: string[]): HTMLElement | null => {
@@ -768,7 +787,7 @@ function WorkoutSession({
       case "save-template":
         return (
           <TemplateForm
-            defaultName={workout.name ?? ""}
+            defaultName={sheet.defaultName}
             savedName={savedTemplate}
             failed={templateFailed}
             onSubmit={saveAsTemplate}
@@ -802,11 +821,7 @@ function WorkoutSession({
                 {
                   label: "Enregistrer comme routine",
                   icon: ClipboardPlus,
-                  onSelect: () => {
-                    setSavedTemplate(null);
-                    setTemplateFailed(false);
-                    openFromMenu({ kind: "save-template" });
-                  },
+                  onSelect: openSaveTemplate,
                 },
               ]),
         ]}
