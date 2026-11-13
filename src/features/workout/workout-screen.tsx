@@ -742,6 +742,7 @@ function WorkoutSession({
             date={workout.date}
             defaultName={defaultTitle}
             title={isTemplate ? "Renommer la routine" : undefined}
+            nameLabel={isTemplate ? "Nom de la routine" : undefined}
             showDate={!isTemplate}
             onSubmit={(info) => {
               apply(

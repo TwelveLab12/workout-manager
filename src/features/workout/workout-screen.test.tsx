@@ -1264,8 +1264,10 @@ describe("routines", () => {
       within(dialog).getByRole("heading", { name: "Renommer la routine" }),
     ).toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/Date/)).toBeNull();
-    await edit.clear(within(dialog).getByLabelText(/Libellé/));
-    await edit.type(within(dialog).getByLabelText(/Libellé/), "Jambes B");
+    // Le champ porte la même étiquette qu'à la création de la routine (WCAG 3.2.4).
+    expect(within(dialog).queryByLabelText(/Libellé/)).toBeNull();
+    await edit.clear(within(dialog).getByLabelText(/Nom de la routine/));
+    await edit.type(within(dialog).getByLabelText(/Nom de la routine/), "Jambes B");
     await edit.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
     await waitFor(async () => expect((await templates())[0]?.name).toBe("Jambes B"));
     expect((await templates())[0]).toMatchObject({ template: true, date: template!.date });
