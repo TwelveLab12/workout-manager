@@ -24,6 +24,7 @@ import {
   saveLibraryExercise,
 } from "@/lib/exercise-library/exercise-library-store";
 import { savePreferences } from "@/lib/preferences/preferences-store";
+import { a11yViolations } from "@/test/a11y";
 import { WorkoutScreen } from "./workout-screen";
 
 const alarm = vi.hoisted(() => ({ scheduleAlarm: vi.fn(), cancelAlarm: vi.fn() }));
@@ -1305,8 +1306,9 @@ describe("routines", () => {
     });
     const id = crypto.randomUUID();
     const user = userEvent.setup();
-    render(<WorkoutScreen workoutId={id} newTemplate />);
+    const { container } = render(<WorkoutScreen workoutId={id} newTemplate />);
     expect(await screen.findByRole("heading", { level: 1, name: "Routine 2" })).toBeInTheDocument();
+    expect(await a11yViolations(container)).toEqual([]);
     expect(screen.getByRole("link", { name: "Retour à Routines" })).toHaveAttribute(
       "href",
       "/routines",

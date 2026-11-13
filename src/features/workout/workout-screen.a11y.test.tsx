@@ -207,6 +207,21 @@ describe("WorkoutScreen (accessibilité)", () => {
     expect(await a11yViolations(dialog)).toEqual([]);
   });
 
+  it("enregistrer comme routine : la feuille prend le focus dans l'appui, Échap le rend au menu", async () => {
+    const { user } = await renderLoaded();
+    // Une lecture qui ne répond plus : la feuille ne l'attend pas. Une attente entre la fermeture du
+    // menu et l'ouverture de la feuille ferait passer le focus par le corps de la page (WCAG 2.4.3).
+    repository.list = () => new Promise(() => {});
+    const menu = screen.getByRole("button", { name: "Menu de l'application" });
+    await user.click(menu);
+    await user.click(await screen.findByRole("button", { name: /Enregistrer comme routine/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Enregistrer comme routine" });
+    await waitFor(() => expect(within(dialog).getByLabelText(/Nom de la routine/)).toHaveFocus());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(menu).toHaveFocus();
+  });
+
   it("mode série par série : sans violation, dialogue nommé, utilisable au clavier", async () => {
     const { user } = await renderLoaded();
     await user.click(screen.getByRole("button", { name: "Mode série par série" }));

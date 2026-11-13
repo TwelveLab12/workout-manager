@@ -173,6 +173,27 @@ function WorkoutSession({
   /** Enregistrement comme modèle : nom du modèle créé (`null` avant) et échec d'écriture. */
   const [savedTemplate, setSavedTemplate] = useState<string | null>(null);
   const [templateFailed, setTemplateFailed] = useState(false);
+  /**
+   * Nom proposé par « Enregistrer comme routine » à une séance sans libellé : « Routine N », comme
+   * « Nouvelle routine » (ADR 0045). Il dépend des routines enregistrées, donc d'une lecture : elle
+   * est faite d'avance, pour que la feuille s'ouvre dans l'appui qui ferme le menu. Une attente
+   * laisserait le focus sur le bouton du menu, démonté à la fin de sa fermeture (WCAG 2.4.3). Relu
+   * après chaque enregistrement ; vide tant que la lecture n'a pas abouti (champ vide, comme avant).
+   */
+  const [suggestedTemplateName, setSuggestedTemplateName] = useState("");
+  const needsTemplateName =
+    state.status === "ready" && !state.workout.template && !state.workout.name;
+  useEffect(() => {
+    if (!needsTemplateName) return;
+    let cancelled = false;
+    repository.list().then(
+      (workouts) => !cancelled && setSuggestedTemplateName(nextTemplateName(workouts)),
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [needsTemplateName, repository, savedTemplate]);
   const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
   /** Réglages globaux des exercices, lus à l'ouverture de « Ajouter un exercice » (ADR 0032). */
   /** Matériel de l'utilisateur, proposé dans le formulaire d'exercice (ADR 0033). */
@@ -306,18 +327,11 @@ function WorkoutSession({
     setSheet(next);
   }
 
-  /**
-   * « Enregistrer comme routine » propose le libellé de la séance, sinon le nom d'une routine neuve
-   * (« Routine N », ADR 0045), comme « Nouvelle routine ». Ce nom dépend des routines enregistrées :
-   * elles sont lues avant d'ouvrir la feuille, qui s'ouvre avec un champ vide si la lecture échoue.
-   */
+  /** « Enregistrer comme routine » propose le libellé de la séance, sinon « Routine N » (lu d'avance). */
   function openSaveTemplate() {
     setSavedTemplate(null);
     setTemplateFailed(false);
-    const name = workout.name
-      ? Promise.resolve(workout.name)
-      : repository.list().then(nextTemplateName, () => "");
-    name.then((defaultName) => openFromMenu({ kind: "save-template", defaultName }));
+    openFromMenu({ kind: "save-template", defaultName: workout.name || suggestedTemplateName });
   }
 
   const findFocusTarget = (selectors: string[]): HTMLElement | null => {
