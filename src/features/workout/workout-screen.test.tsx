@@ -144,7 +144,7 @@ describe("séance vide", () => {
         id: crypto.randomUUID(),
         now: T,
         name: "Élévation latérale",
-        defaults: { weight: 6, weightStep: 0.5, doubled: true, unilateral: true },
+        defaults: { weight: 6, doubled: true, unilateral: true },
       }),
     );
     const user = await renderToday();
@@ -158,7 +158,7 @@ describe("séance vide", () => {
     await waitFor(async () => {
       const first = (await stored())?.items[0];
       expect(first?.type === "exercise" && first).toMatchObject({
-        exercise: { name: "Élévation latérale", weightStep: 0.5, restSec: 90, unilateral: true },
+        exercise: { name: "Élévation latérale", restSec: 90, unilateral: true },
         sets: [{ reps: 10, weight: 6, unit: "kg", multiplier: 2 }],
       });
     });
@@ -173,7 +173,8 @@ describe("séance vide", () => {
     await user.type(await screen.findByLabelText("Nom de l'exercice"), "Curl");
     await user.click(screen.getByRole("button", { name: /Créer « Curl »/ }));
     expect(await screen.findByRole("checkbox", { name: /2 éléments chargés/ })).toBeChecked();
-    expect(screen.getByRole("group", { name: /Pas du poids \(lb\)/ })).toBeInTheDocument();
+    // Plus de pas du poids à régler (ADR 0046).
+    expect(screen.queryByRole("group", { name: /Pas du poids/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Ajouter à la séance" }));
 
     await waitFor(async () => {

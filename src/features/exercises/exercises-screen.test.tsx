@@ -50,7 +50,7 @@ async function seedHistory() {
   const squat = createExercise({
     id: crypto.randomUUID(),
     now: T,
-    exercise: { name: "Squat", equipment: "Barre", weightStep: 5 },
+    exercise: { name: "Squat", equipment: "Barre" },
     sets: [createSet(crypto.randomUUID(), { reps: 5, weight: 100 })],
   });
   const result = addExercise(
@@ -156,22 +156,6 @@ describe("page des exercices", () => {
     expect(rows.filter((row) => row.deletedAt === null)).toMatchObject([{ name: "Squat barre" }]);
   });
 
-  it("garde en écart le pas de l'exercice, pas celui du global", async () => {
-    await seedHistory();
-    const user = await renderScreen();
-    await user.click(await rowOf(/^Modifier Squat/));
-    await goToTab(user, "Réglages");
-    // Le pas de la fiche (5) est déjà coché dans l'éditeur.
-    const panel = screen.getByRole("tabpanel", { name: /Réglages/ });
-    expect(within(panel).getByRole("radio", { name: "5" })).toBeChecked();
-    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-    await waitFor(async () =>
-      expect((await listLibrary(db)).find((row) => row.name === "Squat")?.defaults).toEqual({
-        weightStep: 5,
-      }),
-    );
-  });
-
   it("supprime depuis la fiche après confirmation, et l'exercice de l'historique ne revient pas", async () => {
     await seedHistory();
     const user = await renderScreen();
@@ -224,14 +208,6 @@ describe("page des exercices", () => {
     await user.click(screen.getByRole("button", { name: /Revenir aux valeurs de l'application/ }));
     await waitFor(async () => expect(await loadGlobalDefaults(db)).toEqual(APP_DEFAULTS));
     expect(screen.getByLabelText("Répétitions de départ")).toHaveValue("8");
-  });
-
-  it("le pas suit l'unité : passer en lb propose les pas des lb", async () => {
-    const user = await renderScreen();
-    await goToTab(user, "Par défaut");
-    expect(screen.getByRole("radio", { name: /2,5/ })).toBeChecked();
-    await user.click(screen.getByRole("radio", { name: "lb" }));
-    expect(screen.getByRole("radio", { name: "5" })).toBeChecked();
   });
 });
 

@@ -21,13 +21,6 @@ describe("resolveDefaults", () => {
     expect(resolveDefaults(global, { reps: 12 })).toEqual({ ...global, reps: 12 });
     expect(resolveDefaults(global, { reps: undefined })).toEqual(global);
   });
-
-  it("ne reprend pas le pas du global quand l'exercice change d'unité", () => {
-    const withStep: ExerciseDefaults = { ...global, weightStep: 1.25 };
-    expect(resolveDefaults(withStep, { unit: "lb" }).weightStep).toBeUndefined();
-    expect(resolveDefaults(withStep, { unit: "lb", weightStep: 10 }).weightStep).toBe(10);
-    expect(resolveDefaults(withStep, { reps: 5 }).weightStep).toBe(1.25);
-  });
 });
 
 describe("overrideFrom", () => {
@@ -49,7 +42,6 @@ describe("overrideFrom", () => {
     const edited: ExerciseDefaults = {
       ...global,
       unit: "lb",
-      weightStep: 10,
       doubled: true,
       unilateral: true,
     };
@@ -58,14 +50,13 @@ describe("overrideFrom", () => {
 });
 
 describe("seedExercise", () => {
-  it("applique pas, pause, unilatéral et première série", () => {
+  it("applique pause, unilatéral et première série", () => {
     const seeded = seedExercise(
       { name: "Élévation latérale" },
-      { ...global, weightStep: 0.5, unilateral: true, reps: 12, weight: 6, doubled: true },
+      { ...global, unilateral: true, reps: 12, weight: 6, doubled: true },
     );
     expect(seeded.exercise).toEqual({
       name: "Élévation latérale",
-      weightStep: 0.5,
       restSec: 90,
       unilateral: true,
     });
@@ -74,12 +65,12 @@ describe("seedExercise", () => {
   });
 
   it("laisse la fiche d'un exercice de l'historique l'emporter, et l'historique décider des éléments", () => {
-    const seeded = seedExercise({ name: "Curl", weightStep: 1, restSec: 60 }, global, false);
-    expect(seeded.exercise).toMatchObject({ weightStep: 1, restSec: 60 });
+    const seeded = seedExercise({ name: "Curl", restSec: 60 }, global, false);
+    expect(seeded.exercise).toMatchObject({ restSec: 60 });
     expect(seedExercise({ name: "Curl" }, { ...global, doubled: true }, false).doubled).toBe(false);
   });
 
-  it("n'écrit ni pas ni pause sans réglage, ni pause à 0", () => {
+  it("n'écrit pas de pause sans réglage, ni de pause à 0", () => {
     expect(seedExercise({ name: "Squat" }, APP_DEFAULTS).exercise).toEqual({ name: "Squat" });
     expect(seedExercise({ name: "Squat" }, { ...global, restSec: 0 }).exercise).toEqual({
       name: "Squat",
@@ -112,6 +103,22 @@ describe("lecture défensive", () => {
       ...exercise,
       defaults: { unit: "kg" },
     });
+  });
+
+  it("ignore le pas du poids d'une bibliothèque d'avant sa suppression (ADR 0046)", () => {
+    expect(parseGlobalDefaults({ unit: "kg", weightStep: 1.25, reps: 10 })).toEqual({
+      ...APP_DEFAULTS,
+      reps: 10,
+    });
+    const exercise = createLibraryExercise({
+      id: "1",
+      now: "2026-10-11T10:00:00.000Z",
+      name: "Curl",
+      defaults: { reps: 12 },
+    });
+    expect(
+      parseLibraryExercise({ ...exercise, defaults: { reps: 12, weightStep: 0.5 } })?.defaults,
+    ).toEqual({ reps: 12 });
   });
 });
 

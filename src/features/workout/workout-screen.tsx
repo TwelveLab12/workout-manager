@@ -700,7 +700,6 @@ function WorkoutSession({
             submitLabel="Enregistrer"
             initial={exercise.exercise}
             equipment={equipment}
-            unit={exercise.sets[0]?.unit}
             doubled={exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2)}
             onSubmit={(next, { doubled }) => {
               const wasDoubled =
@@ -743,7 +742,6 @@ function WorkoutSession({
             submitLabel={isTemplate ? "Ajouter à la routine" : "Ajouter à la séance"}
             initial={sheet.initial}
             equipment={equipment}
-            unit={sheet.firstSet?.unit}
             doubled={sheet.doubled}
             onSubmit={(exercise, { doubled }) =>
               pushExercise(exercise, sheet.firstSet ?? {}, doubled)

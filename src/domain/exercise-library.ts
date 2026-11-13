@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { parseEquipment } from "./equipment";
 import { DEFAULT_SET } from "./operations";
-import { DEFAULT_WEIGHT_STEP } from "./weight-step";
 import type { ExerciseRef, IsoDateTime, Syncable, WeightUnit, WorkoutSet } from "./workout";
 
 // Bibliothèque d'exercices de l'utilisateur et réglages par défaut (ADR 0032). Types purs, comme
@@ -10,8 +9,6 @@ import type { ExerciseRef, IsoDateTime, Syncable, WeightUnit, WorkoutSet } from 
 /** Réglages appliqués à un exercice ajouté à une séance. */
 export interface ExerciseDefaults {
   unit: WeightUnit;
-  /** Pas des boutons − / + du poids ; absent = pas par défaut de l'unité (`weightStepOf`). */
-  weightStep?: number;
   /** Pause (s) entre deux séries ; absent ou 0 = pas de chrono automatique. */
   restSec?: number;
   /** Répétitions et poids de la première série. */
@@ -59,16 +56,12 @@ export interface LibraryExercise extends Syncable {
   variants?: ExerciseVariant[];
 }
 
-/**
- * Réglage de l'exercice, sinon réglage global, sinon valeur de l'application. Le pas du poids suit
- * son unité : un exercice qui change d'unité ne reprend pas le pas du global (2,5 kg ≠ 2,5 lb).
- */
+/** Réglage de l'exercice, sinon réglage global, sinon valeur de l'application. */
 export function resolveDefaults(
   global: ExerciseDefaults,
   override: DefaultsOverride = {},
 ): ExerciseDefaults {
   const resolved: ExerciseDefaults = { ...global };
-  if (override.unit !== undefined && override.unit !== global.unit) delete resolved.weightStep;
   for (const key of Object.keys(override) as (keyof ExerciseDefaults)[]) {
     if (override[key] !== undefined) Object.assign(resolved, { [key]: override[key] });
   }
@@ -76,7 +69,7 @@ export function resolveDefaults(
 }
 
 /**
- * Applique les réglages à un exercice qu'on ajoute à une séance : sa fiche (pas, pause, unilatéral)
+ * Applique les réglages à un exercice qu'on ajoute à une séance : sa fiche (pause, unilatéral)
  * et les valeurs de sa première série. Ce que la fiche porte déjà (exercice repris d'une ancienne
  * séance) l'emporte sur les réglages ; `doubled` vient de l'historique quand il le connaît.
  */
@@ -86,12 +79,9 @@ export function seedExercise(
   doubled?: boolean,
 ): { exercise: ExerciseRef; doubled: boolean; firstSet: Partial<WorkoutSet> } {
   const seeded: ExerciseRef = { ...exercise };
-  seeded.weightStep ??= defaults.weightStep;
   if (seeded.restSec === undefined && defaults.restSec) seeded.restSec = defaults.restSec;
   if (seeded.unilateral === undefined && defaults.unilateral) seeded.unilateral = true;
-  for (const key of ["weightStep", "restSec"] as const) {
-    if (seeded[key] === undefined) delete seeded[key];
-  }
+  if (seeded.restSec === undefined) delete seeded.restSec;
   const isDoubled = doubled ?? defaults.doubled;
   return {
     exercise: seeded,
@@ -105,14 +95,6 @@ export function seedExercise(
   };
 }
 
-const effectiveStep = (defaults: ExerciseDefaults) =>
-  defaults.weightStep ?? DEFAULT_WEIGHT_STEP[defaults.unit];
-
-/** Le pas par défaut de l'unité n'est jamais écrit : il suit le réglage futur de l'application. */
-export function normalizeWeightStep(unit: WeightUnit, step: number): number | undefined {
-  return step === DEFAULT_WEIGHT_STEP[unit] ? undefined : step;
-}
-
 /**
  * Ce que `edited` change par rapport au global : seules les différences deviennent propres à
  * l'exercice, le reste suit le global (qui peut changer ensuite). La pause « aucune » face à un
@@ -120,12 +102,7 @@ export function normalizeWeightStep(unit: WeightUnit, step: number): number | un
  */
 export function overrideFrom(edited: ExerciseDefaults, global: ExerciseDefaults): DefaultsOverride {
   const override: DefaultsOverride = {};
-  if (edited.unit !== global.unit) {
-    override.unit = edited.unit;
-    if (edited.weightStep !== undefined) override.weightStep = edited.weightStep;
-  } else if (effectiveStep(edited) !== effectiveStep(global)) {
-    override.weightStep = edited.weightStep ?? DEFAULT_WEIGHT_STEP[edited.unit];
-  }
+  if (edited.unit !== global.unit) override.unit = edited.unit;
   if ((edited.restSec ?? 0) !== (global.restSec ?? 0)) override.restSec = edited.restSec ?? 0;
   if (edited.reps !== global.reps) override.reps = edited.reps;
   if (edited.weight !== global.weight) override.weight = edited.weight;
@@ -136,11 +113,8 @@ export function overrideFrom(edited: ExerciseDefaults, global: ExerciseDefaults)
 
 // --- Lecture défensive ------------------------------------------------------------------------
 
-const positive = z.number().positive();
-
 const overrideSchema = z.object({
   unit: z.enum(["kg", "lb"]).optional().catch(undefined),
-  weightStep: positive.optional().catch(undefined),
   restSec: z.number().int().min(0).optional().catch(undefined),
   reps: z.number().int().positive().optional().catch(undefined),
   weight: z.number().min(0).optional().catch(undefined),

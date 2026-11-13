@@ -92,6 +92,17 @@ describe("exportBackup / parseBackup", () => {
     expect(result.ok && JSON.parse(JSON.stringify(result.workout))).toEqual(raw);
   });
 
+  it("lit une sauvegarde d'avant la suppression du pas du poids : le champ est ignoré (ADR 0046)", () => {
+    const raw = JSON.parse(JSON.stringify(sampleWorkout()));
+    raw.items[0].exercise.weightStep = 1.25;
+    // Une valeur que l'ancien schéma refusait ne bloque plus l'import : plus rien ne la lit.
+    raw.items[2].exercise.weightStep = 0;
+    const result = parseBackup(backupOf([raw]));
+    expect(result).toMatchObject({ ok: true });
+    // Gardé tel quel, comme tout champ inconnu : un appareil pas encore à jour le relit.
+    expect(result.ok && JSON.parse(JSON.stringify(result.workouts[0]))).toEqual(raw);
+  });
+
   it("conserve les variantes de série (libellé, poulie, enchaînement sans pause)", () => {
     const base = sampleWorkout();
     const first = base.items[0];

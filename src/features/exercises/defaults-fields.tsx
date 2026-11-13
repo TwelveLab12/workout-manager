@@ -2,11 +2,10 @@
 
 import { useId } from "react";
 import { NumberField } from "@/components/number-field";
-import { normalizeWeightStep, type ExerciseDefaults } from "@/domain/exercise-library";
+import type { ExerciseDefaults } from "@/domain/exercise-library";
 import { SET_REST_PRESETS } from "@/domain/set-rest";
-import { DEFAULT_WEIGHT_STEP, WEIGHT_STEPS } from "@/domain/weight-step";
 import type { WeightUnit } from "@/domain/workout";
-import { formatClock, formatNumber } from "@/lib/format";
+import { formatClock } from "@/lib/format";
 import { Chip } from "../workout/chip";
 
 interface DefaultsFieldsProps {
@@ -20,12 +19,10 @@ const UNITS: WeightUnit[] = ["kg", "lb"];
 
 /**
  * Les réglages par défaut d'un exercice : les mêmes champs pour le réglage global et pour un
- * exercice (qui affiche alors les valeurs résolues). Un pas par défaut de l'unité n'est pas écrit.
+ * exercice (qui affiche alors les valeurs résolues).
  */
 export function DefaultsFields({ value, onChange, onInvalidChange }: DefaultsFieldsProps) {
   const group = useId();
-  const step = value.weightStep ?? DEFAULT_WEIGHT_STEP[value.unit];
-  const steps = [...new Set([...WEIGHT_STEPS[value.unit], step])].sort((a, b) => a - b);
   const rest = value.restSec ?? 0;
   const restOptions = [...new Set([...SET_REST_PRESETS, ...(rest > 0 ? [rest] : [])])].sort(
     (a, b) => a - b,
@@ -44,33 +41,9 @@ export function DefaultsFields({ value, onChange, onInvalidChange }: DefaultsFie
               name={`${group}-unit`}
               value={unit}
               checked={value.unit === unit}
-              onChange={() => {
-                // Le pas suit l'unité : celui de l'ancienne n'a pas de sens dans la nouvelle.
-                const { weightStep: _step, ...others } = value;
-                onChange({ ...others, unit });
-              }}
+              onChange={() => set({ unit })}
             >
               {unit}
-            </Chip>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">Pas du poids ({value.unit})</legend>
-        <div className="flex flex-wrap gap-2">
-          {steps.map((option) => (
-            <Chip
-              key={option}
-              name={`${group}-step`}
-              value={String(option)}
-              checked={step === option}
-              onChange={() => {
-                const next = normalizeWeightStep(value.unit, option);
-                const { weightStep: _step, ...others } = value;
-                onChange(next === undefined ? others : { ...others, weightStep: next });
-              }}
-            >
-              {formatNumber(option)}
             </Chip>
           ))}
         </div>

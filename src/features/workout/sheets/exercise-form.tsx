@@ -10,9 +10,8 @@ import { StickyFooter } from "./sticky-footer";
 import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_EQUIPMENT, equipmentOptionsFor } from "@/domain/equipment";
 import { SET_REST_PRESETS } from "@/domain/set-rest";
-import { WEIGHT_STEPS, weightStepOf } from "@/domain/weight-step";
-import type { ExerciseRef, WeightUnit } from "@/domain/workout";
-import { formatClock, formatNumber } from "@/lib/format";
+import type { ExerciseRef } from "@/domain/workout";
+import { formatClock } from "@/lib/format";
 import { CableField } from "../cable-field";
 import { Chip } from "../chip";
 
@@ -20,8 +19,6 @@ interface ExerciseFormProps {
   title: string;
   submitLabel: string;
   initial: ExerciseRef;
-  /** Unité des séries de l'exercice, qui détermine les pas de poids proposés. */
-  unit?: WeightUnit;
   /** Matériel de l'utilisateur, à proposer (ADR 0033) ; absent = tout le matériel d'origine. */
   equipment?: readonly string[];
   /** L'exercice charge 2 éléments (haltères, poulies) : poids noté par élément, total affiché. */
@@ -36,7 +33,6 @@ export function ExerciseForm({
   title,
   submitLabel,
   initial,
-  unit = "kg",
   equipment: equipmentChoices = DEFAULT_EQUIPMENT,
   doubled: initialDoubled,
   onSubmit,
@@ -45,7 +41,6 @@ export function ExerciseForm({
   const [name, setName] = useState(initial.name);
   const [equipment, setEquipment] = useState(initial.equipment ?? "");
   const [description, setDescription] = useState(initial.description ?? "");
-  const [weightStep, setWeightStep] = useState(weightStepOf(initial, unit));
   const [restSec, setRestSec] = useState(initial.restSec);
   const [unilateral, setUnilateral] = useState(initial.unilateral ?? false);
   const [doubled, setDoubled] = useState(initialDoubled ?? false);
@@ -61,7 +56,6 @@ export function ExerciseForm({
       Boolean(initial.unilateral) ||
       initial.restSec !== undefined ||
       Boolean(initial.description) ||
-      initial.weightStep !== undefined ||
       initial.cablePositions !== undefined,
   );
   const nameInput = useRef<HTMLInputElement>(null);
@@ -107,8 +101,6 @@ export function ExerciseForm({
         restSec,
         unilateral: unilateral || undefined,
         ...(isCable && cablePosition !== undefined ? { cablePositions: [cablePosition] } : {}),
-        // Le pas par défaut n'est pas écrit : l'exercice garde ainsi le réglage global futur.
-        weightStep: weightStep === weightStepOf({ name: "" }, unit) ? undefined : weightStep,
       },
       { doubled },
     );
@@ -193,24 +185,6 @@ export function ExerciseForm({
                 </span>
               </span>
             </label>
-            <fieldset className="flex flex-col gap-1.5">
-              <legend className="mb-1.5 text-sm font-medium">Pas du poids ({unit})</legend>
-              <div className="flex flex-wrap gap-2">
-                {[...new Set([...WEIGHT_STEPS[unit], weightStepOf(initial, unit)])]
-                  .sort((a, b) => a - b)
-                  .map((step) => (
-                    <Chip
-                      key={step}
-                      name="weight-step"
-                      value={String(step)}
-                      checked={weightStep === step}
-                      onChange={() => setWeightStep(step)}
-                    >
-                      {formatNumber(step)}
-                    </Chip>
-                  ))}
-              </div>
-            </fieldset>
             {equipment === "Poulie" && (
               <CableField
                 label={
