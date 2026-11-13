@@ -124,7 +124,11 @@ export function ExerciseForm({
             autoComplete="off"
             aria-invalid={error ? true : undefined}
             aria-describedby="exercise-name-error"
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value);
+              // Le message ne survit pas à la correction : il s'efface dès la saisie.
+              setError("");
+            }}
             className="border-input h-12 text-base md:text-base"
           />
           <p

@@ -811,6 +811,9 @@ describe("exercices et pauses", () => {
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     expect(await screen.findByText("Donne un nom à l'exercice.")).toBeInTheDocument();
     await user.type(name, "Squat");
+    // Corrigé, le nom n'est plus signalé.
+    expect(screen.queryByText("Donne un nom à l'exercice.")).not.toBeInTheDocument();
+    expect(name).not.toHaveAttribute("aria-invalid", "true");
     await user.click(screen.getByRole("radio", { name: "Poulie" }));
     const cable = screen.getByRole("textbox", { name: /Position de la poulie/ });
     await user.type(cable, "0");
