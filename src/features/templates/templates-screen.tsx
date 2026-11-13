@@ -12,6 +12,7 @@ import { toLocalDate } from "@/lib/format";
 import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
 import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
 import { TemplateExercises } from "./template-exercises";
+import { templateName } from "./template-name";
 import { templateExercises, templateSummary } from "./template-preview";
 
 type Loaded =
@@ -23,8 +24,6 @@ export function templateEntries(workouts: readonly Workout[]): Workout[] {
     .filter((workout) => workout.template)
     .sort((a, b) => (a.name ?? "￿").localeCompare(b.name ?? "￿", "fr"));
 }
-
-const nameOf = (template: Workout) => template.name || "Routine sans nom";
 
 export function TemplatesScreen({
   repository = getWorkoutRepository(),
@@ -86,7 +85,7 @@ export function TemplatesScreen({
     try {
       await repository.delete(template.id, new Date().toISOString());
       setConfirming(null);
-      setMessage(`Routine « ${nameOf(template)} » supprimée.`);
+      setMessage(`Routine « ${templateName(template)} » supprimée.`);
       setReload((n) => n + 1);
       // Le bouton qui avait le focus disparaît avec le modèle : le titre le reprend.
       heading.current?.focus();
@@ -136,16 +135,16 @@ export function TemplatesScreen({
                 >
                   <div className="flex flex-col">
                     <h2 className="font-heading text-xl font-bold break-words">
-                      {nameOf(template)}
+                      {templateName(template)}
                     </h2>
                     <p className="text-muted-foreground text-sm">{templateSummary(template)}</p>
                   </div>
                   <TemplateExercises
-                    name={nameOf(template)}
+                    name={templateName(template)}
                     exercises={templateExercises(template)}
                   />
                   {confirming === template.id ? (
-                    <div role="group" aria-label={`Supprimer ${nameOf(template)}`}>
+                    <div role="group" aria-label={`Supprimer ${templateName(template)}`}>
                       <p className="mb-2 text-sm font-semibold">
                         Supprimer cette routine ? Les séances déjà créées avec elle ne changent pas.
                       </p>
@@ -175,14 +174,14 @@ export function TemplatesScreen({
                       <button
                         type="button"
                         onClick={() => start(template)}
-                        aria-label={`Démarrer une séance depuis ${nameOf(template)}`}
+                        aria-label={`Démarrer une séance depuis ${templateName(template)}`}
                         className="bg-primary text-primary-foreground inline-flex min-h-12 min-w-0 items-center justify-center rounded-xl px-2 font-semibold"
                       >
                         <span aria-hidden="true">Démarrer</span>
                       </button>
                       <Link
                         href={`/?seance=${template.id}`}
-                        aria-label={`Modifier ${nameOf(template)}`}
+                        aria-label={`Modifier ${templateName(template)}`}
                         className={`${button} min-w-0 px-2`}
                       >
                         <span aria-hidden="true">Modifier</span>
@@ -194,7 +193,7 @@ export function TemplatesScreen({
                           nextFocus.current = `cancel:${template.id}`;
                           setConfirming(template.id);
                         }}
-                        aria-label={`Supprimer ${nameOf(template)}`}
+                        aria-label={`Supprimer ${templateName(template)}`}
                         className="text-destructive border-border bg-card hover:bg-secondary inline-flex min-h-12 min-w-0 items-center justify-center rounded-xl border px-2 font-semibold"
                       >
                         <span aria-hidden="true">Supprimer</span>

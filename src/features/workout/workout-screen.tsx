@@ -55,6 +55,7 @@ import { usePreferences } from "@/features/preferences/use-preferences";
 import { LoadState } from "@/components/load-state";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { PageHeader } from "@/features/navigation/page-header";
+import { templatePageTitle, UNNAMED_TEMPLATE } from "@/features/templates/template-name";
 import { BottomBar, ReorderBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
 import { firstUnvalidatedSet, flattenSets, FullscreenSession } from "./fullscreen-session";
@@ -219,7 +220,7 @@ function WorkoutSession({
   // Une séance passée ou un modèle a son propre titre de page (RGAA 8.6) ; la séance du jour garde
   // celui du site.
   const pageTitle = readyWorkout?.template
-    ? `Routine : ${readyWorkout.name || "sans nom"} | Workout Manager`
+    ? `${templatePageTitle(readyWorkout)} | Workout Manager`
     : workoutId && readyDate
       ? `Séance du ${formatLongDate(readyDate)} | Workout Manager`
       : null;
@@ -232,8 +233,9 @@ function WorkoutSession({
     };
   }, [pageTitle]);
 
+  // Titre d'une routine sans nom : le libellé de sa carte (WCAG 3.2.4), repris en indice au renommage.
   const defaultTitle = readyWorkout?.template
-    ? "Routine"
+    ? UNNAMED_TEMPLATE
     : workoutId
       ? "Séance passée"
       : "Séance du jour";
