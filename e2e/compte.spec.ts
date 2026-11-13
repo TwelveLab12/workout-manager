@@ -20,9 +20,9 @@ test("le compte est facultatif : la séance marche sans, et la page du compte l'
   await expect(page.getByRole("banner").getByRole("link", { name: /synchro/i })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Menu de l'application" }).click();
-  await page.getByRole("link", { name: "Compte" }).click();
+  await page.getByRole("link", { name: "Réglages" }).click();
 
-  await expect(page.getByRole("heading", { level: 1, name: "Compte" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Réglages" })).toBeVisible();
   await expect(
     page.getByRole("heading", { level: 2, name: "Synchronisation indisponible" }),
   ).toBeVisible();

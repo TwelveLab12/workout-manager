@@ -73,7 +73,8 @@ Dans le tableau de bord : **Authentication › URL Configuration**.
 | **Site URL**      | `https://workout.brunoschvartz.dev`                                                          |
 | **Redirect URLs** | `https://workout.brunoschvartz.dev/**` et, pour le développement, `http://localhost:3000/**` |
 
-Le lien reçu ramène sur `/compte`. Si l'adresse d'origine n'est pas dans **Redirect URLs**, Supabase ne
+Le lien reçu ramène sur `/reglages` (anciennement `/compte`, qui y redirige : un lien envoyé avant le
+changement marche encore, ADR [0042](adr/0042-page-reglages.md)). Si l'adresse d'origine n'est pas dans **Redirect URLs**, Supabase ne
 refuse pas : il se rabat sur la **Site URL**. Un lien qui ouvre `localhost:3000` (ou un autre domaine
 que celui attendu) veut donc dire « Redirect URLs » incomplète ou Site URL mal réglée.
 
@@ -139,9 +140,9 @@ en cas de fuite, la révoquer dans Resend et coller la nouvelle dans Supabase.
 Authentication › Rate Limits permet de la relever ; le plan gratuit de Resend borne de toute façon
 l'envoi (vérifier le quota actuel sur la page tarifs de Resend).
 
-**4. Vérifier** : demander un lien depuis `/compte` avec sa propre adresse (pas un alias `+1`). S'il
+**4. Vérifier** : demander un lien depuis `/reglages` avec sa propre adresse (pas un alias `+1`). S'il
 n'arrive pas, lire Resend › Logs (le message est-il parti ?) puis Supabase › Authentication › Audit Logs
-(l'envoi a-t-il été tenté ?). Un lien reçu doit ouvrir `https://workout.brunoschvartz.dev/compte` et
+(l'envoi a-t-il été tenté ?). Un lien reçu doit ouvrir `https://workout.brunoschvartz.dev/reglages` et
 connecter, sans passer par une adresse de suivi.
 
 ### Remise en boîte de réception
@@ -291,7 +292,7 @@ magiques ne partent pas : ils arrivent dans la boîte mail locale. La connexion 
 réels (Resend) ne se testent qu'en production.
 
 Sans ces deux variables, l'application reste entièrement locale : le client Supabase vaut `null`, la
-page `/compte` explique que la synchronisation est indisponible et aucune synchro n'est tentée, sans
+page `/reglages` explique que la synchronisation est indisponible et aucune synchro n'est tentée, sans
 erreur. Une seule des deux, ou une URL invalide, arrête le démarrage.
 
 ### Tests e2e
@@ -344,7 +345,7 @@ L'application n'envoie jamais le mot de passe ailleurs qu'à Supabase, et ne le 
 
 ### Mot de passe oublié
 
-Le lien de réinitialisation ramène sur `/compte` (adresse déjà autorisée dans **Redirect URLs**, voir plus
+Le lien de réinitialisation ramène sur `/reglages` (adresse déjà autorisée dans **Redirect URLs**, voir plus
 haut) et ouvre une session : la page propose alors de choisir un nouveau mot de passe (ADR
 [0019](adr/0019-mot-de-passe-oublie.md)). Sa durée de validité est celle de **Email OTP expiration**
 (Authentication › Providers › Email) : 3600 s par défaut, 1800 s est raisonnable.
@@ -409,7 +410,7 @@ de bord Supabase. Un compte Google personnel suffit.
    client. Laisser « Skip nonce checks » et « Allow users without an email » désactivés.
 4. **Supabase** (Authentication › URL Configuration) : la Site URL est l'adresse de production ; les
    Redirect URLs sont celle de production avec `/**`, `http://localhost:3000/**` et les previews Vercel
-   (`https://*-<équipe>.vercel.app/**`). L'app demande le retour sur `/compte`.
+   (`https://*-<équipe>.vercel.app/**`). L'app demande le retour sur `/reglages`.
 
 ### Réconciliation des comptes par e-mail
 
@@ -430,7 +431,7 @@ n'est pas utilisé.
    lien magique pour la même adresse. Attendu : toujours un seul utilisateur.
 3. **Mot de passe** : un compte créé avec Google n'a pas de mot de passe ; la page Compte propose d'en définir
    un, après quoi les deux façons de se connecter marchent.
-4. **Échec** : refuser l'accès sur l'écran de Google (ou annuler) : on revient sur `/compte`, déconnecté, avec
+4. **Échec** : refuser l'accès sur l'écran de Google (ou annuler) : on revient sur `/reglages`, déconnecté, avec
    « La connexion avec Google n'a pas abouti ».
 5. **Application installée (PWA) sur téléphone** : vérifier que le retour de Google ramène bien dans
    l'application, ou dans un onglet du navigateur, et que la session y est ouverte dans les deux cas.

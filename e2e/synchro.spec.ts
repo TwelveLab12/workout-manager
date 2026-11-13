@@ -31,8 +31,8 @@ async function createUser() {
 
 async function openAccount(page: Page) {
   await page.getByRole("button", { name: "Menu de l'application" }).click();
-  await page.getByRole("link", { name: "Compte" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Compte" })).toBeVisible();
+  await page.getByRole("link", { name: "Réglages" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Réglages" })).toBeVisible();
 }
 
 async function signIn(page: Page, user: { email: string; password: string }) {
@@ -66,7 +66,7 @@ test(
     // Second appareil, vierge : la connexion rapatrie la séance.
     const second = await browser.newContext();
     const pageB = await second.newPage();
-    await pageB.goto("/compte");
+    await pageB.goto("/reglages");
     await freezeTransitions(pageB);
     await signIn(pageB, user);
     await expectSynced(pageB);

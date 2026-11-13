@@ -67,7 +67,7 @@ test("on passe d'une page à l'autre en deux appuis, avec le même nom dans le m
   page,
 }) => {
   await page.goto("/exercices");
-  for (const name of ["Historique", "Modèles", "Compte", "Exercices", "Séance du jour"]) {
+  for (const name of ["Historique", "Modèles", "Réglages", "Exercices", "Séance du jour"]) {
     await menuButton(page).click();
     const link = page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", {
       name,
@@ -87,20 +87,40 @@ test("on passe d'une page à l'autre en deux appuis, avec le même nom dans le m
   }
 });
 
-test("« Sauvegarde » du menu mène au titre de la section, focalisé, depuis une autre page puis depuis le Compte", async ({
+test("le sommaire des Réglages mène au titre de la section, focalisé, et le menu marque la page", async ({
   page,
 }) => {
+  const summary = page.getByRole("navigation", { name: "Sections de la page" });
   const title = page.getByRole("heading", { level: 2, name: "Sauvegarde" });
   await page.goto("/historique");
   await menuButton(page).click();
-  await page.getByRole("link", { name: "Sauvegarde" }).click();
-  await expect(page).toHaveURL(/\/compte#sauvegarde-titre/);
+  await page.getByRole("link", { name: "Réglages", exact: true }).click();
+  await summary.getByRole("link", { name: "Sauvegarde" }).click();
+  await expect(page).toHaveURL(/\/reglages#sauvegarde-titre$/);
   await expect(title).toBeFocused();
   await expect(title).toBeInViewport();
 
-  // Déjà sur la page : le focus reprend le titre, et non le corps du document.
+  // L'ancre déjà dans l'adresse : le focus reprend le titre, et non le corps du document.
   await page.evaluate(() => window.scrollTo(0, 0));
-  await menuButton(page).click();
-  await page.getByRole("link", { name: "Sauvegarde" }).click();
+  await page.getByRole("heading", { level: 1, name: "Réglages" }).click();
+  await summary.getByRole("link", { name: "Sauvegarde" }).click();
   await expect(title).toBeFocused();
+
+  // Arrivé sur une section, le menu marque toujours la page, seule (#160).
+  await menuButton(page).click();
+  const nav = page.getByRole("navigation", { name: "Navigation principale" });
+  await expect(nav.getByRole("link", { name: "Réglages", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+});
+
+test("l'ancienne adresse du Compte mène aux Réglages, ancre comprise (favoris, liens déjà envoyés)", async ({
+  page,
+}) => {
+  await page.goto("/compte#sauvegarde-titre");
+  await expect(page).toHaveURL(/\/reglages#sauvegarde-titre$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Réglages" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Sauvegarde" })).toBeFocused();
 });

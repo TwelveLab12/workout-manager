@@ -572,7 +572,7 @@ test("en quittant le plein écran, la page défile jusqu'à la première série 
       },
     ],
   };
-  await page.goto("/compte#sauvegarde-titre");
+  await page.goto("/reglages#sauvegarde-titre");
   await page.locator('input[type="file"]').setInputFiles({
     name: "longue-seance.json",
     mimeType: "application/json",
@@ -602,8 +602,8 @@ test("exporte les séances puis les importe dans un autre navigateur", async ({
   await addExercise(page, "Squat", "Barre");
   await page.getByRole("button", { name: "Valider la série 1 de Squat" }).click();
   await waitForValidatedSetStored(page);
-  // La sauvegarde est dans la page Compte (et dans le menu), plus dans l'historique.
-  await page.goto("/compte#sauvegarde-titre");
+  // La sauvegarde est dans la page Réglages, plus dans l'historique.
+  await page.goto("/reglages#sauvegarde-titre");
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -620,7 +620,7 @@ test("exporte les séances puis les importe dans un autre navigateur", async ({
   const other = await (await browser.newContext()).newPage();
   await other.goto("/historique");
   await expect(other.getByText(/Aucune séance enregistrée/)).toBeVisible();
-  await other.goto("/compte#sauvegarde-titre");
+  await other.goto("/reglages#sauvegarde-titre");
   await other.locator('input[type="file"]').setInputFiles(file);
   await expect(other.getByRole("status").filter({ hasText: "1 ajoutée" })).toBeVisible();
   await other.goto("/historique");
@@ -638,7 +638,7 @@ test("exporte les séances puis les importe dans un autre navigateur", async ({
   );
 
   // Rejouer le même fichier ne change rien ; un fichier invalide est refusé sans rien écrire.
-  await other.goto("/compte#sauvegarde-titre");
+  await other.goto("/reglages#sauvegarde-titre");
   await other.locator('input[type="file"]').setInputFiles(file);
   await expect(other.getByRole("status").filter({ hasText: "0 ajoutée" })).toBeVisible();
   await other.locator('input[type="file"]').setInputFiles({

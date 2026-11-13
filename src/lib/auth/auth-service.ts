@@ -70,7 +70,7 @@ export interface AuthService {
   /** Envoie par e-mail un lien de connexion ; crée le compte au premier usage. */
   signInWithEmail(email: string): Promise<void>;
   /**
-   * Connexion avec Google : redirige le navigateur vers Google, qui ramène sur la page du compte avec
+   * Connexion avec Google : redirige le navigateur vers Google, qui ramène sur la page des réglages avec
    * une session. Une adresse e-mail déjà connue (lien magique, mot de passe) retrouve le même compte :
    * le fournisseur relie les identités sur une adresse **vérifiée** (ADR 0029). Ne rend la main qu'en
    * cas d'échec avant la redirection.

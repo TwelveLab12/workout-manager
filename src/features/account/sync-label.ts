@@ -5,7 +5,7 @@ export type SyncTone = "ok" | "busy" | "warn" | "error";
 export interface SyncLabel {
   /** Pour l'en-tête de la séance, où la place manque. */
   short: string;
-  /** Pour la page du compte. */
+  /** Pour la page des réglages, section du compte. */
   long: string;
   tone: SyncTone;
   /** Pictogramme décoratif : l'état se lit toujours dans le texte, jamais à la couleur seule. */

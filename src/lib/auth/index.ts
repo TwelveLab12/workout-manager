@@ -11,7 +11,7 @@ export function getAuthService(): AuthService | null {
   if (instance !== undefined) return instance;
   const client = getSupabaseClient();
   instance = client
-    ? new SupabaseAuthService(client, () => `${window.location.origin}/compte`)
+    ? new SupabaseAuthService(client, () => `${window.location.origin}/reglages`)
     : null;
   return instance;
 }

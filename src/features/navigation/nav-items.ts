@@ -1,10 +1,9 @@
 import {
   ClipboardList,
   Dumbbell,
-  HardDriveDownload,
   History,
   ListChecks,
-  UserRound,
+  Settings,
   type LucideIcon,
 } from "lucide-react";
 
@@ -21,15 +20,11 @@ export const NAV_ITEMS = {
   history: { href: "/historique", label: "Historique", icon: History },
   templates: { href: "/modeles", label: "Modèles", icon: ClipboardList },
   exercises: { href: "/exercices", label: "Exercices", icon: ListChecks },
-  account: { href: "/compte", label: "Compte", icon: UserRound },
+  settings: { href: "/reglages", label: "Réglages", icon: Settings },
 } as const satisfies Record<string, NavItem>;
 
-/** Les destinations du menu, la sauvegarde étant une section de la page Compte et non une page. */
-export const MENU_LINKS: readonly NavItem[] = [
-  NAV_ITEMS.session,
-  NAV_ITEMS.history,
-  NAV_ITEMS.templates,
-  NAV_ITEMS.exercises,
-  NAV_ITEMS.account,
-  { href: "/compte#sauvegarde-titre", label: "Sauvegarde", icon: HardDriveDownload },
-];
+/**
+ * Les destinations du menu : une entrée par page, jamais une section d'une page (ADR 0042). Une
+ * section n'a pas d'état actif juste ; elle s'atteint par le sommaire de sa page.
+ */
+export const MENU_LINKS: readonly NavItem[] = Object.values(NAV_ITEMS);
