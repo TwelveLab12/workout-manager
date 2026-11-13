@@ -743,7 +743,7 @@ function WorkoutSession({
         return (
           <ExerciseForm
             title={sheet.variantOf ? "Ajouter avec d'autres réglages" : "Nouvel exercice"}
-            submitLabel="Ajouter à la séance"
+            submitLabel={isTemplate ? "Ajouter à la routine" : "Ajouter à la séance"}
             initial={sheet.initial}
             equipment={equipment}
             unit={sheet.firstSet?.unit}

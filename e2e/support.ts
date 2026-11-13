@@ -36,7 +36,8 @@ export async function addExercise(page: Page, name: string, equipment?: string) 
   await dialog.getByLabel("Nom de l'exercice").fill(name);
   await dialog.getByRole("button", { name: `+ Créer « ${name} »` }).click();
   if (equipment) await dialog.getByRole("radio", { name: equipment }).check();
-  await dialog.getByRole("button", { name: "Ajouter à la séance" }).click();
+  // « Ajouter à la séance », ou « Ajouter à la routine » dans une routine.
+  await dialog.getByRole("button", { name: /^Ajouter à la (séance|routine)$/ }).click();
   await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
   await expect(dialog).toBeHidden();
 }

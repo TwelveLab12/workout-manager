@@ -1322,7 +1322,8 @@ describe("routines", () => {
     const dialog = await sheet();
     await user.type(within(dialog).getByLabelText("Nom de l'exercice"), "Squat");
     await user.click(within(dialog).getByRole("button", { name: /Créer « Squat »/ }));
-    await user.click(await screen.findByRole("button", { name: "Ajouter à la séance" }));
+    // Dans une routine, le bouton nomme la routine, pas la séance.
+    await user.click(await screen.findByRole("button", { name: "Ajouter à la routine" }));
     await waitFor(async () =>
       expect(await repository.get(id)).toMatchObject({ name: "Routine 2", template: true }),
     );
