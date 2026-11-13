@@ -191,17 +191,17 @@ describe("WorkoutScreen (accessibilité)", () => {
     expect(screen.getByRole("button", { name: "Terminer la réorganisation" })).toBeInTheDocument();
   });
 
-  it("enregistrer comme modèle : formulaire puis résultat sans violation, focus sur l'annonce", async () => {
+  it("enregistrer comme routine : formulaire puis résultat sans violation, focus sur l'annonce", async () => {
     const { user } = await renderLoaded();
     await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
-    await user.click(await screen.findByRole("button", { name: /Enregistrer comme modèle/ }));
+    await user.click(await screen.findByRole("button", { name: /Enregistrer comme routine/ }));
     const dialog = await screen.findByRole("dialog");
     expect(await a11yViolations(dialog)).toEqual([]);
-    expect(within(dialog).getByLabelText(/Nom du modèle/)).toHaveFocus();
-    await user.type(within(dialog).getByLabelText(/Nom du modèle/), "Jambes A");
+    expect(within(dialog).getByLabelText(/Nom de la routine/)).toHaveFocus();
+    await user.type(within(dialog).getByLabelText(/Nom de la routine/), "Jambes A");
     await user.keyboard("{Enter}");
     const status = await within(dialog).findByRole("status");
-    expect(status).toHaveTextContent("« Jambes A » est enregistré.");
+    expect(status).toHaveTextContent("La routine « Jambes A » est enregistrée.");
     await waitFor(() => expect(status).toHaveFocus());
     expect(await a11yViolations(dialog)).toEqual([]);
   });

@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LoadState } from "@/components/load-state";
 import { createWorkoutFromTemplate } from "@/domain/operations";
-import { countItemsSets } from "@/domain/set-count";
 import type { Workout } from "@/domain/workout";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { PageHeader } from "@/features/navigation/page-header";
 import { toLocalDate } from "@/lib/format";
 import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
 import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
+import { TemplateExercises } from "./template-exercises";
+import { templateExercises, templateSummary } from "./template-preview";
 
 type Loaded =
   { status: "loading" } | { status: "error" } | { status: "ready"; templates: Workout[] };
@@ -23,14 +24,7 @@ export function templateEntries(workouts: readonly Workout[]): Workout[] {
     .sort((a, b) => (a.name ?? "￿").localeCompare(b.name ?? "￿", "fr"));
 }
 
-function summary(template: Workout): string {
-  const exercises = template.items.filter((item) => item.type === "exercise").length;
-  const sets = countItemsSets(template.items);
-  const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
-  return `${plural(exercises, "exercice")} · ${plural(sets, "série")}`;
-}
-
-const nameOf = (template: Workout) => template.name || "Modèle sans nom";
+const nameOf = (template: Workout) => template.name || "Routine sans nom";
 
 export function TemplatesScreen({
   repository = getWorkoutRepository(),
@@ -92,7 +86,7 @@ export function TemplatesScreen({
     try {
       await repository.delete(template.id, new Date().toISOString());
       setConfirming(null);
-      setMessage(`Modèle « ${nameOf(template)} » supprimé.`);
+      setMessage(`Routine « ${nameOf(template)} » supprimée.`);
       setReload((n) => n + 1);
       // Le bouton qui avait le focus disparaît avec le modèle : le titre le reprend.
       heading.current?.focus();
@@ -119,7 +113,7 @@ export function TemplatesScreen({
         {loaded.status !== "ready" && (
           <LoadState
             status={loaded.status}
-            error="Les modèles n'ont pas pu être lus sur cet appareil."
+            error="Les routines n'ont pas pu être lues sur cet appareil."
             // Le bouton reste monté pendant la relecture : le focus ne se perd pas (WCAG 2.4.3).
             onRetry={() => setReload((n) => n + 1)}
           />
@@ -127,8 +121,8 @@ export function TemplatesScreen({
         {loaded.status === "ready" &&
           (loaded.templates.length === 0 ? (
             <p className="text-muted-foreground">
-              Aucun modèle pour le moment. Ouvre le menu d&apos;une séance et choisis « Enregistrer
-              comme modèle » pour en créer un.{" "}
+              Aucune routine pour le moment. Ouvre le menu d&apos;une séance et choisis «
+              Enregistrer comme routine » pour en créer une.{" "}
               <Link href={NAV_ITEMS.session.href} className="text-primary font-semibold underline">
                 Aller à la séance du jour
               </Link>
@@ -144,12 +138,16 @@ export function TemplatesScreen({
                     <h2 className="font-heading text-xl font-bold break-words">
                       {nameOf(template)}
                     </h2>
-                    <p className="text-muted-foreground text-sm">{summary(template)}</p>
+                    <p className="text-muted-foreground text-sm">{templateSummary(template)}</p>
                   </div>
+                  <TemplateExercises
+                    name={nameOf(template)}
+                    exercises={templateExercises(template)}
+                  />
                   {confirming === template.id ? (
                     <div role="group" aria-label={`Supprimer ${nameOf(template)}`}>
                       <p className="mb-2 text-sm font-semibold">
-                        Supprimer ce modèle ? Les séances déjà créées avec lui ne changent pas.
+                        Supprimer cette routine ? Les séances déjà créées avec elle ne changent pas.
                       </p>
                       <div className="grid grid-cols-2 gap-2">
                         <button

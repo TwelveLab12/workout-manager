@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { SheetClose, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { StickyFooter } from "./sticky-footer";
 
@@ -36,18 +37,20 @@ export function TemplateForm({ defaultName, savedName, failed, onSubmit }: Templ
       <div className="flex flex-col gap-4">
         <SheetHeader>
           <SheetTitle className="font-heading text-xl font-bold tracking-wide uppercase">
-            Modèle enregistré
+            Routine enregistrée
           </SheetTitle>
         </SheetHeader>
         <div className="flex flex-col gap-3 px-4">
           <p ref={result} tabIndex={-1} role="status" className="font-semibold outline-none">
-            {savedName ? `« ${savedName} » est enregistré.` : "Le modèle est enregistré."}
+            {savedName
+              ? `La routine « ${savedName} » est enregistrée.`
+              : "La routine est enregistrée."}
           </p>
           <Link
-            href="/modeles"
+            href={NAV_ITEMS.templates.href}
             className="bg-primary text-primary-foreground inline-flex h-12 items-center justify-center rounded-xl font-semibold"
           >
-            Voir les modèles
+            Voir les routines
           </Link>
         </div>
         <StickyFooter>
@@ -69,7 +72,7 @@ export function TemplateForm({ defaultName, savedName, failed, onSubmit }: Templ
     >
       <SheetHeader>
         <SheetTitle className="font-heading text-xl font-bold tracking-wide uppercase">
-          Enregistrer comme modèle
+          Enregistrer comme routine
         </SheetTitle>
       </SheetHeader>
       <div className="flex flex-col gap-3 px-4">
@@ -79,7 +82,8 @@ export function TemplateForm({ defaultName, savedName, failed, onSubmit }: Templ
         </p>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="template-name">
-            Nom du modèle <span className="text-muted-foreground font-normal">(facultatif)</span>
+            Nom de la routine{" "}
+            <span className="text-muted-foreground font-normal">(facultatif)</span>
           </Label>
           <Input
             id="template-name"
@@ -99,7 +103,7 @@ export function TemplateForm({ defaultName, savedName, failed, onSubmit }: Templ
           role="alert"
           className="text-destructive text-sm font-semibold empty:hidden"
         >
-          {failed ? "Le modèle n'a pas pu être enregistré sur cet appareil." : ""}
+          {failed ? "La routine n'a pas pu être enregistrée sur cet appareil." : ""}
         </p>
       </div>
       <StickyFooter className="grid grid-cols-2">

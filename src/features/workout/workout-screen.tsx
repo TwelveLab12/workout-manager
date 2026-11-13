@@ -219,7 +219,7 @@ function WorkoutSession({
   // Une séance passée ou un modèle a son propre titre de page (RGAA 8.6) ; la séance du jour garde
   // celui du site.
   const pageTitle = readyWorkout?.template
-    ? `Modèle : ${readyWorkout.name || "sans nom"} | Workout Manager`
+    ? `Routine : ${readyWorkout.name || "sans nom"} | Workout Manager`
     : workoutId && readyDate
       ? `Séance du ${formatLongDate(readyDate)} | Workout Manager`
       : null;
@@ -233,7 +233,7 @@ function WorkoutSession({
   }, [pageTitle]);
 
   const defaultTitle = readyWorkout?.template
-    ? "Modèle"
+    ? "Routine"
     : workoutId
       ? "Séance passée"
       : "Séance du jour";
@@ -739,12 +739,12 @@ function WorkoutSession({
             name={workout.name ?? ""}
             date={workout.date}
             defaultName={defaultTitle}
-            title={isTemplate ? "Renommer le modèle" : undefined}
+            title={isTemplate ? "Renommer la routine" : undefined}
             showDate={!isTemplate}
             onSubmit={(info) => {
               apply(
                 (w) => updateWorkoutInfo(w, info, isoNow()),
-                isTemplate ? "Modèle modifié" : "Séance modifiée",
+                isTemplate ? "Routine modifiée" : "Séance modifiée",
               );
               setSheet(null);
             }}
@@ -785,7 +785,7 @@ function WorkoutSession({
             ? []
             : [
                 {
-                  label: "Enregistrer comme modèle",
+                  label: "Enregistrer comme routine",
                   icon: ClipboardPlus,
                   onSelect: () => {
                     setSavedTemplate(null);
@@ -885,11 +885,14 @@ function WorkoutSession({
             <p className="font-heading text-foreground text-xl font-bold">Aucun exercice</p>
             <p>
               Ajoute ton premier exercice avec « + Exercice » pour commencer
-              {isTemplate ? " le modèle" : " la séance"}.
+              {isTemplate ? " la routine" : " la séance"}.
             </p>
             {!isTemplate && (
-              <Link href="/modeles" className="text-primary font-semibold underline">
-                Partir d&apos;un modèle
+              <Link
+                href={NAV_ITEMS.templates.href}
+                className="text-primary font-semibold underline"
+              >
+                Partir d&apos;une routine
               </Link>
             )}
           </div>

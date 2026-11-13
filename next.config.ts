@@ -16,7 +16,10 @@ const nextConfig: NextConfig = {
   // favoris et les liens de connexion déjà envoyés, et reste réutilisable plus tard (une 308 serait
   // gardée en cache par les navigateurs). La requête suit la redirection, le fragment
   // (`#sauvegarde-titre`) aussi (navigateur). Liste vérifiée par `e2e/routes.ts` (REDIRECTS).
-  redirects: async () => [{ source: "/compte", destination: "/reglages", permanent: false }],
+  redirects: async () => [
+    { source: "/compte", destination: "/reglages", permanent: false },
+    { source: "/modeles", destination: "/routines", permanent: false },
+  ],
 };
 
 // Service worker hors ligne (ADR 0009) : compilé au build et servi par `src/app/serwist/[path]`.

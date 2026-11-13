@@ -67,7 +67,7 @@ test("on passe d'une page à l'autre en deux appuis, avec le même nom dans le m
   page,
 }) => {
   await page.goto("/exercices");
-  for (const name of ["Historique", "Modèles", "Réglages", "Exercices", "Séance du jour"]) {
+  for (const name of ["Historique", "Routines", "Réglages", "Exercices", "Séance du jour"]) {
     await menuButton(page).click();
     const link = page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", {
       name,
