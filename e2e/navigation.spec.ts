@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ROUTES } from "./routes";
+import { REDIRECTS, ROUTES } from "./routes";
 
 // WCAG 3.2.3 (navigation cohérente) et 3.2.4 (identification cohérente) : le menu est sur toutes
 // les pages, au même endroit, avec les mêmes libellés que les titres de page.
@@ -124,3 +124,17 @@ test("l'ancienne adresse du Compte mène aux Réglages, ancre comprise (favoris,
   await expect(page.getByRole("heading", { level: 1, name: "Réglages" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Sauvegarde" })).toBeFocused();
 });
+
+// ADR 0043 : une ancienne adresse redirige de façon temporaire, pour pouvoir la réutiliser. Une 308
+// serait gardée en cache par les navigateurs (#170). Le code se lit sans suivre la redirection.
+for (const [from, to] of Object.entries(REDIRECTS)) {
+  test(`${from} redirige vers ${to} de façon temporaire (307), paramètres compris`, async ({
+    request,
+  }) => {
+    const response = await request.get(`${from}?depuis=favori`, { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    const location = new URL(response.headers()["location"] ?? "", "http://localhost");
+    expect(location.pathname).toBe(to);
+    expect(location.searchParams.get("depuis")).toBe("favori");
+  });
+}
