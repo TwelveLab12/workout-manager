@@ -405,6 +405,10 @@ test("enregistre une séance comme routine, la démarre depuis la liste et modif
   await expect(page).toHaveURL(/\/routines$/);
   await expect(page.getByRole("heading", { level: 1, name: "Routines" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Jambes A" })).toBeVisible();
+  // La carte montre ses exercices et leurs séries, sans ouvrir la routine.
+  await expect(
+    page.getByRole("listitem").filter({ hasText: /^Squat, \d+ séries?$/ }),
+  ).toBeVisible();
 
   // La routine s'ouvre dans l'écran de séance, sans validation ; on l'y fait évoluer.
   await page.getByRole("link", { name: "Modifier Jambes A" }).click();

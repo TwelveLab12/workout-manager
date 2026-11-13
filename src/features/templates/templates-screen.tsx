@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LoadState } from "@/components/load-state";
 import { createWorkoutFromTemplate } from "@/domain/operations";
-import { countItemsSets } from "@/domain/set-count";
 import type { Workout } from "@/domain/workout";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { PageHeader } from "@/features/navigation/page-header";
 import { toLocalDate } from "@/lib/format";
 import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
 import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
+import { TemplateExercises } from "./template-exercises";
+import { templateExercises, templateSummary } from "./template-preview";
 
 type Loaded =
   { status: "loading" } | { status: "error" } | { status: "ready"; templates: Workout[] };
@@ -21,13 +22,6 @@ export function templateEntries(workouts: readonly Workout[]): Workout[] {
   return workouts
     .filter((workout) => workout.template)
     .sort((a, b) => (a.name ?? "￿").localeCompare(b.name ?? "￿", "fr"));
-}
-
-function summary(template: Workout): string {
-  const exercises = template.items.filter((item) => item.type === "exercise").length;
-  const sets = countItemsSets(template.items);
-  const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
-  return `${plural(exercises, "exercice")} · ${plural(sets, "série")}`;
 }
 
 const nameOf = (template: Workout) => template.name || "Routine sans nom";
@@ -144,8 +138,12 @@ export function TemplatesScreen({
                     <h2 className="font-heading text-xl font-bold break-words">
                       {nameOf(template)}
                     </h2>
-                    <p className="text-muted-foreground text-sm">{summary(template)}</p>
+                    <p className="text-muted-foreground text-sm">{templateSummary(template)}</p>
                   </div>
+                  <TemplateExercises
+                    name={nameOf(template)}
+                    exercises={templateExercises(template)}
+                  />
                   {confirming === template.id ? (
                     <div role="group" aria-label={`Supprimer ${nameOf(template)}`}>
                       <p className="mb-2 text-sm font-semibold">

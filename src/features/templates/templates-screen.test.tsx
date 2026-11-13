@@ -78,13 +78,19 @@ describe("TemplatesScreen", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Routines" })).toBeInTheDocument();
   });
 
-  it("liste les routines avec leur résumé, et mène à leur édition", async () => {
+  it("liste les routines avec leur résumé et leurs exercices, et mène à leur édition", async () => {
     const repository = repo();
     await repository.save(template("Haut du corps A", 2));
     const saved = (await repository.list())[0]!;
     render(<TemplatesScreen repository={repository} />);
     const heading = await screen.findByRole("heading", { level: 2, name: "Haut du corps A" });
     expect(heading.parentElement).toHaveTextContent("2 exercices · 4 séries");
+    const card = heading.closest("li")!;
+    expect(
+      within(within(card).getByRole("list"))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Exercice 0, 2 séries", "Exercice 1, 2 séries"]);
     expect(screen.getByRole("link", { name: "Modifier Haut du corps A" })).toHaveAttribute(
       "href",
       `/?seance=${saved.id}`,
