@@ -71,6 +71,7 @@ describe("NumberField", () => {
     render(<Controlled onValue={onValue} />);
     const field = screen.getByLabelText<HTMLInputElement>("Poids (kg)");
     expect(field).toHaveAttribute("inputmode", "decimal");
+    expect(field).toBeRequired();
     await user.click(field);
     expect([field.selectionStart, field.selectionEnd]).toEqual([0, 2]);
     await user.keyboard("22,5");
@@ -125,6 +126,9 @@ describe("NumberField", () => {
     );
     const field = screen.getByLabelText("Position de la poulie");
     expect(field).toHaveAttribute("inputmode", "numeric");
+    expect(field).not.toBeRequired();
+    // L'aide décrit le champ dès le focus, même rempli : on sait d'avance ce que vaut le vide.
+    expect(field).toHaveAccessibleDescription("Vide : pas de réglage");
     await user.clear(field);
     expect(onValue).toHaveBeenLastCalledWith(undefined);
     expect(field).toHaveAttribute("aria-invalid", "false");

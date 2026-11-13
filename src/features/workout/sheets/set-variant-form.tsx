@@ -9,6 +9,7 @@ import { SheetClose, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { StickyFooter } from "./sticky-footer";
 import type { ExerciseRef, WorkoutSet } from "@/domain/workout";
 import { CableField } from "../cable-field";
+import { REPS_LABEL, weightLabel } from "../set-row";
 
 export interface SetVariantValues {
   reps: number;
@@ -70,7 +71,8 @@ export function SetVariantForm({
     event.preventDefault();
     if (invalid.current.size > 0) {
       // Le message est déjà affiché sous le champ : on y ramène le focus.
-      event.currentTarget.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      const [first] = invalid.current;
+      if (first) document.getElementById(first)?.focus();
       return;
     }
     const positions = hasCable && cablePosition !== undefined ? [cablePosition] : undefined;
@@ -99,7 +101,7 @@ export function SetVariantForm({
         {adding && (
           <div className="grid grid-cols-2 items-start gap-3">
             <NumberField
-              label="Répétitions"
+              label={REPS_LABEL}
               min={0}
               integer
               value={reps}
@@ -107,7 +109,7 @@ export function SetVariantForm({
               onInvalidChange={onInvalidChange}
             />
             <NumberField
-              label={`Poids (${set.unit})`}
+              label={weightLabel(set.unit)}
               min={0}
               value={weight}
               onValue={setWeight}

@@ -677,8 +677,9 @@ describe("exercices et pauses", () => {
       screen.getAllByRole("button", { name: /Série\s*: ajouter/ })[0] as HTMLElement,
     );
     const dialog = await sheet();
-    expect(within(dialog).getByRole("textbox", { name: "Répétitions" })).toHaveValue("5");
-    await user.click(within(dialog).getByRole("textbox", { name: "Poids (kg)" }));
+    // Les mêmes libellés que la ligne de série (WCAG 3.2.4).
+    expect(within(dialog).getByRole("textbox", { name: "Reps" })).toHaveValue("5");
+    await user.click(within(dialog).getByRole("textbox", { name: "Poids kg" }));
     await user.keyboard("97,5");
     await user.type(within(dialog).getByRole("textbox", { name: /Variante/ }), "Haltères alternés");
     await user.click(
@@ -791,7 +792,24 @@ describe("exercices et pauses", () => {
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await waitFor(() => expect(field).toHaveFocus());
-    expect(field).toHaveAccessibleDescription("Saisis un nombre entier, 1 ou plus.");
+    expect(field).toHaveAccessibleDescription(/Saisis un nombre entier, 1 ou plus\./);
+  });
+
+  it("ramène le focus au cran invalide, pas au nom corrigé qui garde son ancien message", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Modifier l'exercice Squat" }));
+    const name = await screen.findByLabelText(/^Nom/);
+    await user.clear(name);
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(await screen.findByText("Donne un nom à l'exercice.")).toBeInTheDocument();
+    await user.type(name, "Squat");
+    await user.click(screen.getByRole("radio", { name: "Poulie" }));
+    const cable = screen.getByRole("textbox", { name: /Position de la poulie/ });
+    await user.type(cable, "0");
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(cable).toHaveFocus());
   });
 
   it("une série vidée de son cran reprend celui de l'exercice", async () => {

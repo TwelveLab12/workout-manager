@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { NumberField } from "@/components/number-field";
 import { Label } from "@/components/ui/label";
 import { stepCablePosition } from "@/domain/cable";
@@ -38,6 +38,13 @@ export function CableField({
 }: CableFieldProps) {
   const id = useId();
   const labelId = `${id}-label`;
+  /** Valeur dite après − / + : le bouton garde le focus, le champ changé n'est pas relu. */
+  const [announcement, setAnnouncement] = useState("");
+  function step(direction: -1 | 1) {
+    const next = stepCablePosition(value, direction);
+    onValue(next);
+    setAnnouncement(next === undefined ? "Pas de réglage" : String(next));
+  }
   const button =
     "text-muted-foreground hover:bg-secondary active:bg-border grid h-12 w-11 shrink-0 place-items-center rounded-[10px] text-xl";
   return (
@@ -55,7 +62,7 @@ export function CableField({
         <button
           type="button"
           aria-label={`${buttonName} : moins`}
-          onClick={() => onValue(stepCablePosition(value, -1))}
+          onClick={() => step(-1)}
           className={button}
         >
           <span aria-hidden="true">−</span>
@@ -73,10 +80,13 @@ export function CableField({
           className="flex-1"
           inputClassName="text-center text-xl font-semibold tabular-nums md:text-xl"
         />
+        <span role="status" className="sr-only">
+          {announcement}
+        </span>
         <button
           type="button"
           aria-label={`${buttonName} : plus`}
-          onClick={() => onValue(stepCablePosition(value, 1))}
+          onClick={() => step(1)}
           className={button}
         >
           <span aria-hidden="true">+</span>

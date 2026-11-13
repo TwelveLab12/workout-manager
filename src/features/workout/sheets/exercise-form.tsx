@@ -79,11 +79,9 @@ export function ExerciseForm({
     if (invalid.current.size > 0) {
       // Le champ fautif est dans « Plus d'options » : on l'ouvre et on y ramène le focus, où son
       // message est déjà affiché.
-      const form = event.currentTarget;
+      const [first] = invalid.current;
       setMoreOpen(true);
-      requestAnimationFrame(() =>
-        form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
-      );
+      requestAnimationFrame(() => first && document.getElementById(first)?.focus());
       return;
     }
     const trimmed = name.trim();

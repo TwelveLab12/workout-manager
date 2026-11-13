@@ -160,6 +160,8 @@ export function FullscreenSession({
   function onPointerDown(event: React.PointerEvent) {
     // Un second doigt (pincement) ne démarre pas un autre glissement.
     if (event.isPrimary === false) return;
+    // À la souris, glisser dans un champ sélectionne son texte : pas de changement de série.
+    if (event.pointerType === "mouse" && (event.target as HTMLElement).closest("input")) return;
     swipe.current = { x: event.clientX, y: event.clientY };
   }
 

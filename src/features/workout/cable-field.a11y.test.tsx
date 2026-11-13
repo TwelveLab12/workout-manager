@@ -17,7 +17,6 @@ function Controlled({ initial }: { initial?: number }) {
         emptyHint="Vide : pas de réglage"
         onValue={setValue}
       />
-      <output aria-label="Valeur">{value ?? "aucune"}</output>
     </>
   );
 }
@@ -39,19 +38,22 @@ describe("CableField : clavier et accessibilité", () => {
     await user.tab();
     const plus = screen.getByRole("button", { name: "Position de la poulie : plus" });
     expect(plus).toHaveFocus();
-    // Sans réglage, + passe au premier cran, puis avance d'un cran à la fois.
+    // Sans réglage, + passe au premier cran, puis avance d'un cran à la fois. Le bouton garde le
+    // focus : la nouvelle valeur est dite par la région d'état du composant (WCAG 4.1.3).
     await user.keyboard("{Enter}");
+    expect(screen.getByRole("status")).toHaveTextContent("1");
     await user.keyboard(" ");
     expect(field).toHaveValue("2");
-    expect(screen.getByRole("status", { name: "Valeur" })).toHaveTextContent("2");
+    expect(screen.getByRole("status")).toHaveTextContent("2");
 
     // Saisi au clavier, puis vidé : « pas de réglage ».
     await user.tab({ shift: true });
     expect(field).toHaveFocus();
     await user.keyboard("12");
-    expect(screen.getByRole("status", { name: "Valeur" })).toHaveTextContent("12");
+    expect(field).toHaveValue("12");
     await user.clear(field);
-    expect(screen.getByRole("status", { name: "Valeur" })).toHaveTextContent("aucune");
+    expect(field).toHaveValue("");
+    expect(field).toHaveAttribute("aria-invalid", "false");
     expect(await a11yViolations(container)).toEqual([]);
   });
 

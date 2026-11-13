@@ -96,9 +96,9 @@ export function NumberField(props: NumberFieldProps) {
   const invalid = error !== "";
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
-  const hint = emptyHint && text.trim() === "" ? emptyHint : "";
-  // Seuls les messages affichés décrivent le champ.
-  const describedBy = [hint && hintId, invalid && errorId].filter(Boolean).join(" ");
+  // L'aide d'un champ facultatif le décrit toujours, lue dès le focus ; elle ne s'affiche qu'une fois
+  // le champ vide. Le message d'erreur ne le décrit que lorsqu'il est affiché.
+  const describedBy = [emptyHint && hintId, invalid && errorId].filter(Boolean).join(" ");
   const selectOnRelease = useRef(false);
 
   useEffect(() => {
@@ -122,9 +122,9 @@ export function NumberField(props: NumberFieldProps) {
         inputMode={rules.integer ? "numeric" : "decimal"}
         autoComplete="off"
         value={text}
-        placeholder={rules.optional ? "—" : undefined}
         aria-label={name}
         aria-invalid={invalid}
+        aria-required={rules.optional ? undefined : true}
         aria-describedby={describedBy || undefined}
         onChange={(event) => change(event.target.value)}
         onFocus={(event) => {
@@ -141,11 +141,19 @@ export function NumberField(props: NumberFieldProps) {
         onBlur={() => {
           selectOnRelease.current = false;
         }}
-        className={cn("border-input h-12 text-base md:text-base", inputClassName)}
+        // Bordure d'erreur opaque en sombre aussi : la variante à 50 % du champ shadcn tombe sous 3:1
+        // (WCAG 1.4.11).
+        className={cn(
+          "border-input dark:aria-invalid:border-destructive h-12 text-base md:text-base",
+          inputClassName,
+        )}
       />
       {emptyHint && (
-        <p id={hintId} className="text-muted-foreground text-sm empty:hidden">
-          {hint}
+        <p
+          id={hintId}
+          className={cn("text-muted-foreground text-sm", text.trim() !== "" && "sr-only")}
+        >
+          {emptyHint}
         </p>
       )}
       <p id={errorId} role="alert" className="text-destructive text-sm font-semibold empty:hidden">
