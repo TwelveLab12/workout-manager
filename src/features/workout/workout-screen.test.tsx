@@ -390,21 +390,27 @@ describe("séries", () => {
     });
   });
 
-  it("garde une saisie invalide affichée, avec son message, sans rien écrire", async () => {
+  it("ne laisse taper que des chiffres, et garde un champ vidé avec son message", async () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
     const reps = screen.getByRole("textbox", { name: "Reps, série 1 de Squat" });
     await user.click(reps);
-    await user.keyboard("8,5");
-    expect(reps).toHaveValue("8,5");
-    expect(reps).toHaveAttribute("aria-invalid", "true");
-    expect(reps).toHaveAccessibleDescription("Saisis un nombre entier, 0 ou plus.");
-    // La dernière valeur valide reste celle de la série : « 8 », tapé avant la virgule.
+    // Lettre et virgule refusées dans un entier : il reste « 12 ».
+    await user.keyboard("1a,2");
+    expect(reps).toHaveValue("12");
     await waitFor(async () => {
       const first = (await stored())?.items[0];
-      expect(first?.type === "exercise" && first.sets[0]?.reps).toBe(8);
+      expect(first?.type === "exercise" && first.sets[0]?.reps).toBe(12);
     });
+    await user.clear(reps);
+    await user.tab();
+    expect(reps).toHaveValue("");
+    expect(reps).toHaveAttribute("aria-invalid", "true");
+    expect(reps).toHaveAccessibleDescription("Saisis un nombre entier, 0 ou plus.");
+    // La série garde sa dernière valeur valide.
+    const first = (await stored())?.items[0];
+    expect(first?.type === "exercise" && first.sets[0]?.reps).toBe(12);
   });
 
   it("valide une série et compte les séries validées", async () => {

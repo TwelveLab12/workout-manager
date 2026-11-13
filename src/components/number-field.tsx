@@ -38,6 +38,19 @@ export function readNumber(
   return { value };
 }
 
+/** Ce qu'un champ laisse taper : des chiffres, et pour un décimal une seule virgule ou un seul point. */
+const TYPABLE = { integer: /^\d*$/, decimal: /^\d*[.,]?\d*$/ };
+
+/**
+ * Le texte qu'un champ accepte pour une frappe ou un collage : les espaces sont retirés, et ce qui ne
+ * peut mener à aucun nombre (lettre, signe, seconde virgule, virgule dans un entier) est refusé :
+ * `null`, le champ garde alors son texte (#161).
+ */
+export function typedText(next: string, integer?: boolean): string | null {
+  const cleaned = next.replace(/\s+/g, "");
+  return (integer ? TYPABLE.integer : TYPABLE.decimal).test(cleaned) ? cleaned : null;
+}
+
 interface CommonProps extends NumberRules {
   /** Identifiant du champ, pour un libellé placé ailleurs (`<label htmlFor>`) ; généré sinon. */
   id?: string;
@@ -65,8 +78,10 @@ type NumberFieldProps = CommonProps &
 /**
  * Le champ numérique de l'application : répétitions, poids, cran de poulie, réglages par défaut.
  * Clavier adapté (`numeric` pour un entier, `decimal` sinon), virgule ou point acceptés, virgule
- * affichée. Au focus, la valeur est sélectionnée : la frappe la remplace sans l'effacer d'abord.
- * Un texte vide ou invalide reste affiché avec son message, relié au champ et annoncé ; la valeur
+ * affichée. Seuls les chiffres (et un séparateur décimal) se tapent : une lettre ou un signe est
+ * refusé, comme le ferait un champ `type="number"`, sans ses défauts (virgule selon la langue,
+ * valeur illisible, molette). Au focus, la valeur est sélectionnée : la frappe la remplace. Un texte
+ * vide ou hors limites reste affiché avec son message, relié au champ et annoncé ; la valeur
  * transmise reste la dernière valide (RGAA 11.10, 11.11 ; WCAG 3.3.1).
  */
 export function NumberField(props: NumberFieldProps) {
@@ -106,7 +121,9 @@ export function NumberField(props: NumberFieldProps) {
     return () => onInvalidChange?.(id, false);
   }, [id, invalid, onInvalidChange]);
 
-  function change(next: string) {
+  function change(typed: string) {
+    const next = typedText(typed, rules.integer);
+    if (next === null) return;
     setText(next);
     const result = readNumber(next, rules);
     if (!("value" in result) || result.value === props.value) return;

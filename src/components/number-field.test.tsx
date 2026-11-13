@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { NumberField, numberText, readNumber } from "./number-field";
+import { NumberField, numberText, readNumber, typedText } from "./number-field";
 
 describe("readNumber", () => {
   const weight = { min: 0 };
@@ -34,6 +34,28 @@ describe("readNumber", () => {
   it("affiche la virgule", () => {
     expect(numberText(22.5)).toBe("22,5");
     expect(numberText(undefined)).toBe("");
+  });
+});
+
+describe("typedText", () => {
+  it("laisse taper des chiffres, et une seule virgule ou un seul point pour un décimal", () => {
+    expect(typedText("22,5")).toBe("22,5");
+    expect(typedText("22.")).toBe("22.");
+    expect(typedText(",5")).toBe(",5");
+    expect(typedText("")).toBe("");
+    expect(typedText("12", true)).toBe("12");
+  });
+
+  it("refuse ce qui ne peut mener à aucun nombre", () => {
+    for (const text of ["2a", "-1", "+3", "1e3", "2,5,", "2,.5", "kg"]) {
+      expect(typedText(text), text).toBeNull();
+    }
+    expect(typedText("8,", true)).toBeNull();
+  });
+
+  it("retire les espaces d'un collage", () => {
+    expect(typedText(" 62,5 ")).toBe("62,5");
+    expect(typedText("62,5 kg")).toBeNull();
   });
 });
 
@@ -89,14 +111,40 @@ describe("NumberField", () => {
     expect(field).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("alert")).toHaveTextContent("Saisis un nombre, 0 ou plus.");
     expect(field).toHaveAccessibleDescription("Saisis un nombre, 0 ou plus.");
+    // Une lettre est refusée : le champ garde son texte.
     await user.type(field, "abc");
-    expect(field).toHaveValue("abc");
+    expect(field).toHaveValue("");
     expect(onValue).not.toHaveBeenCalled();
     await user.clear(field);
     await user.type(field, "30");
     expect(field).toHaveAttribute("aria-invalid", "false");
     expect(screen.getByRole("alert")).toBeEmptyDOMElement();
     expect(onValue).toHaveBeenLastCalledWith(30);
+  });
+
+  it("ne laisse taper que des chiffres et un séparateur, collage compris", async () => {
+    const user = userEvent.setup();
+    const onValue = vi.fn();
+    render(<Controlled onValue={onValue} />);
+    const field = screen.getByLabelText("Poids (kg)");
+    await user.click(field);
+    await user.keyboard("6a2,,5");
+    expect(field).toHaveValue("62,5");
+    expect(onValue).toHaveBeenLastCalledWith(62.5);
+    await user.clear(field);
+    await user.paste(" 40 ");
+    expect(field).toHaveValue("40");
+    await user.paste("kg");
+    expect(field).toHaveValue("40");
+  });
+
+  it("un entier refuse la virgule", async () => {
+    const user = userEvent.setup();
+    render(<NumberField label="Reps" min={0} integer value={8} onValue={() => {}} />);
+    const field = screen.getByLabelText("Reps");
+    await user.click(field);
+    await user.keyboard("8,5");
+    expect(field).toHaveValue("85");
   });
 
   it("reprend une valeur changée ailleurs, mais pas pendant la frappe d'une décimale", async () => {
