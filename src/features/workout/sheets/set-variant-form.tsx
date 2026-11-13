@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { NumberField } from "@/components/number-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SheetClose, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { StickyFooter } from "./sticky-footer";
 import { stepCablePosition } from "@/domain/cable";
-import { stepWeight } from "@/domain/weight-step";
 import type { ExerciseRef, WorkoutSet } from "@/domain/workout";
-import { formatNumber } from "@/lib/format";
 import { Stepper } from "../stepper";
 
 export interface SetVariantValues {
@@ -28,8 +27,6 @@ interface SetVariantFormProps {
   /** Série modifiée, ou modèle de la nouvelle (la dernière de l'exercice). */
   set: WorkoutSet;
   exercise: ExerciseRef;
-  /** Pas des boutons − / + du poids. */
-  weightStep: number;
   /**
    * Édition : une dernière série ne s'enchaîne à rien (la pause entre exercices prend le relais).
    * Ajout : sans série précédente, il n'y a rien à enchaîner.
@@ -48,7 +45,6 @@ export function SetVariantForm({
   setNumber,
   set,
   exercise,
-  weightStep,
   canChain,
   onSubmit,
 }: SetVariantFormProps) {
@@ -64,9 +60,20 @@ export function SetVariantForm({
   const [chained, setChained] = useState(!adding && set.restSec === 0);
   const labelInput = useRef<HTMLInputElement>(null);
   useEffect(() => labelInput.current?.focus(), []);
+  /** Champs dont le texte est invalide : l'envoi attend qu'ils soient corrigés. */
+  const invalid = useRef(new Set<string>());
+  const onInvalidChange = useCallback((id: string, isInvalid: boolean) => {
+    if (isInvalid) invalid.current.add(id);
+    else invalid.current.delete(id);
+  }, []);
 
-  function submit(event: React.FormEvent) {
+  function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (invalid.current.size > 0) {
+      // Le message est déjà affiché sous le champ : on y ramène le focus.
+      event.currentTarget.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      return;
+    }
     const positions = hasCable && cablePosition !== undefined ? [cablePosition] : undefined;
     // Un réglage identique à celui de l'exercice n'est pas recopié sur la série.
     const own =
@@ -91,16 +98,21 @@ export function SetVariantForm({
       </SheetHeader>
       <div className="flex flex-col gap-4 px-4">
         {adding && (
-          <div className="grid grid-cols-2 gap-2">
-            <Stepper
+          <div className="grid grid-cols-2 items-start gap-3">
+            <NumberField
               label="Répétitions"
-              value={String(reps)}
-              onStep={(direction) => setReps((value) => Math.max(0, value + direction))}
+              min={0}
+              integer
+              value={reps}
+              onValue={setReps}
+              onInvalidChange={onInvalidChange}
             />
-            <Stepper
-              label={`Poids en ${set.unit}`}
-              value={formatNumber(weight)}
-              onStep={(direction) => setWeight((value) => stepWeight(value, direction, weightStep))}
+            <NumberField
+              label={`Poids (${set.unit})`}
+              min={0}
+              value={weight}
+              onValue={setWeight}
+              onInvalidChange={onInvalidChange}
             />
           </div>
         )}

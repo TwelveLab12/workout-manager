@@ -368,35 +368,42 @@ describe("séance vide", () => {
 });
 
 describe("séries", () => {
-  it("règle répétitions et poids avec − et +, par pas de 1 et de 2,5 kg", async () => {
+  it("saisit répétitions et poids au clavier, la virgule comprise", async () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Répétitions, série 1 de Squat : plus" }));
-    await user.click(screen.getByRole("button", { name: "Poids en kg, série 1 de Squat : moins" }));
-
-    const reps = screen.getByRole("group", { name: "Répétitions, série 1 de Squat" });
-    const weight = screen.getByRole("group", { name: "Poids en kg, série 1 de Squat" });
-    expect(reps).toHaveTextContent("6");
-    expect(weight).toHaveTextContent("97,5");
+    const reps = screen.getByRole("textbox", { name: "Reps, série 1 de Squat" });
+    const weight = screen.getByRole("textbox", { name: "Poids kg, série 1 de Squat" });
+    expect(reps).toHaveAttribute("inputmode", "numeric");
+    expect(weight).toHaveAttribute("inputmode", "decimal");
+    // La valeur est sélectionnée au focus : la frappe la remplace.
+    await user.click(reps);
+    await user.keyboard("6");
+    await user.click(weight);
+    await user.keyboard("97,5");
+    expect(reps).toHaveValue("6");
+    expect(weight).toHaveValue("97,5");
     await waitFor(async () => {
       const first = (await stored())?.items[0];
       expect(first?.type === "exercise" && first.sets[0]).toMatchObject({ reps: 6, weight: 97.5 });
     });
   });
 
-  it("ne descend pas sous zéro", async () => {
+  it("garde une saisie invalide affichée, avec son message, sans rien écrire", async () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    for (let i = 0; i < 7; i++) {
-      await user.click(
-        screen.getByRole("button", { name: "Répétitions, série 1 de Squat : moins" }),
-      );
-    }
-    expect(screen.getByRole("group", { name: "Répétitions, série 1 de Squat" })).toHaveTextContent(
-      "0",
-    );
+    const reps = screen.getByRole("textbox", { name: "Reps, série 1 de Squat" });
+    await user.click(reps);
+    await user.keyboard("8,5");
+    expect(reps).toHaveValue("8,5");
+    expect(reps).toHaveAttribute("aria-invalid", "true");
+    expect(reps).toHaveAccessibleDescription("Saisis un nombre entier, 0 ou plus.");
+    // La dernière valeur valide reste celle de la série : « 8 », tapé avant la virgule.
+    await waitFor(async () => {
+      const first = (await stored())?.items[0];
+      expect(first?.type === "exercise" && first.sets[0]?.reps).toBe(8);
+    });
   });
 
   it("valide une série et compte les séries validées", async () => {
@@ -423,9 +430,7 @@ describe("séries", () => {
       "aria-pressed",
       "false",
     );
-    expect(screen.getByRole("group", { name: "Poids en kg, série 3 de Squat" })).toHaveTextContent(
-      "100",
-    );
+    expect(screen.getByRole("textbox", { name: "Poids kg, série 3 de Squat" })).toHaveValue("100");
   });
 
   it("supprime une série par son bouton, puis l'annule", async () => {
@@ -500,24 +505,15 @@ describe("exercices et pauses", () => {
     expect(screen.getByText("Coudes hauts")).toBeInTheDocument();
   });
 
-  it("règle le pas du poids d'un exercice pour ajouter une micro-charge", async () => {
+  it("saisit une micro-charge directement, sans régler de pas", async () => {
     await seedToday();
     const user = await renderToday();
     await screen.findByRole("heading", { name: "Squat" });
-    await user.click(screen.getByRole("button", { name: "Modifier l\'exercice Squat" }));
-    expect(await screen.findByRole("radio", { name: "2,5" })).toBeChecked();
-    await user.click(screen.getByRole("radio", { name: "1,25" }));
-    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-
-    await user.click(
-      await screen.findByRole("button", { name: "Poids en kg, série 1 de Squat : plus" }),
-    );
-    expect(screen.getByRole("group", { name: "Poids en kg, série 1 de Squat" })).toHaveTextContent(
-      "101,25",
-    );
+    await user.click(screen.getByRole("textbox", { name: "Poids kg, série 1 de Squat" }));
+    await user.keyboard("101,25");
     await waitFor(async () => {
       const first = (await stored())?.items[0];
-      expect(first?.type === "exercise" && first.exercise.weightStep).toBe(1.25);
+      expect(first?.type === "exercise" && first.sets[0]?.weight).toBe(101.25);
     });
   });
 
@@ -680,8 +676,9 @@ describe("exercices et pauses", () => {
       screen.getAllByRole("button", { name: /Série\s*: ajouter/ })[0] as HTMLElement,
     );
     const dialog = await sheet();
-    expect(within(dialog).getByRole("group", { name: "Répétitions" })).toHaveTextContent("5");
-    await user.click(within(dialog).getByRole("button", { name: "Poids en kg : moins" }));
+    expect(within(dialog).getByRole("textbox", { name: "Répétitions" })).toHaveValue("5");
+    await user.click(within(dialog).getByRole("textbox", { name: "Poids (kg)" }));
+    await user.keyboard("97,5");
     await user.type(within(dialog).getByRole("textbox", { name: /Variante/ }), "Haltères alternés");
     await user.click(
       within(dialog).getByRole("checkbox", {
@@ -710,9 +707,7 @@ describe("exercices et pauses", () => {
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     expect(await screen.findByText("Poids noté par élément, 2 chargés")).toBeInTheDocument();
     expect(screen.getAllByText("200")).toHaveLength(2);
-    expect(screen.getByRole("group", { name: "Poids en kg, série 1 de Squat" })).toHaveTextContent(
-      "100",
-    );
+    expect(screen.getByRole("textbox", { name: "Poids kg, série 1 de Squat" })).toHaveValue("100");
     await waitFor(async () => {
       const first = (await stored())?.items[0];
       expect(first?.type === "exercise" && first.sets.map((s) => s.multiplier)).toEqual([2, 2]);
@@ -1491,9 +1486,8 @@ describe("mode série par série", () => {
 
   it("valide la série et règle reps et poids, comme sur l'écran de séance", async () => {
     const { user, dialog } = await open();
-    await user.click(
-      within(dialog).getByRole("button", { name: "Répétitions, série 1 de Squat : plus" }),
-    );
+    await user.click(within(dialog).getByRole("textbox", { name: "Reps, série 1 de Squat" }));
+    await user.keyboard("6");
     await user.click(within(dialog).getByRole("button", { name: "Valider la série 1 de Squat" }));
     expect(
       within(dialog).getByRole("button", { name: "Valider la série 1 de Squat" }),

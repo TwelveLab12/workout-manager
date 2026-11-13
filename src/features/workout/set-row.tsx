@@ -3,19 +3,31 @@
 import { useRef, useState } from "react";
 import { cn } from "cn";
 import type { WorkoutSet } from "@/domain/workout";
-import { stepWeight, totalWeight } from "@/domain/weight-step";
+import { NumberField } from "@/components/number-field";
+import { totalWeight } from "@/domain/weight-step";
 import { formatNumber } from "@/lib/format";
-import { Stepper } from "./stepper";
 
 /** Largeur de la zone « Supprimer » découverte en glissant la ligne vers la gauche. */
 const REVEAL = 88;
+
+/**
+ * Libellés des colonnes de la ligne, affichés en en-tête de la carte : le nom de chaque champ commence
+ * par eux (WCAG 2.5.3), suivi de la série (« Reps, série 2 de Squat »).
+ */
+export const REPS_LABEL = "Reps";
+export const weightLabel = (unit: WorkoutSet["unit"]) => `Poids ${unit}`;
+
+/** Grand chiffre centré, lisible d'un coup d'œil ; fond « validée » sur une série faite. */
+const fieldClass = (done: boolean) =>
+  cn(
+    "h-12 px-1 text-center text-xl font-semibold tabular-nums md:text-xl max-[360px]:text-lg",
+    done ? "bg-success-muted dark:bg-success-muted" : "bg-card dark:bg-card",
+  );
 
 interface SetRowProps {
   /** Nom de l'exercice : sans lui, « série 1 » désignerait un bouton par exercice. */
   exerciseName: string;
   set: WorkoutSet;
-  /** Pas des boutons − / + du poids. */
-  weightStep: number;
   /** Position de la série dans l'exercice, à partir de 0. */
   index: number;
   onChange: (patch: Partial<Omit<WorkoutSet, "id">>) => void;
@@ -39,7 +51,6 @@ interface SetRowProps {
 export function SetRow({
   exerciseName,
   set,
-  weightStep,
   index,
   onChange,
   isLast,
@@ -58,16 +69,23 @@ export function SetRow({
   const where = `série ${number} de ${exerciseName}`;
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if ((event.target as HTMLElement).closest("button")) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("button")) return;
+    // À la souris, glisser dans un champ sélectionne son texte. Au doigt, le balayage part aussi
+    // d'un champ : les champs couvrent presque toute la ligne.
+    if (event.pointerType === "mouse" && target.closest("input")) return;
     drag.current = { startX: event.clientX, base: open ? -REVEAL : 0, moved: false };
-    event.currentTarget.setPointerCapture?.(event.pointerId);
   }
 
   function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
     const current = drag.current;
     if (!current) return;
     const delta = event.clientX - current.startX;
-    if (Math.abs(delta) > 6) current.moved = true;
+    if (Math.abs(delta) > 6 && !current.moved) {
+      current.moved = true;
+      // Capté seulement une fois le balayage engagé : un simple appui donne le focus au champ.
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
     if (!current.moved) return;
     setDragging(true);
     setOffset(Math.min(0, Math.max(-REVEAL, current.base + delta)));
@@ -86,14 +104,6 @@ export function SetRow({
   return (
     <div className="flex flex-col gap-1">
       <div role="group" aria-label={`Actions de la ${where}`} className="flex items-center gap-1">
-        {/* Sous 360 px, la colonne du numéro disparaît de la ligne (la place va aux boutons − / +
-            de 44 px) : le numéro passe ici. */}
-        <span
-          aria-hidden="true"
-          className="font-heading text-muted-foreground grid w-6 shrink-0 place-items-center text-lg font-semibold min-[361px]:hidden"
-        >
-          {number}
-        </span>
         <ActionButton
           onClick={onVariant}
           label={`Modifier la ${where}`}
@@ -144,31 +154,32 @@ export function SetRow({
         </button>
         <div
           className={cn(
-            "bg-card relative grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-start gap-2 max-[360px]:grid-cols-2",
+            "bg-card relative grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-start gap-2",
             !dragging && "motion-safe:transition-transform motion-safe:duration-200",
           )}
           style={{ transform: `translateX(${offset}px)` }}
         >
           <span
             aria-hidden="true"
-            className="font-heading text-muted-foreground grid h-12 place-items-center text-lg font-semibold max-[360px]:hidden"
+            className="font-heading text-muted-foreground grid h-12 place-items-center text-lg font-semibold"
           >
             {number}
           </span>
-          <Stepper
-            label={`Répétitions, ${where}`}
-            value={String(set.reps)}
-            onStep={(direction) => onChange({ reps: Math.max(0, set.reps + direction) })}
-            className={set.done && !template ? "bg-success-muted" : undefined}
+          <NumberField
+            name={`${REPS_LABEL}, ${where}`}
+            min={0}
+            integer
+            value={set.reps}
+            onValue={(reps) => onChange({ reps })}
+            inputClassName={fieldClass(set.done && !template)}
           />
           <div className="flex min-w-0 flex-col gap-0.5">
-            <Stepper
-              label={`Poids en ${set.unit}, ${where}`}
-              value={formatNumber(set.weight)}
-              onStep={(direction) =>
-                onChange({ weight: stepWeight(set.weight, direction, weightStep) })
-              }
-              className={set.done && !template ? "bg-success-muted" : undefined}
+            <NumberField
+              name={`${weightLabel(set.unit)}, ${where}`}
+              min={0}
+              value={set.weight}
+              onValue={(weight) => onChange({ weight })}
+              inputClassName={fieldClass(set.done && !template)}
             />
             {set.multiplier === 2 && (
               <p className="text-muted-foreground h-4 text-center text-xs leading-4">
@@ -177,7 +188,7 @@ export function SetRow({
             )}
           </div>
           {template ? (
-            <span className="max-[360px]:hidden" />
+            <span />
           ) : (
             <button
               type="button"
@@ -187,8 +198,6 @@ export function SetRow({
               onClick={() => onChange({ done: !set.done })}
               className={cn(
                 "mt-0.5 grid size-11 place-items-center justify-self-end rounded-[10px] border-2 text-lg",
-                // Sous 360 px, « Valider » prend toute la largeur sous les deux boutons − / +.
-                "max-[360px]:col-span-2 max-[360px]:w-full max-[360px]:justify-self-stretch",
                 set.done
                   ? "border-success bg-success text-success-foreground"
                   : "border-input bg-card text-transparent",

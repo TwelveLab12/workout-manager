@@ -6,11 +6,12 @@ import { cn } from "cn";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { formatCablePositions } from "@/domain/cable";
 import { restAfterExercise, restAfterSet } from "@/domain/set-rest";
-import { stepWeight, totalWeight, weightStepOf } from "@/domain/weight-step";
+import { NumberField } from "@/components/number-field";
+import { totalWeight } from "@/domain/weight-step";
 import type { ExerciseItem, RestItem, WorkoutItem, WorkoutSet } from "@/domain/workout";
 import { formatNumber } from "@/lib/format";
 import { SetRestRow } from "./set-rest-row";
-import { Stepper } from "./stepper";
+import { REPS_LABEL, weightLabel } from "./set-row";
 import { TimerBanner } from "./timer-banner";
 
 /** Distance horizontale (px) à partir de laquelle un glissement change de série. */
@@ -336,6 +337,15 @@ function NavButton({
   );
 }
 
+const FIELD_LABEL = "text-muted-foreground text-xs font-semibold tracking-wider uppercase";
+
+/** Grand chiffre centré du mode plein écran ; fond « validée » sur une série faite. */
+const fieldClass = (done: boolean) =>
+  cn(
+    "h-16 px-2 text-center text-3xl font-semibold tabular-nums md:text-3xl",
+    done ? "bg-success-muted dark:bg-success-muted" : "bg-card dark:bg-card",
+  );
+
 function SetPanel({
   position,
   betweenRest,
@@ -386,32 +396,35 @@ function SetPanel({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="flex flex-col gap-1">
-          <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-            Reps
-          </span>
-          <Stepper
-            label={`Répétitions, ${where}`}
-            value={String(set.reps)}
-            onStep={(step) => onChange({ reps: Math.max(0, set.reps + step) })}
-            className={cn("h-16", set.done && "bg-success-muted")}
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-            Poids {set.unit}
-            {set.multiplier === 2 && " · ×2"}
-          </span>
-          <Stepper
-            label={`Poids en ${set.unit}, ${where}`}
-            value={formatNumber(set.weight)}
-            onStep={(step) =>
-              onChange({
-                weight: stepWeight(set.weight, step, weightStepOf(exercise.exercise, set.unit)),
-              })
+      <div className="grid grid-cols-2 items-start gap-3">
+        <NumberField
+          // La clé change avec la série : le champ repart de sa valeur, pas du texte de la précédente.
+          key={`reps-${set.id}`}
+          label={<span className={FIELD_LABEL}>{REPS_LABEL}</span>}
+          name={`${REPS_LABEL}, ${where}`}
+          min={0}
+          integer
+          value={set.reps}
+          onValue={(reps) => onChange({ reps })}
+          className="gap-1"
+          inputClassName={fieldClass(set.done)}
+        />
+        <div className="flex min-w-0 flex-col gap-1">
+          <NumberField
+            key={`weight-${set.id}`}
+            label={
+              <span className={FIELD_LABEL}>
+                {weightLabel(set.unit)}
+                {/* Repère visuel : le total, sous le champ, dit la même chose en clair. */}
+                {set.multiplier === 2 && <span aria-hidden="true"> · ×2</span>}
+              </span>
             }
-            className={cn("h-16", set.done && "bg-success-muted")}
+            name={`${weightLabel(set.unit)}, ${where}`}
+            min={0}
+            value={set.weight}
+            onValue={(weight) => onChange({ weight })}
+            className="gap-1"
+            inputClassName={fieldClass(set.done)}
           />
           {set.multiplier === 2 && (
             <p className="text-muted-foreground text-center text-sm">

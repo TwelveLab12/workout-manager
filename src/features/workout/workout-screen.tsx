@@ -37,7 +37,6 @@ import { DEFAULT_EQUIPMENT } from "@/domain/equipment";
 import { restSlots } from "@/domain/rest-slots";
 import { countItemsSets } from "@/domain/set-count";
 import { restAfterExercise, restAfterSet } from "@/domain/set-rest";
-import { weightStepOf } from "@/domain/weight-step";
 import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
 import { focusWhenReady, byFocusKey } from "@/lib/focus";
 import { formatClock, formatLongDate } from "@/lib/format";
@@ -618,7 +617,6 @@ function WorkoutSession({
             setNumber={exercise.sets.length + 1}
             set={last ?? createSet("modele")}
             exercise={exercise.exercise}
-            weightStep={weightStepOf(exercise.exercise, last?.unit ?? "kg")}
             canChain={exercise.sets.length > 0}
             onSubmit={({ chained, ...values }) => {
               const { reps, weight, label, cablePositions } = values;
@@ -680,7 +678,6 @@ function WorkoutSession({
             setNumber={index + 1}
             set={set}
             exercise={exercise.exercise}
-            weightStep={weightStepOf(exercise.exercise, set.unit)}
             canChain={index < exercise.sets.length - 1}
             onSubmit={({ label, cablePositions, chained }) => {
               const restSec = chained ? 0 : set.restSec ? set.restSec : undefined;
