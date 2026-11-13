@@ -132,6 +132,28 @@ export function NumberField(props: NumberFieldProps) {
     return () => onInvalidChange?.(id, false);
   }, [id, invalid, onInvalidChange]);
 
+  // Une frappe ou un collage refusé l'est avant d'entrer : la sélection posée au focus reste, et le
+  // chiffre suivant la remplace. Refusé après coup, le texte serait réécrit par React, curseur en fin
+  // (« 22,5 », « a », « 3 » donnerait « 22,53 »). `change` reste le filet d'une composition (IME), qui
+  // ne s'annule pas.
+  const integer = rules.integer;
+  useEffect(() => {
+    const field = input.current;
+    if (!field) return;
+    const refuse = (event: InputEvent) => {
+      if (!event.inputType.startsWith("insert") || event.isComposing) return;
+      const data = event.data ?? event.dataTransfer?.getData("text/plain") ?? "";
+      const { value, selectionStart, selectionEnd } = field;
+      const next =
+        value.slice(0, selectionStart ?? value.length) +
+        data +
+        value.slice(selectionEnd ?? value.length);
+      if (typedText(next, integer) === null) event.preventDefault();
+    };
+    field.addEventListener("beforeinput", refuse);
+    return () => field.removeEventListener("beforeinput", refuse);
+  }, [integer]);
+
   // Un envoi montre aussi l'erreur d'un champ resté vide qui a encore le focus (Entrée).
   useEffect(() => {
     const form = input.current?.form;
@@ -145,7 +167,9 @@ export function NumberField(props: NumberFieldProps) {
     const next = typedText(typed, rules.integer);
     if (next === null) return;
     setText(next);
-    if (!isIncomplete(next)) setRevealed(false);
+    // Un nombre tapé efface l'erreur ; un champ qu'on vide à nouveau (il disait un nombre) repart
+    // sans erreur affichée jusqu'à sa sortie, même s'il avait déjà été quitté.
+    if (!isIncomplete(text) || !isIncomplete(next)) setRevealed(false);
     const result = readNumber(next, rules);
     if (!("value" in result) || result.value === props.value) return;
     if (props.optional) props.onValue(result.value);

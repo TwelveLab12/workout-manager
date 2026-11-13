@@ -179,6 +179,32 @@ describe("NumberField", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Saisis un nombre entier, 1 ou plus.");
   });
 
+  it("revenu dans un champ déjà quitté, le vider ne signale encore rien", async () => {
+    const user = userEvent.setup();
+    render(<Controlled />);
+    const field = screen.getByLabelText("Poids (kg)");
+    await user.click(field);
+    await user.tab();
+    await user.click(field);
+    await user.clear(field);
+    expect(field).toHaveAttribute("aria-invalid", "false");
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+    await user.tab();
+    expect(screen.getByRole("alert")).toHaveTextContent("Saisis un nombre, 0 ou plus.");
+  });
+
+  it("une touche refusée garde la sélection : le chiffre suivant remplace la valeur", async () => {
+    const user = userEvent.setup();
+    render(<Controlled initial={22.5} />);
+    const field = screen.getByLabelText<HTMLInputElement>("Poids (kg)");
+    await user.click(field);
+    await user.keyboard("a");
+    expect(field).toHaveValue("22,5");
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 4]);
+    await user.keyboard("3");
+    expect(field).toHaveValue("3");
+  });
+
   it("un entier refuse la virgule", async () => {
     const user = userEvent.setup();
     render(<NumberField label="Reps" min={0} integer value={8} onValue={() => {}} />);

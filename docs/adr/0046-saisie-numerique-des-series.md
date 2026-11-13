@@ -52,7 +52,9 @@ machine, mais ne pouvait ni se saisir ni s'effacer une fois choisi.
   préalable par exercice. Contrepartie : plus de « +1 rep » d'un seul geste ; la frappe d'un chiffre
   remplace la valeur sélectionnée.
 - Une touche refusée (lettre au clavier physique) ne fait rien et n'est pas annoncée, comme dans un
-  `type="number"` : le clavier virtuel du téléphone ne la propose pas.
+  `type="number"` : le clavier virtuel du téléphone ne la propose pas. Elle est refusée avant
+  d'entrer (`beforeinput`), si bien que la sélection reste et que le chiffre suivant la remplace ; une
+  composition (IME), qui ne s'annule pas, est filtrée après coup.
 - Chaque chiffre tapé est une écriture de la séance (« 6 », puis « 62 », puis « 62,5 »), comme l'était
   chaque appui sur + : le total d'une charge à deux éléments suit la saisie.
 - Un ancien appareil qui lit une séance écrite sans `weightStep` retombe sur le pas par défaut de
