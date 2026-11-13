@@ -17,10 +17,17 @@ machine, mais ne pouvait ni se saisir ni s'effacer une fois choisi.
 - **Un seul champ numérique** (`src/components/number-field.tsx`) pour les répétitions, le poids, le
   cran de poulie et les réglages de la bibliothèque, qui en avait deux copies. Clavier adapté
   (`inputMode` `numeric` pour un entier, `decimal` sinon), virgule ou point acceptés, virgule affichée.
-  Au focus, la valeur est sélectionnée : la frappe la remplace. Un texte vide ou invalide reste
-  affiché avec son message, relié au champ et annoncé ; la dernière valeur valide est conservée, rien
-  n'est arrondi ni remis à zéro en silence (RGAA 11.10, 11.11 ; WCAG 3.3.1). Un formulaire n'est pas
-  envoyé tant qu'un de ses champs est invalide.
+  Au focus, la valeur est sélectionnée : la frappe la remplace.
+- **Seuls les chiffres se tapent** : une frappe ou un collage qui ne peut mener à aucun nombre (lettre,
+  signe, seconde virgule, virgule dans un entier) est refusé, les espaces d'un collage sont retirés.
+  `inputMode` ne choisit que le clavier virtuel ; un clavier physique laissait passer des lettres. Le
+  champ reste un `type="text"` : `type="number"` laisse passer « e » et les signes, lit la virgule
+  selon la langue du navigateur et rend au code une saisie refusée illisible (vide).
+- **Messages** : un champ vide (obligatoire) ou une valeur sous le minimum garde son texte, avec un
+  message relié au champ et annoncé ; la dernière valeur valide est conservée, rien n'est arrondi ni
+  remis à zéro en silence (RGAA 11.10, 11.11 ; WCAG 3.3.1). Un champ vidé pour retaper n'est signalé
+  qu'à sa sortie ou à l'envoi du formulaire : l'alerte couperait la parole avant la frappe. Un
+  formulaire n'est pas envoyé tant qu'un de ses champs est invalide.
 - **Répétitions et poids sans boutons − / +**, dans la ligne de série (séance du jour, routine), le
   mode plein écran et la feuille « Nouvelle série ». Le nom de chaque champ commence par l'en-tête de
   colonne visible et garde la série : « Reps, série 2 de Squat », « Poids kg, série 2 de Squat »
@@ -44,6 +51,8 @@ machine, mais ne pouvait ni se saisir ni s'effacer une fois choisi.
 - Saisir 62,5 kg demande un appui et quelques chiffres au lieu de dizaines d'appuis, sans réglage
   préalable par exercice. Contrepartie : plus de « +1 rep » d'un seul geste ; la frappe d'un chiffre
   remplace la valeur sélectionnée.
+- Une touche refusée (lettre au clavier physique) ne fait rien et n'est pas annoncée, comme dans un
+  `type="number"` : le clavier virtuel du téléphone ne la propose pas.
 - Chaque chiffre tapé est une écriture de la séance (« 6 », puis « 62 », puis « 62,5 »), comme l'était
   chaque appui sur + : le total d'une charge à deux éléments suit la saisie.
 - Un ancien appareil qui lit une séance écrite sans `weightStep` retombe sur le pas par défaut de
