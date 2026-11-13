@@ -33,7 +33,8 @@ test("crée une séance complète et la retrouve après rechargement", async ({ 
 
   // Saisie au clavier : la valeur est sélectionnée au focus, la frappe la remplace.
   await page.getByRole("textbox", { name: "Reps, série 1 de Développé couché" }).click();
-  await page.keyboard.type("9");
+  // Seuls les chiffres se tapent : la lettre est refusée par le champ.
+  await page.keyboard.type("9a");
   await page.getByRole("textbox", { name: "Poids kg, série 1 de Développé couché" }).click();
   await page.keyboard.type("22,5");
   await expect(
