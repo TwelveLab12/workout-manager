@@ -55,7 +55,12 @@ import { usePreferences } from "@/features/preferences/use-preferences";
 import { LoadState } from "@/components/load-state";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { PageHeader } from "@/features/navigation/page-header";
-import { templatePageTitle, UNNAMED_TEMPLATE } from "@/features/templates/template-name";
+import { NEW_TEMPLATE_LABEL } from "@/features/templates/new-template";
+import {
+  nextTemplateName,
+  templatePageTitle,
+  UNNAMED_TEMPLATE,
+} from "@/features/templates/template-name";
 import { BottomBar, ReorderBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
 import { firstUnvalidatedSet, flattenSets, FullscreenSession } from "./fullscreen-session";
@@ -100,7 +105,8 @@ type SheetState =
     }
   | { kind: "rest"; restId: string | null }
   | { kind: "edit-session" }
-  | { kind: "save-template" };
+  /** `defaultName` : nom proposé, le libellé de la séance ou celui d'une routine neuve. */
+  | { kind: "save-template"; defaultName: string };
 
 const uuid = () => crypto.randomUUID();
 const isoNow = () => new Date().toISOString();
@@ -128,15 +134,21 @@ function scrollToEnd() {
 interface WorkoutScreenProps {
   /** Séance de l'historique à ouvrir ; sans identifiant, la séance du jour. */
   workoutId: string | null;
+  /**
+   * Routine neuve (ADR 0045) : tant qu'aucune séance ne porte `workoutId`, une routine vide s'ouvre
+   * sous cet identifiant, enregistrée à son premier changement.
+   */
+  newTemplate?: boolean;
 }
 
 /** Remonte l'écran à zéro quand on démarre une nouvelle séance : le chargement repart du début. */
-export function WorkoutScreen({ workoutId }: WorkoutScreenProps) {
+export function WorkoutScreen({ workoutId, newTemplate = false }: WorkoutScreenProps) {
   const [generation, setGeneration] = useState(0);
   return (
     <WorkoutSession
-      key={`${workoutId ?? "jour"}-${generation}`}
+      key={`${workoutId ?? "jour"}-${newTemplate}-${generation}`}
       workoutId={workoutId}
+      newTemplate={newTemplate}
       onNewSession={() => setGeneration((value) => value + 1)}
     />
   );
@@ -144,12 +156,14 @@ export function WorkoutScreen({ workoutId }: WorkoutScreenProps) {
 
 function WorkoutSession({
   workoutId,
+  newTemplate,
   onNewSession,
 }: WorkoutScreenProps & { onNewSession: () => void }) {
   const repository = getWorkoutRepository();
   const { state, saveError, apply, undo, dismissUndo } = useWorkoutSession({
     repository,
     workoutId,
+    newTemplate,
   });
   const [sheet, setSheet] = useState<SheetState | null>(null);
   /** Mode « série par série » plein écran (#68). */
@@ -159,6 +173,27 @@ function WorkoutSession({
   /** Enregistrement comme modèle : nom du modèle créé (`null` avant) et échec d'écriture. */
   const [savedTemplate, setSavedTemplate] = useState<string | null>(null);
   const [templateFailed, setTemplateFailed] = useState(false);
+  /**
+   * Nom proposé par « Enregistrer comme routine » à une séance sans libellé : « Routine N », comme
+   * « Nouvelle routine » (ADR 0045). Il dépend des routines enregistrées, donc d'une lecture : elle
+   * est faite d'avance, pour que la feuille s'ouvre dans l'appui qui ferme le menu. Une attente
+   * laisserait le focus sur le bouton du menu, démonté à la fin de sa fermeture (WCAG 2.4.3). Relu
+   * après chaque enregistrement ; vide tant que la lecture n'a pas abouti (champ vide, comme avant).
+   */
+  const [suggestedTemplateName, setSuggestedTemplateName] = useState("");
+  const needsTemplateName =
+    state.status === "ready" && !state.workout.template && !state.workout.name;
+  useEffect(() => {
+    if (!needsTemplateName) return;
+    let cancelled = false;
+    repository.list().then(
+      (workouts) => !cancelled && setSuggestedTemplateName(nextTemplateName(workouts)),
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [needsTemplateName, repository, savedTemplate]);
   const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
   /** Réglages globaux des exercices, lus à l'ouverture de « Ajouter un exercice » (ADR 0032). */
   /** Matériel de l'utilisateur, proposé dans le formulaire d'exercice (ADR 0033). */
@@ -234,11 +269,14 @@ function WorkoutSession({
   }, [pageTitle]);
 
   // Titre d'une routine sans nom : le libellé de sa carte (WCAG 3.2.4), repris en indice au renommage.
+  // Pendant le chargement d'une routine neuve, le bouton qui l'a ouverte.
   const defaultTitle = readyWorkout?.template
     ? UNNAMED_TEMPLATE
-    : workoutId
-      ? "Séance passée"
-      : "Séance du jour";
+    : newTemplate && !readyWorkout
+      ? NEW_TEMPLATE_LABEL
+      : workoutId
+        ? "Séance passée"
+        : "Séance du jour";
   const title = readyWorkout?.name || defaultTitle;
 
   if (state.status !== "ready") {
@@ -287,6 +325,13 @@ function WorkoutSession({
   function openFromMenu(next: SheetState) {
     returnFocus.current = document.querySelector<HTMLElement>('[data-focus="app-menu"]');
     setSheet(next);
+  }
+
+  /** « Enregistrer comme routine » propose le libellé de la séance, sinon « Routine N » (lu d'avance). */
+  function openSaveTemplate() {
+    setSavedTemplate(null);
+    setTemplateFailed(false);
+    openFromMenu({ kind: "save-template", defaultName: workout.name || suggestedTemplateName });
   }
 
   const findFocusTarget = (selectors: string[]): HTMLElement | null => {
@@ -698,7 +743,7 @@ function WorkoutSession({
         return (
           <ExerciseForm
             title={sheet.variantOf ? "Ajouter avec d'autres réglages" : "Nouvel exercice"}
-            submitLabel="Ajouter à la séance"
+            submitLabel={isTemplate ? "Ajouter à la routine" : "Ajouter à la séance"}
             initial={sheet.initial}
             equipment={equipment}
             unit={sheet.firstSet?.unit}
@@ -742,6 +787,7 @@ function WorkoutSession({
             date={workout.date}
             defaultName={defaultTitle}
             title={isTemplate ? "Renommer la routine" : undefined}
+            nameLabel={isTemplate ? "Nom de la routine" : undefined}
             showDate={!isTemplate}
             onSubmit={(info) => {
               apply(
@@ -755,7 +801,7 @@ function WorkoutSession({
       case "save-template":
         return (
           <TemplateForm
-            defaultName={workout.name ?? ""}
+            defaultName={sheet.defaultName}
             savedName={savedTemplate}
             failed={templateFailed}
             onSubmit={saveAsTemplate}
@@ -789,11 +835,7 @@ function WorkoutSession({
                 {
                   label: "Enregistrer comme routine",
                   icon: ClipboardPlus,
-                  onSelect: () => {
-                    setSavedTemplate(null);
-                    setTemplateFailed(false);
-                    openFromMenu({ kind: "save-template" });
-                  },
+                  onSelect: openSaveTemplate,
                 },
               ]),
         ]}

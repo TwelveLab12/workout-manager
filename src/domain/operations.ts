@@ -387,6 +387,20 @@ export function createTemplate(input: {
   };
 }
 
+/**
+ * Modèle vide, créé sans séance d'origine (ADR 0045) : daté du jour de sa création, la colonne
+ * `date` étant obligatoire (ADR 0027).
+ */
+export function createEmptyTemplate(input: {
+  id: string;
+  date: string;
+  name: string;
+  now: IsoDateTime;
+}): Workout {
+  const { id, date, name, now } = input;
+  return { ...createWorkout({ id, date, now }), name: name.trim() || undefined, template: true };
+}
+
 /** Initialise une séance en cours, à la date donnée, depuis un modèle (qui reste inchangé). */
 export function createWorkoutFromTemplate(input: {
   template: Workout;

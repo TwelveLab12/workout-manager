@@ -24,6 +24,7 @@ import {
   saveLibraryExercise,
 } from "@/lib/exercise-library/exercise-library-store";
 import { savePreferences } from "@/lib/preferences/preferences-store";
+import { a11yViolations } from "@/test/a11y";
 import { WorkoutScreen } from "./workout-screen";
 
 const alarm = vi.hoisted(() => ({ scheduleAlarm: vi.fn(), cancelAlarm: vi.fn() }));
@@ -1264,11 +1265,68 @@ describe("routines", () => {
       within(dialog).getByRole("heading", { name: "Renommer la routine" }),
     ).toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/Date/)).toBeNull();
-    await edit.clear(within(dialog).getByLabelText(/Libellé/));
-    await edit.type(within(dialog).getByLabelText(/Libellé/), "Jambes B");
+    // Le champ porte la même étiquette qu'à la création de la routine (WCAG 3.2.4).
+    expect(within(dialog).queryByLabelText(/Libellé/)).toBeNull();
+    await edit.clear(within(dialog).getByLabelText(/Nom de la routine/));
+    await edit.type(within(dialog).getByLabelText(/Nom de la routine/), "Jambes B");
     await edit.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
     await waitFor(async () => expect((await templates())[0]?.name).toBe("Jambes B"));
     expect((await templates())[0]).toMatchObject({ template: true, date: template!.date });
+  });
+
+  it("« Enregistrer comme routine » propose le libellé de la séance, sinon « Routine N » sélectionné", async () => {
+    await repository.save({
+      ...createWorkout({ id: crypto.randomUUID(), date: "2026-01-01", now: T }),
+      template: true,
+      name: "Routine 1",
+    });
+    const session = await seedToday();
+    const openSheet = async () => {
+      const user = await renderToday();
+      await screen.findByRole("heading", { name: "Squat" });
+      await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
+      await user.click(await screen.findByRole("button", { name: /Enregistrer comme routine/ }));
+      return within(await sheet()).getByLabelText<HTMLInputElement>(/Nom de la routine/);
+    };
+
+    const generated = await openSheet();
+    expect(generated).toHaveValue("Routine 2");
+    expect([generated.selectionStart, generated.selectionEnd]).toEqual([0, "Routine 2".length]);
+    cleanup();
+
+    await repository.save({ ...session, name: "Jambes" });
+    expect(await openSheet()).toHaveValue("Jambes");
+  });
+
+  it("ouvre une routine neuve nommée « Routine N », enregistrée à son premier changement", async () => {
+    await repository.save({
+      ...createWorkout({ id: crypto.randomUUID(), date: today(), now: T }),
+      template: true,
+      name: "Push",
+    });
+    const id = crypto.randomUUID();
+    const user = userEvent.setup();
+    const { container } = render(<WorkoutScreen workoutId={id} newTemplate />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Routine 2" })).toBeInTheDocument();
+    expect(await a11yViolations(container)).toEqual([]);
+    expect(screen.getByRole("link", { name: "Retour à Routines" })).toHaveAttribute(
+      "href",
+      "/routines",
+    );
+    expect(screen.getByText(/pour commencer la routine/)).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe("Routine 2 | Workout Manager"));
+    // Ouverte, pas encore enregistrée : quitter maintenant ne laisserait rien dans la liste.
+    expect(await repository.get(id)).toBeUndefined();
+
+    await user.click(screen.getByRole("button", { name: "+ Exercice" }));
+    const dialog = await sheet();
+    await user.type(within(dialog).getByLabelText("Nom de l'exercice"), "Squat");
+    await user.click(within(dialog).getByRole("button", { name: /Créer « Squat »/ }));
+    // Dans une routine, le bouton nomme la routine, pas la séance.
+    await user.click(await screen.findByRole("button", { name: "Ajouter à la routine" }));
+    await waitFor(async () =>
+      expect(await repository.get(id)).toMatchObject({ name: "Routine 2", template: true }),
+    );
   });
 });
 

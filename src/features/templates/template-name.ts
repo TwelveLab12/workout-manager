@@ -11,10 +11,28 @@ export function templateName(template: Pick<Workout, "name">): string {
   return template.name || UNNAMED_TEMPLATE;
 }
 
+/** Un nom qui commence déjà par « Routine » (« Routine 3 », généré) : le titre ne le répète pas. */
+const STARTS_WITH_ROUTINE = /^routine\b/i;
+
 /**
- * Titre de page d'une routine, sans le nom du site (RGAA 8.6). Sans nom, le libellé dit déjà que
- * c'est une routine : pas de « Routine : Routine sans nom ».
+ * Titre de page d'une routine, sans le nom du site (RGAA 8.6) : « Routine : Jambes A ». Sans nom,
+ * ou avec un nom qui commence par « Routine », pas de « Routine : Routine… ».
  */
 export function templatePageTitle(template: Pick<Workout, "name">): string {
-  return template.name ? `Routine : ${template.name}` : UNNAMED_TEMPLATE;
+  const name = templateName(template);
+  return STARTS_WITH_ROUTINE.test(name) ? name : `Routine : ${name}`;
+}
+
+/**
+ * Nom proposé à une nouvelle routine (ADR 0045) : « Routine N », N étant le nombre de routines
+ * enregistrées plus un. Après une suppression, ce nombre peut retomber sur un nom existant : N monte
+ * alors jusqu'au premier nom libre, pour que deux routines ne se confondent pas. Les séances et les
+ * routines supprimées (absentes de `list()`) ne comptent pas.
+ */
+export function nextTemplateName(workouts: readonly Pick<Workout, "name" | "template">[]): string {
+  const templates = workouts.filter((workout) => workout.template);
+  const taken = new Set(templates.map((template) => template.name?.trim().toLocaleLowerCase("fr")));
+  let n = templates.length + 1;
+  while (taken.has(`routine ${n}`)) n++;
+  return `Routine ${n}`;
 }

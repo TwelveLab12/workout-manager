@@ -74,8 +74,24 @@ describe("templateEntries", () => {
 describe("TemplatesScreen", () => {
   it("explique comment créer une routine quand il n'y en a pas", async () => {
     render(<TemplatesScreen repository={repo()} />);
-    expect(await screen.findByText(/Aucune routine pour le moment/)).toBeInTheDocument();
+    expect(await screen.findByText(/Aucune routine pour le moment/)).toHaveTextContent(
+      /« Nouvelle routine ».*« Enregistrer comme routine »/,
+    );
     expect(screen.getByRole("heading", { level: 1, name: "Routines" })).toBeInTheDocument();
+  });
+
+  it("« Nouvelle routine » ouvre une routine neuve sous un identifiant tiré à l'appui, sans rien enregistrer", async () => {
+    const repository = repo();
+    const user = userEvent.setup();
+    render(<TemplatesScreen repository={repository} />);
+    await screen.findByText(/Aucune routine pour le moment/);
+    await user.click(screen.getByRole("button", { name: "Nouvelle routine" }));
+    expect(push).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/\?seance=[0-9a-f-]{36}&nouvelle=routine$/),
+    );
+    await user.click(screen.getByRole("button", { name: "Nouvelle routine" }));
+    expect(push.mock.calls[1]?.[0]).not.toBe(push.mock.calls[0]?.[0]);
+    expect(await repository.list()).toEqual([]);
   });
 
   it("liste les routines avec leur résumé et leurs exercices, et mène à leur édition", async () => {

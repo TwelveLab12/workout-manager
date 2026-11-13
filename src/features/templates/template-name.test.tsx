@@ -8,7 +8,7 @@ import {
   DexieWorkoutRepository,
   WorkoutDatabase,
 } from "@/lib/repositories/dexie-workout-repository";
-import { templatePageTitle } from "./template-name";
+import { nextTemplateName, templatePageTitle } from "./template-name";
 import { TemplatesScreen } from "./templates-screen";
 
 vi.mock("next/navigation", () => ({
@@ -51,6 +51,28 @@ describe("templatePageTitle", () => {
   it("préfixe le nom de la routine, sans doubler « Routine » quand elle n'en a pas", () => {
     expect(templatePageTitle({ name: "Jambes A" })).toBe("Routine : Jambes A");
     expect(templatePageTitle({ name: undefined })).toBe("Routine sans nom");
+  });
+
+  it("ne répète pas « Routine » quand le nom commence par ce mot (nom généré)", () => {
+    expect(templatePageTitle({ name: "Routine 3" })).toBe("Routine 3");
+    expect(templatePageTitle({ name: "routine du lundi" })).toBe("routine du lundi");
+    expect(templatePageTitle({ name: "Routines courtes" })).toBe("Routine : Routines courtes");
+  });
+});
+
+describe("nextTemplateName", () => {
+  const routine = (name?: string) => ({ name, template: true as const });
+  const session = (name?: string) => ({ name });
+
+  it("numérote à partir du nombre de routines enregistrées, séances exclues", () => {
+    expect(nextTemplateName([])).toBe("Routine 1");
+    expect(nextTemplateName([routine("Push"), routine(), session("Routine 3")])).toBe("Routine 3");
+  });
+
+  it("passe au premier numéro libre quand « nombre + 1 » est déjà pris (après une suppression)", () => {
+    // « Routine 2 » supprimée : il en reste deux, mais « Routine 3 » existe déjà.
+    expect(nextTemplateName([routine("Routine 1"), routine("Routine 3")])).toBe("Routine 4");
+    expect(nextTemplateName([routine(" routine 2 "), routine("Routine 3")])).toBe("Routine 4");
   });
 });
 

@@ -5,6 +5,7 @@ import {
   addSetWith,
   createExercise,
   createRest,
+  createEmptyTemplate,
   createTemplate,
   createWorkoutFromTemplate,
   createSet,
@@ -413,6 +414,22 @@ describe("modèles de séance", () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).not.toContain("a");
     expect(JSON.stringify(source)).toBe(before);
+  });
+
+  it("crée un modèle vide, sans séance d'origine", () => {
+    expect(
+      createEmptyTemplate({ id: "tpl", date: "2026-10-09", name: " Routine 1 ", now: T2 }),
+    ).toEqual({
+      id: "tpl",
+      date: "2026-10-09",
+      name: "Routine 1",
+      template: true,
+      endedAt: null,
+      items: [],
+      createdAt: T2,
+      updatedAt: T2,
+      deletedAt: null,
+    });
   });
 
   it("un libellé vide retire le nom du modèle", () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -11,6 +12,7 @@ import { PageHeader } from "@/features/navigation/page-header";
 import { toLocalDate } from "@/lib/format";
 import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
 import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
+import { NEW_TEMPLATE_LABEL, newTemplateHref } from "./new-template";
 import { TemplateExercises } from "./template-exercises";
 import { templateName } from "./template-name";
 import { templateExercises, templateSummary } from "./template-preview";
@@ -101,6 +103,16 @@ export function TemplatesScreen({
     <>
       <PageHeader title={NAV_ITEMS.templates.label} headingRef={heading} />
       <main id="contenu" className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pb-10">
+        {/* Une action (créer une routine) plutôt qu'un lien : l'identifiant est tiré à l'appui, et la
+            routine s'ouvre en brouillon, enregistrée à son premier changement (ADR 0045). */}
+        <button
+          type="button"
+          onClick={() => router.push(newTemplateHref(crypto.randomUUID()))}
+          className={`${button} gap-2`}
+        >
+          <Plus size={18} strokeWidth={2} aria-hidden="true" />
+          {NEW_TEMPLATE_LABEL}
+        </button>
         <p role="status" className="text-muted-foreground text-sm empty:sr-only">
           {message}
         </p>
@@ -120,8 +132,8 @@ export function TemplatesScreen({
         {loaded.status === "ready" &&
           (loaded.templates.length === 0 ? (
             <p className="text-muted-foreground">
-              Aucune routine pour le moment. Ouvre le menu d&apos;une séance et choisis «
-              Enregistrer comme routine » pour en créer une.{" "}
+              Aucune routine pour le moment. Crée-en une avec « {NEW_TEMPLATE_LABEL} », ou ouvre le
+              menu d&apos;une séance et choisis « Enregistrer comme routine ».{" "}
               <Link href={NAV_ITEMS.session.href} className="text-primary font-semibold underline">
                 Aller à la séance du jour
               </Link>

@@ -198,12 +198,28 @@ describe("WorkoutScreen (accessibilité)", () => {
     const dialog = await screen.findByRole("dialog");
     expect(await a11yViolations(dialog)).toEqual([]);
     expect(within(dialog).getByLabelText(/Nom de la routine/)).toHaveFocus();
-    await user.type(within(dialog).getByLabelText(/Nom de la routine/), "Jambes A");
+    // Le nom proposé (« Routine 1 ») est sélectionné : la frappe le remplace.
+    await user.keyboard("Jambes A");
     await user.keyboard("{Enter}");
     const status = await within(dialog).findByRole("status");
     expect(status).toHaveTextContent("La routine « Jambes A » est enregistrée.");
     await waitFor(() => expect(status).toHaveFocus());
     expect(await a11yViolations(dialog)).toEqual([]);
+  });
+
+  it("enregistrer comme routine : la feuille prend le focus dans l'appui, Échap le rend au menu", async () => {
+    const { user } = await renderLoaded();
+    // Une lecture qui ne répond plus : la feuille ne l'attend pas. Une attente entre la fermeture du
+    // menu et l'ouverture de la feuille ferait passer le focus par le corps de la page (WCAG 2.4.3).
+    repository.list = () => new Promise(() => {});
+    const menu = screen.getByRole("button", { name: "Menu de l'application" });
+    await user.click(menu);
+    await user.click(await screen.findByRole("button", { name: /Enregistrer comme routine/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Enregistrer comme routine" });
+    await waitFor(() => expect(within(dialog).getByLabelText(/Nom de la routine/)).toHaveFocus());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(menu).toHaveFocus();
   });
 
   it("mode série par série : sans violation, dialogue nommé, utilisable au clavier", async () => {

@@ -18,6 +18,11 @@ interface SessionInfoFormProps {
   onSubmit: (value: { name: string; date: string }) => void;
   /** Titre de la feuille ; « Modifier la séance » par défaut. */
   title?: string;
+  /**
+   * Étiquette du champ ; « Libellé » par défaut. Une routine dit « Nom de la routine », comme à sa
+   * création : une même donnée garde la même étiquette (WCAG 3.2.4).
+   */
+  nameLabel?: string;
   /** Un modèle n'a pas de date : le champ disparaît et la date d'origine est conservée. */
   showDate?: boolean;
 }
@@ -29,6 +34,7 @@ export function SessionInfoForm({
   defaultName,
   onSubmit,
   title = "Modifier la séance",
+  nameLabel = "Libellé",
   showDate = true,
 }: SessionInfoFormProps) {
   const [name, setName] = useState(initialName);
@@ -58,7 +64,7 @@ export function SessionInfoForm({
       <div className="flex flex-col gap-4 px-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="session-name">
-            Libellé <span className="text-muted-foreground font-normal">(facultatif)</span>
+            {nameLabel} <span className="text-muted-foreground font-normal">(facultatif)</span>
           </Label>
           <Input
             id="session-name"
