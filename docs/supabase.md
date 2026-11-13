@@ -74,7 +74,7 @@ Dans le tableau de bord : **Authentication › URL Configuration**.
 | **Redirect URLs** | `https://workout.brunoschvartz.dev/**` et, pour le développement, `http://localhost:3000/**` |
 
 Le lien reçu ramène sur `/reglages` (anciennement `/compte`, qui y redirige : un lien envoyé avant le
-changement marche encore, ADR [0042](adr/0042-page-reglages.md)). Si l'adresse d'origine n'est pas dans **Redirect URLs**, Supabase ne
+changement marche encore, ADR [0042](adr/0042-page-reglages.md) et [0043](adr/0043-renommer-une-route.md)). Si l'adresse d'origine n'est pas dans **Redirect URLs**, Supabase ne
 refuse pas : il se rabat sur la **Site URL**. Un lien qui ouvre `localhost:3000` (ou un autre domaine
 que celui attendu) veut donc dire « Redirect URLs » incomplète ou Site URL mal réglée.
 
