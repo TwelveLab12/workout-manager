@@ -1,21 +1,20 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SheetClose, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { StickyFooter } from "./sticky-footer";
 import { Textarea } from "@/components/ui/textarea";
-import { stepCablePosition } from "@/domain/cable";
 import { DEFAULT_EQUIPMENT, equipmentOptionsFor } from "@/domain/equipment";
 import { SET_REST_PRESETS } from "@/domain/set-rest";
 import { WEIGHT_STEPS, weightStepOf } from "@/domain/weight-step";
 import type { ExerciseRef, WeightUnit } from "@/domain/workout";
 import { formatClock, formatNumber } from "@/lib/format";
+import { CableField } from "../cable-field";
 import { Chip } from "../chip";
-import { Stepper } from "../stepper";
 
 interface ExerciseFormProps {
   title: string;
@@ -66,6 +65,12 @@ export function ExerciseForm({
       initial.cablePositions !== undefined,
   );
   const nameInput = useRef<HTMLInputElement>(null);
+  /** Champs dont le texte est invalide (cran de poulie) : l'envoi attend qu'ils soient corrigés. */
+  const invalid = useRef(new Set<string>());
+  const onInvalidChange = useCallback((id: string, isInvalid: boolean) => {
+    if (isInvalid) invalid.current.add(id);
+    else invalid.current.delete(id);
+  }, []);
 
   useEffect(() => {
     nameInput.current?.focus();
@@ -75,8 +80,18 @@ export function ExerciseForm({
   // Un équipement déjà saisi hors liste reste proposé, pour ne pas le perdre à la modification.
   const options = ["", ...equipmentOptionsFor(equipmentChoices, initial.equipment)];
 
-  function submit(event: React.FormEvent) {
+  function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (invalid.current.size > 0) {
+      // Le champ fautif est dans « Plus d'options » : on l'ouvre et on y ramène le focus, où son
+      // message est déjà affiché.
+      const form = event.currentTarget;
+      setMoreOpen(true);
+      requestAnimationFrame(() =>
+        form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      );
+      return;
+    }
     const trimmed = name.trim();
     if (!trimmed) {
       setError("Donne un nom à l'exercice.");
@@ -197,19 +212,19 @@ export function ExerciseForm({
               </div>
             </fieldset>
             {equipment === "Poulie" && (
-              <fieldset className="flex flex-col gap-2">
-                <legend className="mb-1.5 text-sm font-medium">
-                  Réglage de la poulie{" "}
-                  <span className="text-muted-foreground font-normal">(facultatif)</span>
-                </legend>
-                <Stepper
-                  label="Position de la poulie"
-                  value={cablePosition === undefined ? "—" : String(cablePosition)}
-                  onStep={(direction) =>
-                    setCablePosition((current) => stepCablePosition(current, direction))
-                  }
-                />
-              </fieldset>
+              <CableField
+                label={
+                  <>
+                    Position de la poulie{" "}
+                    <span className="text-muted-foreground font-normal">(facultatif)</span>
+                  </>
+                }
+                buttonName="Position de la poulie"
+                value={cablePosition}
+                emptyHint="Vide : pas de réglage"
+                onValue={setCablePosition}
+                onInvalidChange={onInvalidChange}
+              />
             )}
             <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
               <input

@@ -5,12 +5,11 @@ import { NumberField } from "@/components/number-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { stepCablePosition } from "@/domain/cable";
 import type { ExerciseVariant } from "@/domain/exercise-library";
 import { SET_REST_PRESETS } from "@/domain/set-rest";
 import { formatClock } from "@/lib/format";
+import { CableField } from "../workout/cable-field";
 import { Chip } from "../workout/chip";
-import { Stepper } from "../workout/stepper";
 
 interface VariantsSectionProps {
   variants: ExerciseVariant[];
@@ -82,22 +81,19 @@ export function VariantsSection({
               <fieldset className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-3.5">
                 <legend className="px-1 text-sm font-semibold">Variante « {variant.name} »</legend>
                 {cable && (
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-sm font-medium" aria-hidden="true">
-                      Position de la poulie
-                    </span>
-                    <Stepper
-                      label={`Position de la poulie, ${variant.name}`}
-                      value={
-                        variant.cablePosition === undefined ? "—" : String(variant.cablePosition)
-                      }
-                      onStep={(direction) => {
-                        const next = stepCablePosition(variant.cablePosition, direction);
-                        if (next === undefined) clear(variant.id, "cablePosition");
-                        else patch(variant.id, { cablePosition: next });
-                      }}
-                    />
-                  </div>
+                  <CableField
+                    label="Position de la poulie"
+                    name={`Position de la poulie, ${variant.name}`}
+                    buttonName={`Position de la poulie, ${variant.name}`}
+                    value={variant.cablePosition}
+                    emptyHint={SAME_AS_EXERCISE}
+                    onValue={(cablePosition) =>
+                      cablePosition === undefined
+                        ? clear(variant.id, "cablePosition")
+                        : patch(variant.id, { cablePosition })
+                    }
+                    onInvalidChange={onInvalidChange}
+                  />
                 )}
                 <div className="grid grid-cols-2 items-start gap-3">
                   <NumberField

@@ -39,6 +39,8 @@ export function readNumber(
 }
 
 interface CommonProps extends NumberRules {
+  /** Identifiant du champ, pour un libellé placé ailleurs (`<label htmlFor>`) ; généré sinon. */
+  id?: string;
   /** Libellé visible au-dessus du champ ; absent quand un en-tête de colonne le porte déjà. */
   label?: React.ReactNode;
   /**
@@ -68,8 +70,18 @@ type NumberFieldProps = CommonProps &
  * transmise reste la dernière valide (RGAA 11.10, 11.11 ; WCAG 3.3.1).
  */
 export function NumberField(props: NumberFieldProps) {
-  const { label, name, emptyHint, onInvalidChange, className, inputClassName, ...rules } = props;
-  const id = useId();
+  const {
+    id: givenId,
+    label,
+    name,
+    emptyHint,
+    onInvalidChange,
+    className,
+    inputClassName,
+    ...rules
+  } = props;
+  const generatedId = useId();
+  const id = givenId ?? generatedId;
   const [text, setText] = useState(() => numberText(props.value));
   // Une valeur changée ailleurs (annulation, mode plein écran) remplace le texte, sauf s'il la dit
   // déjà (« 22, » pendant la frappe de « 22,5 »).

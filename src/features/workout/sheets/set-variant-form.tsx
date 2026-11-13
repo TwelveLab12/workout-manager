@@ -7,9 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SheetClose, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { StickyFooter } from "./sticky-footer";
-import { stepCablePosition } from "@/domain/cable";
 import type { ExerciseRef, WorkoutSet } from "@/domain/workout";
-import { Stepper } from "../stepper";
+import { CableField } from "../cable-field";
 
 export interface SetVariantValues {
   reps: number;
@@ -132,19 +131,22 @@ export function SetVariantForm({
           />
         </div>
         {hasCable && (
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1.5 text-sm font-medium">
-              Réglage de la poulie pour cette série{" "}
-              <span className="text-muted-foreground font-normal">(facultatif)</span>
-            </legend>
-            <Stepper
-              label="Position de la poulie"
-              value={cablePosition === undefined ? "—" : String(cablePosition)}
-              onStep={(direction) =>
-                setCablePosition((current) => stepCablePosition(current, direction))
-              }
-            />
-          </fieldset>
+          <CableField
+            label={
+              <>
+                Position de la poulie pour cette série{" "}
+                <span className="text-muted-foreground font-normal">(facultatif)</span>
+              </>
+            }
+            buttonName="Position de la poulie"
+            value={cablePosition}
+            // Une série sans réglage propre reprend celui de l'exercice (ADR 0024).
+            emptyHint={
+              exercise.cablePositions ? "Vide : comme l'exercice" : "Vide : pas de réglage"
+            }
+            onValue={setCablePosition}
+            onInvalidChange={onInvalidChange}
+          />
         )}
         {canChain && (
           <label className="flex min-h-12 items-center gap-3 text-sm font-medium">
