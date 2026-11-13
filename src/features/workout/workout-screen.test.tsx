@@ -1272,6 +1272,35 @@ describe("routines", () => {
     await waitFor(async () => expect((await templates())[0]?.name).toBe("Jambes B"));
     expect((await templates())[0]).toMatchObject({ template: true, date: template!.date });
   });
+
+  it("ouvre une routine neuve nommée « Routine N », enregistrée à son premier changement", async () => {
+    await repository.save({
+      ...createWorkout({ id: crypto.randomUUID(), date: today(), now: T }),
+      template: true,
+      name: "Push",
+    });
+    const id = crypto.randomUUID();
+    const user = userEvent.setup();
+    render(<WorkoutScreen workoutId={id} newTemplate />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Routine 2" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Retour à Routines" })).toHaveAttribute(
+      "href",
+      "/routines",
+    );
+    expect(screen.getByText(/pour commencer la routine/)).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe("Routine 2 | Workout Manager"));
+    // Ouverte, pas encore enregistrée : quitter maintenant ne laisserait rien dans la liste.
+    expect(await repository.get(id)).toBeUndefined();
+
+    await user.click(screen.getByRole("button", { name: "+ Exercice" }));
+    const dialog = await sheet();
+    await user.type(within(dialog).getByLabelText("Nom de l'exercice"), "Squat");
+    await user.click(within(dialog).getByRole("button", { name: /Créer « Squat »/ }));
+    await user.click(await screen.findByRole("button", { name: "Ajouter à la séance" }));
+    await waitFor(async () =>
+      expect(await repository.get(id)).toMatchObject({ name: "Routine 2", template: true }),
+    );
+  });
 });
 
 describe("mode série par série", () => {

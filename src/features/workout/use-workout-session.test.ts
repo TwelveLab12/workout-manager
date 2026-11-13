@@ -159,6 +159,48 @@ describe("useWorkoutSession : chargement", () => {
   });
 });
 
+describe("useWorkoutSession : routine neuve", () => {
+  const renderNew = (repository: DexieWorkoutRepository, workoutId: string) =>
+    renderHook(() => useWorkoutSession({ repository, workoutId, newTemplate: true, clock }));
+
+  it("ouvre une routine vide sous l'identifiant demandé, nommée, sans l'enregistrer", async () => {
+    const repository = setup();
+    await repository.save(seeded({ template: true, name: "Push" }));
+    await repository.save(seeded({ name: "Séance" }));
+    const id = uuid();
+    const state = await ready(renderNew(repository, id));
+    expect(state.workout).toMatchObject({
+      id,
+      name: "Routine 2",
+      template: true,
+      date: "2026-10-07",
+      items: [],
+    });
+    expect(state.version).toBe(0);
+    expect(await repository.get(id)).toBeUndefined();
+  });
+
+  it("l'enregistre au premier changement, puis la même adresse la rouvre", async () => {
+    const repository = setup();
+    const id = uuid();
+    const hook = renderNew(repository, id);
+    await ready(hook);
+    act(() =>
+      hook.result.current.apply((w) => addExercise(w, exercise("Squat"), NOW.toISOString())),
+    );
+    await waitFor(async () => expect(await repository.get(id)).toBeDefined());
+    expect(await repository.get(id)).toMatchObject({ name: "Routine 1", template: true });
+
+    const reopened = await ready(renderNew(repository, id));
+    expect(reopened.workout.items).toHaveLength(1);
+  });
+
+  it("sans le drapeau, un identifiant inconnu reste introuvable", async () => {
+    const hook = render(setup(), uuid());
+    await waitFor(() => expect(hook.result.current.state.status).toBe("not-found"));
+  });
+});
+
 describe("useWorkoutSession : changements", () => {
   const add =
     (item: ReturnType<typeof exercise>): Change =>

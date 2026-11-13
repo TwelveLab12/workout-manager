@@ -432,6 +432,41 @@ test("enregistre une séance comme routine, la démarre depuis la liste et modif
   await expect(historyEntries(page)).toHaveCount(2);
 });
 
+test("crée une routine depuis la page Routines, enregistrée à son premier changement", async ({
+  page,
+}) => {
+  const back = () => page.getByRole("banner").getByRole("link", { name: "Retour à Routines" });
+  await page.goto("/routines");
+  await expect(page.getByText(/Aucune routine pour le moment/)).toBeVisible();
+
+  // Ouverte puis quittée sans rien changer : rien n'est enregistré.
+  await page.getByRole("button", { name: "Nouvelle routine" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Routine 1" })).toBeVisible();
+  await back().click();
+  await expect(page.getByText(/Aucune routine pour le moment/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Nouvelle routine" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Routine 1" })).toBeVisible();
+  await expect(page).toHaveTitle("Routine 1 | Workout Manager");
+  await expect(page.getByRole("button", { name: /^Valider la série/ })).toHaveCount(0);
+  await addExercise(page, "Squat");
+  await back().click();
+  await expect(page.getByRole("heading", { level: 2, name: "Routine 1" })).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: /^Squat, \d+ séries?$/ }),
+  ).toBeVisible();
+
+  // Une fois enregistrée, l'adresse du brouillon rouvre la routine.
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: "Routine 1" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Squat" })).toBeVisible();
+
+  // La suivante prend le numéro d'après.
+  await back().click();
+  await page.getByRole("button", { name: "Nouvelle routine" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Routine 2" })).toBeVisible();
+});
+
 test("parcourt la séance série par série en plein écran, à 320 px, au glissement et aux boutons", async ({
   page,
 }) => {

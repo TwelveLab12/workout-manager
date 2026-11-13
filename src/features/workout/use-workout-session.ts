@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { createWorkout, type OperationResult } from "@/domain/operations";
+import { createEmptyTemplate, createWorkout, type OperationResult } from "@/domain/operations";
 import type { LockIssue, WorkoutIssue } from "@/domain/rules";
 import type { Workout } from "@/domain/workout";
+import { nextTemplateName } from "@/features/templates/template-name";
 import { toLocalDate } from "@/lib/format";
 import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
 
@@ -93,6 +94,11 @@ export interface LoadOptions {
   /** Séance à ouvrir ; sans identifiant, la séance du jour (reprise ou nouvelle). */
   workoutId: string | null;
   clock: () => Date;
+  /**
+   * Routine neuve (ADR 0045) : si aucune séance ne porte `workoutId`, une routine vide s'ouvre sous
+   * cet identifiant, au lieu de « introuvable ».
+   */
+  newTemplate?: boolean;
 }
 
 /**
@@ -111,18 +117,30 @@ export function isRunningToday(workout: Workout, today: string): boolean {
 /**
  * Charge la séance demandée, ou la séance du jour : la plus récente en cours aujourd'hui (voir
  * `isRunningToday`), sinon une séance neuve. Une séance neuve n'est enregistrée qu'à son premier
- * changement, pour ne pas remplir l'historique de séances vides.
+ * changement, pour ne pas remplir l'historique de séances vides ; une routine neuve non plus, pour ne
+ * pas remplir la liste des routines.
  */
 export async function loadSession({
   repository,
   workoutId,
   clock,
+  newTemplate = false,
 }: LoadOptions): Promise<{ type: "loaded"; workout: Workout } | { type: "missing" }> {
+  const now = clock();
   if (workoutId) {
     const workout = await repository.get(workoutId);
-    return workout ? { type: "loaded", workout } : { type: "missing" };
+    if (workout) return { type: "loaded", workout };
+    if (!newTemplate) return { type: "missing" };
+    return {
+      type: "loaded",
+      workout: createEmptyTemplate({
+        id: workoutId,
+        date: toLocalDate(now),
+        name: nextTemplateName(await repository.list()),
+        now: now.toISOString(),
+      }),
+    };
   }
-  const now = clock();
   const today = toLocalDate(now);
   const running = (await repository.list())
     .filter((workout) => isRunningToday(workout, today))
@@ -137,6 +155,8 @@ export async function loadSession({
 export interface UseWorkoutSessionOptions {
   repository: WorkoutRepository;
   workoutId: string | null;
+  /** Routine neuve, ouverte en brouillon sous `workoutId` (voir `LoadOptions`). */
+  newTemplate?: boolean;
   /** Injectable pour les tests. */
   clock?: () => Date;
 }
@@ -146,6 +166,7 @@ const defaultClock = () => new Date();
 export function useWorkoutSession({
   repository,
   workoutId,
+  newTemplate = false,
   clock = defaultClock,
 }: UseWorkoutSessionOptions) {
   const [state, dispatch] = useReducer(reducer, { status: "loading" } as SessionState);
@@ -155,7 +176,7 @@ export function useWorkoutSession({
 
   useEffect(() => {
     let cancelled = false;
-    loadSession({ repository, workoutId, clock }).then(
+    loadSession({ repository, workoutId, clock, newTemplate }).then(
       (action) => {
         if (!cancelled) dispatch(action);
       },
@@ -166,7 +187,7 @@ export function useWorkoutSession({
     return () => {
       cancelled = true;
     };
-  }, [repository, workoutId, clock]);
+  }, [repository, workoutId, clock, newTemplate]);
 
   // Chaque version est écrite, à la suite de la précédente : l'ordre des écritures suit l'ordre
   // des changements même si l'utilisateur enchaîne les appuis plus vite qu'IndexedDB ne répond.

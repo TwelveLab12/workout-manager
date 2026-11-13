@@ -55,6 +55,7 @@ import { usePreferences } from "@/features/preferences/use-preferences";
 import { LoadState } from "@/components/load-state";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { PageHeader } from "@/features/navigation/page-header";
+import { NEW_TEMPLATE_LABEL } from "@/features/templates/new-template";
 import { templatePageTitle, UNNAMED_TEMPLATE } from "@/features/templates/template-name";
 import { BottomBar, ReorderBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
@@ -128,15 +129,21 @@ function scrollToEnd() {
 interface WorkoutScreenProps {
   /** Séance de l'historique à ouvrir ; sans identifiant, la séance du jour. */
   workoutId: string | null;
+  /**
+   * Routine neuve (ADR 0045) : tant qu'aucune séance ne porte `workoutId`, une routine vide s'ouvre
+   * sous cet identifiant, enregistrée à son premier changement.
+   */
+  newTemplate?: boolean;
 }
 
 /** Remonte l'écran à zéro quand on démarre une nouvelle séance : le chargement repart du début. */
-export function WorkoutScreen({ workoutId }: WorkoutScreenProps) {
+export function WorkoutScreen({ workoutId, newTemplate = false }: WorkoutScreenProps) {
   const [generation, setGeneration] = useState(0);
   return (
     <WorkoutSession
-      key={`${workoutId ?? "jour"}-${generation}`}
+      key={`${workoutId ?? "jour"}-${newTemplate}-${generation}`}
       workoutId={workoutId}
+      newTemplate={newTemplate}
       onNewSession={() => setGeneration((value) => value + 1)}
     />
   );
@@ -144,12 +151,14 @@ export function WorkoutScreen({ workoutId }: WorkoutScreenProps) {
 
 function WorkoutSession({
   workoutId,
+  newTemplate,
   onNewSession,
 }: WorkoutScreenProps & { onNewSession: () => void }) {
   const repository = getWorkoutRepository();
   const { state, saveError, apply, undo, dismissUndo } = useWorkoutSession({
     repository,
     workoutId,
+    newTemplate,
   });
   const [sheet, setSheet] = useState<SheetState | null>(null);
   /** Mode « série par série » plein écran (#68). */
@@ -234,11 +243,14 @@ function WorkoutSession({
   }, [pageTitle]);
 
   // Titre d'une routine sans nom : le libellé de sa carte (WCAG 3.2.4), repris en indice au renommage.
+  // Pendant le chargement d'une routine neuve, le bouton qui l'a ouverte.
   const defaultTitle = readyWorkout?.template
     ? UNNAMED_TEMPLATE
-    : workoutId
-      ? "Séance passée"
-      : "Séance du jour";
+    : newTemplate && !readyWorkout
+      ? NEW_TEMPLATE_LABEL
+      : workoutId
+        ? "Séance passée"
+        : "Séance du jour";
   const title = readyWorkout?.name || defaultTitle;
 
   if (state.status !== "ready") {
