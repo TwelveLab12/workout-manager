@@ -33,13 +33,17 @@ synchronisée.
   renommée. Rien ne gardant l'ancienne version, il n'y a pas d'annulation : une feuille de
   confirmation nomme la routine, dit ce qui est remplacé et résume avant / après (« 1 exercice ·
   1 série » → « 2 exercices · 3 séries »). « Annuler » est le premier bouton atteint. La routine est
-  relue juste avant l'écriture ; supprimée entre-temps, elle n'est pas recréée et l'échec est annoncé.
+  relue juste avant l'écriture ; supprimée entre-temps, elle n'est pas recréée : le message le dit
+  et propose d'enregistrer la séance comme routine, puisque réessayer ne servirait à rien.
 - **Variante** : une nouvelle routine, comme « Enregistrer comme routine », sous un nom proposé
   « <routine> (variante) », puis « (variante 2) »… jusqu'au premier nom libre (comparaison de 0045),
   raccourci pour tenir dans les 60 caractères du champ. Une routine d'origine sans nom donne
   « Routine N ». La variante ne porte pas de lien vers la routine d'origine.
 - **Résultat dans la feuille**, comme pour « Enregistrer comme routine » : message d'état qui prend le
-  focus et lien « Voir les routines » ; un échec d'écriture est une alerte reliée au bouton.
+  focus et lien « Voir les routines » ; un échec est une alerte reliée au bouton, vidée à chaque
+  essai pour qu'un même échec répété soit annoncé de nouveau. Le texte qui distingue les deux
+  actions (« seront remplacés », « reste inchangée ») est la description du dialogue, lue à
+  l'ouverture.
 
 ## Conséquences
 
