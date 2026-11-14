@@ -80,6 +80,16 @@ describe("exportBackup / parseBackup", () => {
     });
   });
 
+  it("conserve la routine d'origine d'une séance (ADR 0047)", () => {
+    const linked: Workout = { ...sampleWorkout(), templateId: uuid() };
+    expect(parseBackup(exportBackup([linked], T1))).toEqual({ ok: true, workouts: [linked] });
+  });
+
+  it("refuse une routine d'origine qui n'est pas un identifiant", () => {
+    const raw = { ...JSON.parse(JSON.stringify(sampleWorkout())), templateId: "routine" };
+    expect(parseWorkoutDocument(raw)).toMatchObject({ ok: false });
+  });
+
   it("conserve les champs inconnus d'une version plus récente, à tous les niveaux", () => {
     const base = sampleWorkout();
     const raw = JSON.parse(JSON.stringify(base));

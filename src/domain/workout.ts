@@ -75,6 +75,12 @@ export interface Workout extends Syncable {
    * l'historique ni comme séance du jour.
    */
   template?: true;
+  /**
+   * Routine d'origine d'une séance démarrée depuis elle (ADR 0047) : la séance peut la mettre à
+   * jour ou en enregistrer une variante. Absent sur une routine, sur une séance libre et sur une
+   * séance démarrée avant ce lien.
+   */
+  templateId?: string;
   /** Liste ordonnée. Un élément supprimé est retiré de la liste. */
   items: WorkoutItem[];
 }
