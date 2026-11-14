@@ -74,6 +74,18 @@ async function renderLoaded() {
   return { ...view, user: userEvent.setup() };
 }
 
+/** La séance du jour devient issue d'une routine (vide) qui porte ce nom (ADR 0047). */
+async function linkToRoutine(name: string) {
+  const [session] = await repository.list();
+  const origin = {
+    ...createWorkout({ id: crypto.randomUUID(), date: "2026-10-01", now: T }),
+    template: true as const,
+    name,
+  };
+  await repository.save(origin);
+  await repository.save({ ...session!, templateId: origin.id });
+}
+
 /** « Réorganiser » vit dans le menu de l'application (actions de la page). */
 async function enterReorder(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
@@ -217,6 +229,49 @@ describe("WorkoutScreen (accessibilité)", () => {
     await user.click(await screen.findByRole("button", { name: /Enregistrer comme routine/ }));
     const dialog = await screen.findByRole("dialog", { name: "Enregistrer comme routine" });
     await waitFor(() => expect(within(dialog).getByLabelText(/Nom de la routine/)).toHaveFocus());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(menu).toHaveFocus();
+  });
+
+  it("mettre à jour la routine d'origine : confirmation puis résultat sans violation, au clavier seul", async () => {
+    await linkToRoutine("Push");
+    const { user } = await renderLoaded();
+    const menu = screen.getByRole("button", { name: "Menu de l'application" });
+    await user.click(menu);
+    await user.click(await screen.findByRole("button", { name: "Mettre à jour la routine" }));
+    const dialog = await screen.findByRole("dialog", { name: "Mettre à jour la routine" });
+    // Le dialogue est décrit par ce qu'il remplace, annoncé à l'ouverture.
+    expect(dialog).toHaveAccessibleDescription(/de « Push » seront remplacés/);
+    expect(await a11yViolations(dialog)).toEqual([]);
+    // Le premier bouton atteint est le moins risqué : rien ne garde l'ancienne version.
+    const cancel = within(dialog).getByRole("button", { name: "Annuler" });
+    await waitFor(() => expect(cancel).toHaveFocus());
+    await user.tab();
+    expect(within(dialog).getByRole("button", { name: "Mettre à jour" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    const status = await within(dialog).findByRole("status");
+    expect(status).toHaveTextContent("La routine « Push » est mise à jour.");
+    await waitFor(() => expect(status).toHaveFocus());
+    expect(await a11yViolations(dialog)).toEqual([]);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(menu).toHaveFocus();
+  });
+
+  it("enregistrer comme variante : sans violation, focus sur le nom proposé, Échap le rend au menu", async () => {
+    await linkToRoutine("Push");
+    const { user } = await renderLoaded();
+    const menu = screen.getByRole("button", { name: "Menu de l'application" });
+    await user.click(menu);
+    await user.click(await screen.findByRole("button", { name: "Enregistrer comme variante" }));
+    const dialog = await screen.findByRole("dialog", { name: "Enregistrer comme variante" });
+    // Le focus va au champ : la description annonce ce qui distingue la variante de la mise à jour.
+    expect(dialog).toHaveAccessibleDescription(/« Push » reste inchangée/);
+    expect(await a11yViolations(dialog)).toEqual([]);
+    const input = within(dialog).getByLabelText(/Nom de la routine/);
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(input).toHaveValue("Push (variante)");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(menu).toHaveFocus();

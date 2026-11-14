@@ -401,7 +401,10 @@ export function createEmptyTemplate(input: {
   return { ...createWorkout({ id, date, now }), name: name.trim() || undefined, template: true };
 }
 
-/** Initialise une séance en cours, à la date donnée, depuis un modèle (qui reste inchangé). */
+/**
+ * Initialise une séance en cours, à la date donnée, depuis un modèle (qui reste inchangé). La
+ * séance garde la référence du modèle (ADR 0047).
+ */
 export function createWorkoutFromTemplate(input: {
   template: Workout;
   id: string;
@@ -414,12 +417,28 @@ export function createWorkoutFromTemplate(input: {
     id,
     date,
     name: template.name,
+    templateId: template.id,
     endedAt: null,
     items: freshItems(template.items, now, uuid),
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
   };
+}
+
+/**
+ * Remplace la structure d'un modèle par celle d'une séance (ADR 0047), comme `createTemplate` :
+ * séries à valider, sans notes ni horodatages d'exécution. Le modèle garde son identité (id, nom,
+ * date, création) ; seul `updatedAt` avance, ce qui suffit à la synchro (la plus récente gagne).
+ */
+export function updateTemplateFromWorkout(input: {
+  template: Workout;
+  workout: Workout;
+  now: IsoDateTime;
+  uuid: () => string;
+}): Workout {
+  const { template, workout, now, uuid } = input;
+  return { ...template, items: freshItems(workout.items, now, uuid), updatedAt: now };
 }
 
 // --- Fin de séance ---------------------------------------------------------------------------

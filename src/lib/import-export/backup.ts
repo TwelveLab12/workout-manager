@@ -58,6 +58,7 @@ const workoutSchema = z.looseObject({
   name: z.string().optional(),
   notes: z.string().optional(),
   template: z.literal(true).optional(),
+  templateId: id.optional(),
   items: z.array(itemSchema),
 }) satisfies z.ZodType<Workout>;
 

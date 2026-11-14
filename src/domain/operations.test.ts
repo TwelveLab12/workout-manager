@@ -25,6 +25,7 @@ import {
   updateExerciseRef,
   updateRestDuration,
   updateSet,
+  updateTemplateFromWorkout,
   updateWorkoutInfo,
   isValidDate,
   type OperationResult,
@@ -464,6 +465,7 @@ describe("modèles de séance", () => {
       endedAt: null,
     });
     expect(session.template).toBeUndefined();
+    expect(session.templateId).toBe("tpl");
     expect(session.items.map((i) => i.type)).toEqual(["exercise", "rest", "exercise"]);
     expect(session.items[0]?.id).not.toBe(template.items[0]?.id);
     expect(JSON.stringify(template)).toBe(before);
@@ -477,6 +479,91 @@ describe("modèles de séance", () => {
         T2,
       ).ok,
     ).toBe(true);
+  });
+
+  it("un modèle ne porte pas de modèle d'origine, même enregistré depuis une séance liée", () => {
+    const linked = { ...executed(), templateId: "tpl-origine" };
+    const template = createTemplate({
+      workout: linked,
+      id: "t",
+      name: "X",
+      now: T2,
+      uuid: counter(),
+    });
+    expect(template.templateId).toBeUndefined();
+  });
+
+  describe("mise à jour d'un modèle depuis une séance (ADR 0047)", () => {
+    const T3 = "2026-10-10T09:00:00.000Z";
+    const original = () =>
+      createTemplate({
+        workout: workoutOf(ex("x", ["sx"])),
+        id: "tpl",
+        name: "Jambes A",
+        now: T2,
+        uuid: counter(),
+      });
+
+    it("remplace la structure et garde l'identité du modèle", () => {
+      const template = original();
+      const updated = updateTemplateFromWorkout({
+        template,
+        workout: executed(),
+        now: T3,
+        uuid: counter(),
+      });
+      expect(updated).toMatchObject({
+        id: "tpl",
+        name: "Jambes A",
+        date: template.date,
+        template: true,
+        endedAt: null,
+        deletedAt: null,
+        createdAt: T2,
+        updatedAt: T3,
+      });
+      expect(updated.notes).toBeUndefined();
+      expect(updated.items.map((i) => i.type)).toEqual(["exercise", "rest", "exercise"]);
+      const squat = updated.items[0];
+      if (squat?.type !== "exercise") throw new Error("exercice attendu");
+      expect(squat.exercise).toEqual({ name: "Squat", equipment: "Barre" });
+      expect(squat.sets.map((s) => s.done)).toEqual([false, false]);
+      expect(squat.sets[1]).toMatchObject({ reps: 5, weight: 100, multiplier: 2, label: "Lourd" });
+      expect(squat.createdAt).toBe(T3);
+    });
+
+    it("garde le nom du modèle, même si la séance a été renommée", () => {
+      const updated = updateTemplateFromWorkout({
+        template: original(),
+        workout: { ...executed(), name: "Jambes du mardi" },
+        now: T3,
+        uuid: counter(),
+      });
+      expect(updated.name).toBe("Jambes A");
+    });
+
+    it("donne de nouveaux identifiants, sans toucher à la séance ni à l'ancien modèle", () => {
+      const source = executed();
+      const template = original();
+      const before = { source: JSON.stringify(source), template: JSON.stringify(template) };
+      const updated = updateTemplateFromWorkout({
+        template,
+        workout: source,
+        now: T3,
+        uuid: (() => {
+          const next = counter();
+          return () => `maj-${next()}`;
+        })(),
+      });
+      const ids = updated.items.flatMap((i) => [
+        i.id,
+        ...(i.type === "exercise" ? i.sets.map((s) => s.id) : []),
+      ]);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids.every((id) => id.startsWith("maj-"))).toBe(true);
+      expect(JSON.stringify(source)).toBe(before.source);
+      expect(JSON.stringify(template)).toBe(before.template);
+    });
   });
 });
 

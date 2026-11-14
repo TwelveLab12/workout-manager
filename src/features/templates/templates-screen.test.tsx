@@ -126,7 +126,8 @@ describe("TemplatesScreen", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
     const all = await repository.list();
     const session = all.find((w) => !w.template)!;
-    expect(session).toMatchObject({ name: "Pull", endedAt: null });
+    // La séance garde sa routine d'origine, pour la mettre à jour ensuite (ADR 0047).
+    expect(session).toMatchObject({ name: "Pull", endedAt: null, templateId: source.id });
     const first = session.items[0];
     expect(first?.type === "exercise" ? first.sets.map((s) => s.done) : []).toEqual([false, false]);
     expect(all.find((w) => w.template)).toMatchObject({ id: source.id, updatedAt: T });

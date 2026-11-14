@@ -477,6 +477,44 @@ test("crée une routine depuis la page Routines, enregistrée à son premier cha
   await expect(page.getByRole("heading", { level: 1, name: "Routine 2" })).toBeVisible();
 });
 
+test("met à jour la routine d'origine depuis une séance ajustée (ADR 0047)", async ({ page }) => {
+  await page.goto("/routines");
+  await page.getByRole("button", { name: "Nouvelle routine" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Routine 1" })).toBeVisible();
+  await addExercise(page, "Squat");
+  await page.getByRole("banner").getByRole("link", { name: "Retour à Routines" }).click();
+
+  // La séance du jour, démarrée de la routine, monte la charge.
+  await page.getByRole("button", { name: "Démarrer une séance depuis Routine 1" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Squat" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Poids kg, série 1 de Squat" }).click();
+  await page.keyboard.type("62,5");
+
+  await freezeTransitions(page);
+  await page.getByRole("button", { name: "Menu de l'application" }).click();
+  await page.getByRole("button", { name: "Mettre à jour la routine" }).click();
+  // Le titre de la feuille change avec le résultat : le dialogue est repéré sans son nom ensuite.
+  await expect(page.getByRole("dialog", { name: "Mettre à jour la routine" })).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("de « Routine 1 » seront remplacés par ceux de cette séance");
+  await expect(dialog.getByRole("button", { name: "Annuler" })).toBeFocused();
+  expect(await wcagViolations(page)).toEqual([]);
+  await dialog.getByRole("button", { name: "Mettre à jour", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Routine mise à jour" })).toBeVisible();
+  await expect(dialog.getByRole("status")).toHaveText("La routine « Routine 1 » est mise à jour.");
+  await expect(dialog.getByRole("status")).toBeFocused();
+  await dialog.getByRole("link", { name: "Voir les routines" }).click();
+
+  // La routine porte la nouvelle charge, et reste seule dans la liste.
+  await expect(page).toHaveURL(/\/routines$/);
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Routine 1"]);
+  await page.getByRole("link", { name: "Modifier Routine 1" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Routine 1" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Poids kg, série 1 de Squat" })).toHaveValue(
+    "62,5",
+  );
+});
+
 test("parcourt la séance série par série en plein écran, à 320 px, au glissement et aux boutons", async ({
   page,
 }) => {
