@@ -31,8 +31,40 @@ export function templatePageTitle(template: Pick<Workout, "name">): string {
  */
 export function nextTemplateName(workouts: readonly Pick<Workout, "name" | "template">[]): string {
   const templates = workouts.filter((workout) => workout.template);
-  const taken = new Set(templates.map((template) => template.name?.trim().toLocaleLowerCase("fr")));
+  const taken = takenNames(templates);
   let n = templates.length + 1;
   while (taken.has(`routine ${n}`)) n++;
   return `Routine ${n}`;
+}
+
+/** Longueur maximale d'un nom de routine, celle du champ « Nom de la routine ». */
+export const TEMPLATE_NAME_MAX_LENGTH = 60;
+
+/**
+ * Nom proposé à une variante d'une routine (ADR 0047) : « Push (variante) », puis
+ * « Push (variante 2) »… jusqu'au premier nom libre, pour que deux routines ne se confondent pas.
+ * Le nom d'origine est raccourci pour que le tout tienne dans le champ. Une routine d'origine sans
+ * nom donne « Routine N », comme une routine neuve.
+ */
+export function nextVariantName(
+  origin: Pick<Workout, "name">,
+  workouts: readonly Pick<Workout, "name" | "template">[],
+): string {
+  const base = origin.name?.trim();
+  if (!base) return nextTemplateName(workouts);
+  const taken = takenNames(workouts.filter((workout) => workout.template));
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? " (variante)" : ` (variante ${n})`;
+    const name = `${base.slice(0, TEMPLATE_NAME_MAX_LENGTH - suffix.length).trimEnd()}${suffix}`;
+    if (!taken.has(normalizedName(name))) return name;
+  }
+}
+
+/** Comparaison des noms : sans casse ni espaces autour (ADR 0045). */
+function normalizedName(name: string | undefined): string | undefined {
+  return name?.trim().toLocaleLowerCase("fr");
+}
+
+function takenNames(templates: readonly Pick<Workout, "name">[]): Set<string | undefined> {
+  return new Set(templates.map((template) => normalizedName(template.name)));
 }

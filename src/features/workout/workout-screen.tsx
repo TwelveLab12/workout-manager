@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpDown, ClipboardPlus } from "lucide-react";
+import { ArrowUpDown, ClipboardCopy, ClipboardPen, ClipboardPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   addExercise,
@@ -23,6 +23,7 @@ import {
   updateExerciseRef,
   updateRestDuration,
   updateSet,
+  updateTemplateFromWorkout,
   updateWorkoutInfo,
 } from "@/domain/operations";
 import {
@@ -57,9 +58,12 @@ import { PageHeader } from "@/features/navigation/page-header";
 import { NEW_TEMPLATE_LABEL } from "@/features/templates/new-template";
 import {
   nextTemplateName,
+  nextVariantName,
+  templateName,
   templatePageTitle,
   UNNAMED_TEMPLATE,
 } from "@/features/templates/template-name";
+import { templateSummary } from "@/features/templates/template-preview";
 import { BottomBar, ReorderBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
 import { firstUnvalidatedSet, flattenSets, FullscreenSession } from "./fullscreen-session";
@@ -80,6 +84,7 @@ import { RestForm } from "./sheets/rest-form";
 import { SetVariantForm } from "./sheets/set-variant-form";
 import { SessionInfoForm } from "./sheets/session-info-form";
 import { TemplateForm } from "./sheets/template-form";
+import { UpdateTemplateForm } from "./sheets/update-template-form";
 import { WorkoutSheet } from "./sheets/workout-sheet";
 import { UndoToast } from "./undo-toast";
 import { useAnnouncer } from "./use-announcer";
@@ -105,7 +110,11 @@ type SheetState =
   | { kind: "rest"; restId: string | null }
   | { kind: "edit-session" }
   /** `defaultName` : nom proposé, le libellé de la séance ou celui d'une routine neuve. */
-  | { kind: "save-template"; defaultName: string };
+  | { kind: "save-template"; defaultName: string }
+  /** Variante de la routine d'origine (ADR 0047) : `defaultName`, « <routine> (variante) ». */
+  | { kind: "save-variant"; defaultName: string }
+  /** Mise à jour de la routine d'origine depuis la séance (ADR 0047). */
+  | { kind: "update-template" };
 
 const uuid = () => crypto.randomUUID();
 const isoNow = () => new Date().toISOString();
@@ -172,6 +181,9 @@ function WorkoutSession({
   /** Enregistrement comme modèle : nom du modèle créé (`null` avant) et échec d'écriture. */
   const [savedTemplate, setSavedTemplate] = useState<string | null>(null);
   const [templateFailed, setTemplateFailed] = useState(false);
+  /** Mise à jour de la routine d'origine (ADR 0047) : son nom une fois faite (`null` avant), échec. */
+  const [updatedTemplate, setUpdatedTemplate] = useState<string | null>(null);
+  const [updateFailed, setUpdateFailed] = useState(false);
   /**
    * Nom proposé par « Enregistrer comme routine » à une séance sans libellé : « Routine N », comme
    * « Nouvelle routine » (ADR 0045). Il dépend des routines enregistrées, donc d'une lecture : elle
@@ -180,19 +192,32 @@ function WorkoutSession({
    * après chaque enregistrement ; vide tant que la lecture n'a pas abouti (champ vide, comme avant).
    */
   const [suggestedTemplateName, setSuggestedTemplateName] = useState("");
-  const needsTemplateName =
-    state.status === "ready" && !state.workout.template && !state.workout.name;
+  /**
+   * Routine d'origine d'une séance démarrée depuis elle (ADR 0047), lue d'avance avec le nom proposé
+   * à une variante, pour la même raison. `null` tant que la lecture n'a pas abouti, ou quand la
+   * routine est supprimée ou pas encore arrivée sur cet appareil : la séance propose alors
+   * « Enregistrer comme routine », comme une séance libre.
+   */
+  const [origin, setOrigin] = useState<{ template: Workout; variantName: string } | null>(null);
+  const isSession = state.status === "ready" && !state.workout.template;
+  const needsTemplateName = isSession && !state.workout.name;
+  const originId = isSession ? state.workout.templateId : undefined;
   useEffect(() => {
-    if (!needsTemplateName) return;
+    if (!needsTemplateName && originId === undefined) return;
     let cancelled = false;
     repository.list().then(
-      (workouts) => !cancelled && setSuggestedTemplateName(nextTemplateName(workouts)),
+      (workouts) => {
+        if (cancelled) return;
+        setSuggestedTemplateName(nextTemplateName(workouts));
+        const template = workouts.find((w) => w.template && w.id === originId);
+        setOrigin(template ? { template, variantName: nextVariantName(template, workouts) } : null);
+      },
       () => {},
     );
     return () => {
       cancelled = true;
     };
-  }, [needsTemplateName, repository, savedTemplate]);
+  }, [needsTemplateName, originId, repository, savedTemplate, updatedTemplate]);
   const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
   /** Réglages globaux des exercices, lus à l'ouverture de « Ajouter un exercice » (ADR 0032). */
   /** Matériel de l'utilisateur, proposé dans le formulaire d'exercice (ADR 0033). */
@@ -331,6 +356,20 @@ function WorkoutSession({
     setSavedTemplate(null);
     setTemplateFailed(false);
     openFromMenu({ kind: "save-template", defaultName: workout.name || suggestedTemplateName });
+  }
+
+  /** « Enregistrer comme variante » propose « <routine d'origine> (variante) » (lu d'avance). */
+  function openSaveVariant() {
+    if (!origin) return;
+    setSavedTemplate(null);
+    setTemplateFailed(false);
+    openFromMenu({ kind: "save-variant", defaultName: origin.variantName });
+  }
+
+  function openUpdateTemplate() {
+    setUpdatedTemplate(null);
+    setUpdateFailed(false);
+    openFromMenu({ kind: "update-template" });
   }
 
   const findFocusTarget = (selectors: string[]): HTMLElement | null => {
@@ -591,6 +630,34 @@ function WorkoutSession({
     );
   }
 
+  /**
+   * Remplace la structure de la routine d'origine par celle de la séance (ADR 0047). La routine est
+   * relue juste avant : un renommage arrivé par la synchro depuis la lecture d'avance n'est pas
+   * écrasé. Supprimée entre-temps, elle n'est pas recréée : c'est un échec.
+   */
+  function updateOriginTemplate() {
+    if (!origin) return;
+    repository
+      .get(origin.template.id)
+      .then((current) => {
+        if (!current?.template) throw new Error("routine d'origine introuvable");
+        const updated = updateTemplateFromWorkout({
+          template: current,
+          workout,
+          now: isoNow(),
+          uuid,
+        });
+        return repository.save(updated).then(() => updated);
+      })
+      .then(
+        (updated) => {
+          setUpdateFailed(false);
+          setUpdatedTemplate(templateName(updated));
+        },
+        () => setUpdateFailed(true),
+      );
+  }
+
   /** Au moins deux exercices, ou un exercice de deux séries : sinon il n'y a rien à ordonner. */
   const canReorder =
     exerciseIds.length > 1 ||
@@ -802,6 +869,27 @@ function WorkoutSession({
             onSubmit={saveAsTemplate}
           />
         );
+      case "save-variant":
+        return (
+          <TemplateForm
+            defaultName={sheet.defaultName}
+            savedName={savedTemplate}
+            failed={templateFailed}
+            variantOf={origin ? templateName(origin.template) : UNNAMED_TEMPLATE}
+            onSubmit={saveAsTemplate}
+          />
+        );
+      case "update-template":
+        return (
+          <UpdateTemplateForm
+            name={updatedTemplate ?? (origin ? templateName(origin.template) : UNNAMED_TEMPLATE)}
+            before={origin ? templateSummary(origin.template) : ""}
+            after={templateSummary(workout)}
+            updated={updatedTemplate !== null}
+            failed={updateFailed}
+            onConfirm={updateOriginTemplate}
+          />
+        );
     }
   }
 
@@ -824,15 +912,30 @@ function WorkoutSession({
           ...(!ended && canReorder && !reorderActive
             ? [{ label: "Réorganiser", icon: ArrowUpDown, onSelect: () => toggleReorder(true) }]
             : []),
+          // Séance démarrée d'une routine toujours là : la mettre à jour ou en faire une variante
+          // (ADR 0047). Sinon, en faire une routine.
           ...(isTemplate || workout.items.length === 0
             ? []
-            : [
-                {
-                  label: "Enregistrer comme routine",
-                  icon: ClipboardPlus,
-                  onSelect: openSaveTemplate,
-                },
-              ]),
+            : origin
+              ? [
+                  {
+                    label: "Mettre à jour la routine",
+                    icon: ClipboardPen,
+                    onSelect: openUpdateTemplate,
+                  },
+                  {
+                    label: "Enregistrer comme variante",
+                    icon: ClipboardCopy,
+                    onSelect: openSaveVariant,
+                  },
+                ]
+              : [
+                  {
+                    label: "Enregistrer comme routine",
+                    icon: ClipboardPlus,
+                    onSelect: openSaveTemplate,
+                  },
+                ]),
         ]}
         back={
           isTemplate

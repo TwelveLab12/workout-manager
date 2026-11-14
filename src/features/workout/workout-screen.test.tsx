@@ -7,6 +7,7 @@ import {
   createExercise,
   createRest,
   createSet,
+  createTemplate,
   createWorkout,
   insertRestAfter,
 } from "@/domain/operations";
@@ -1421,6 +1422,170 @@ describe("routines", () => {
     await waitFor(async () =>
       expect(await repository.get(id)).toMatchObject({ name: "Routine 2", template: true }),
     );
+  });
+});
+
+describe("routine d'origine (ADR 0047)", () => {
+  /** Routine « Push » (Squat, 1 série) et séance du jour démarrée depuis elle, puis ajustée. */
+  async function seedLinked(): Promise<{ origin: Workout; session: Workout }> {
+    const squat = createExercise({
+      id: crypto.randomUUID(),
+      now: T,
+      exercise: { name: "Squat" },
+      sets: [createSet(crypto.randomUUID(), { reps: 5, weight: 80 })],
+    });
+    const result = addExercise(
+      createWorkout({ id: crypto.randomUUID(), date: "2026-10-01", now: T }),
+      squat,
+      T,
+    );
+    if (!result.ok) throw new Error("fixture");
+    const origin = createTemplate({
+      workout: result.workout,
+      id: crypto.randomUUID(),
+      name: "Push",
+      now: T,
+      uuid: () => crypto.randomUUID(),
+    });
+    await repository.save(origin);
+    const session = { ...(await seedToday()), name: "Push", templateId: origin.id };
+    await repository.save(session);
+    return { origin, session };
+  }
+
+  const openMenu = async (user: Awaited<ReturnType<typeof renderToday>>) => {
+    await screen.findByRole("heading", { name: "Squat" });
+    await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
+    return sheet();
+  };
+  const templates = async () => (await repository.list()).filter((w) => w.template);
+
+  it("propose de mettre à jour la routine ou d'en faire une variante, plus « Enregistrer comme routine »", async () => {
+    await seedLinked();
+    const menu = await openMenu(await renderToday());
+    expect(
+      await within(menu).findByRole("button", { name: "Mettre à jour la routine" }),
+    ).toBeInTheDocument();
+    expect(within(menu).getByRole("button", { name: "Enregistrer comme variante" })).toBeVisible();
+    expect(within(menu).queryByRole("button", { name: /Enregistrer comme routine/ })).toBeNull();
+  });
+
+  it("routine d'origine supprimée : la séance propose « Enregistrer comme routine », comme une séance libre", async () => {
+    const { origin } = await seedLinked();
+    await repository.delete(origin.id, T);
+    const menu = await openMenu(await renderToday());
+    expect(
+      await within(menu).findByRole("button", { name: /Enregistrer comme routine/ }),
+    ).toBeInTheDocument();
+    expect(within(menu).queryByRole("button", { name: "Mettre à jour la routine" })).toBeNull();
+    expect(within(menu).queryByRole("button", { name: "Enregistrer comme variante" })).toBeNull();
+  });
+
+  it("met à jour la routine après confirmation : structure de la séance, nom et identité gardés", async () => {
+    const { origin, session } = await seedLinked();
+    await repository.save({ ...session, name: "Push du mardi" });
+    const user = await renderToday();
+    const menu = await openMenu(user);
+    await user.click(await within(menu).findByRole("button", { name: "Mettre à jour la routine" }));
+    const dialog = await screen.findByRole("dialog", { name: "Mettre à jour la routine" });
+    expect(dialog).toHaveTextContent(/de « Push » sont remplacés par ceux de cette séance/);
+    expect(dialog).toHaveTextContent("Routine actuelle1 exercice · 1 série");
+    expect(dialog).toHaveTextContent("Cette séance2 exercices · 3 séries");
+    await user.click(within(dialog).getByRole("button", { name: "Mettre à jour" }));
+
+    expect(await within(dialog).findByRole("status")).toHaveTextContent(
+      "La routine « Push » est mise à jour.",
+    );
+    expect(within(dialog).getByRole("link", { name: "Voir les routines" })).toHaveAttribute(
+      "href",
+      "/routines",
+    );
+    const [updated, ...others] = await templates();
+    expect(others).toEqual([]);
+    expect(updated).toMatchObject({
+      id: origin.id,
+      name: "Push",
+      date: origin.date,
+      createdAt: T,
+      template: true,
+    });
+    expect(updated?.updatedAt).not.toBe(T);
+    expect(updated?.items.map((i) => (i.type === "exercise" ? i.exercise.name : "pause"))).toEqual([
+      "Squat",
+      "pause",
+      "Tirage",
+    ]);
+    // La séance reste liée à sa routine, et inchangée.
+    expect(await repository.get(session.id)).toMatchObject({
+      templateId: origin.id,
+      name: "Push du mardi",
+    });
+  });
+
+  it("« Annuler » ne touche pas à la routine", async () => {
+    const { origin } = await seedLinked();
+    const user = await renderToday();
+    const menu = await openMenu(user);
+    await user.click(await within(menu).findByRole("button", { name: "Mettre à jour la routine" }));
+    const dialog = await screen.findByRole("dialog", { name: "Mettre à jour la routine" });
+    await user.click(within(dialog).getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await repository.get(origin.id)).toEqual(origin);
+  });
+
+  it("annonce l'échec de l'écriture, sans fermer la feuille", async () => {
+    await seedLinked();
+    const user = await renderToday();
+    const menu = await openMenu(user);
+    await user.click(await within(menu).findByRole("button", { name: "Mettre à jour la routine" }));
+    const dialog = await screen.findByRole("dialog", { name: "Mettre à jour la routine" });
+    const save = repository.save.bind(repository);
+    repository.save = (workout) =>
+      workout.template ? Promise.reject(new Error("quota")) : save(workout);
+    await user.click(within(dialog).getByRole("button", { name: "Mettre à jour" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "La routine n'a pas pu être mise à jour sur cet appareil.",
+    );
+    expect(
+      within(dialog).getByRole("button", { name: "Mettre à jour" }),
+    ).toHaveAccessibleDescription("La routine n'a pas pu être mise à jour sur cet appareil.");
+  });
+
+  it("routine supprimée entre l'ouverture et la confirmation : échec, la routine n'est pas recréée", async () => {
+    const { origin } = await seedLinked();
+    const user = await renderToday();
+    const menu = await openMenu(user);
+    await user.click(await within(menu).findByRole("button", { name: "Mettre à jour la routine" }));
+    const dialog = await screen.findByRole("dialog", { name: "Mettre à jour la routine" });
+    await repository.delete(origin.id, T);
+    await user.click(within(dialog).getByRole("button", { name: "Mettre à jour" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      /n'a pas pu être mise à jour/,
+    );
+    expect(await templates()).toEqual([]);
+  });
+
+  it("enregistre une variante sous « Push (variante) » proposé, sans toucher à la routine d'origine", async () => {
+    const { origin } = await seedLinked();
+    const user = await renderToday();
+    const menu = await openMenu(user);
+    await user.click(
+      await within(menu).findByRole("button", { name: "Enregistrer comme variante" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Enregistrer comme variante" });
+    expect(dialog).toHaveTextContent("Une nouvelle routine est créée : « Push » reste inchangée.");
+    const input = within(dialog).getByLabelText<HTMLInputElement>(/Nom de la routine/);
+    expect(input).toHaveValue("Push (variante)");
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, "Push (variante)".length]);
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+
+    expect(await within(dialog).findByRole("status")).toHaveTextContent(
+      "La routine « Push (variante) » est enregistrée.",
+    );
+    const all = await templates();
+    expect(all.map((t) => t.name).sort()).toEqual(["Push", "Push (variante)"]);
+    expect(await repository.get(origin.id)).toEqual(origin);
+    expect(all.find((t) => t.name === "Push (variante)")?.templateId).toBeUndefined();
   });
 });
 

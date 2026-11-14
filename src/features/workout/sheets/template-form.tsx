@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
+import { TEMPLATE_NAME_MAX_LENGTH } from "@/features/templates/template-name";
 import { SheetClose, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { StickyFooter } from "./sticky-footer";
 
@@ -16,14 +17,26 @@ interface TemplateFormProps {
   savedName: string | null;
   /** Échec de l'écriture sur l'appareil. */
   failed: boolean;
+  /**
+   * Variante d'une routine (ADR 0047) : son nom affiché. La feuille s'intitule alors « Enregistrer
+   * comme variante » et dit que la routine d'origine reste inchangée.
+   */
+  variantOf?: string;
   onSubmit: (name: string) => void;
 }
 
 /**
- * Enregistre la structure de la séance comme modèle (ADR 0027). Le résultat reste dans la feuille,
- * annoncé et avec le lien vers la liste : le focus ne se perd pas sur un bouton qui disparaît.
+ * Enregistre la structure de la séance comme modèle (ADR 0027), ou comme variante de sa routine
+ * d'origine (ADR 0047). Le résultat reste dans la feuille, annoncé et avec le lien vers la liste :
+ * le focus ne se perd pas sur un bouton qui disparaît.
  */
-export function TemplateForm({ defaultName, savedName, failed, onSubmit }: TemplateFormProps) {
+export function TemplateForm({
+  defaultName,
+  savedName,
+  failed,
+  variantOf,
+  onSubmit,
+}: TemplateFormProps) {
   const [name, setName] = useState(defaultName);
   const nameInput = useRef<HTMLInputElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
@@ -76,11 +89,14 @@ export function TemplateForm({ defaultName, savedName, failed, onSubmit }: Templ
     >
       <SheetHeader>
         <SheetTitle className="font-heading text-xl font-bold tracking-wide uppercase">
-          Enregistrer comme routine
+          {variantOf === undefined ? "Enregistrer comme routine" : "Enregistrer comme variante"}
         </SheetTitle>
       </SheetHeader>
       <div className="flex flex-col gap-3 px-4">
         <p className="text-muted-foreground text-sm">
+          {variantOf !== undefined && (
+            <>Une nouvelle routine est créée : « {variantOf} » reste inchangée. </>
+          )}
           Seuls les exercices, leur ordre, les séries, les charges et les réglages sont gardés : les
           séries validées et les notes ne le sont pas.
         </p>
@@ -93,7 +109,7 @@ export function TemplateForm({ defaultName, savedName, failed, onSubmit }: Templ
             id="template-name"
             ref={nameInput}
             value={name}
-            maxLength={60}
+            maxLength={TEMPLATE_NAME_MAX_LENGTH}
             autoComplete="off"
             placeholder="Ex. Haut du corps A"
             aria-describedby={failed ? "template-error" : undefined}

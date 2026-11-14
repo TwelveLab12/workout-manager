@@ -8,7 +8,12 @@ import {
   DexieWorkoutRepository,
   WorkoutDatabase,
 } from "@/lib/repositories/dexie-workout-repository";
-import { nextTemplateName, templatePageTitle } from "./template-name";
+import {
+  nextTemplateName,
+  nextVariantName,
+  TEMPLATE_NAME_MAX_LENGTH,
+  templatePageTitle,
+} from "./template-name";
 import { TemplatesScreen } from "./templates-screen";
 
 vi.mock("next/navigation", () => ({
@@ -73,6 +78,36 @@ describe("nextTemplateName", () => {
     // « Routine 2 » supprimée : il en reste deux, mais « Routine 3 » existe déjà.
     expect(nextTemplateName([routine("Routine 1"), routine("Routine 3")])).toBe("Routine 4");
     expect(nextTemplateName([routine(" routine 2 "), routine("Routine 3")])).toBe("Routine 4");
+  });
+});
+
+describe("nextVariantName (ADR 0047)", () => {
+  const routine = (name?: string) => ({ name, template: true as const });
+  const session = (name?: string) => ({ name });
+
+  it("ajoute « (variante) » au nom de la routine d'origine", () => {
+    expect(nextVariantName({ name: "Push" }, [routine("Push")])).toBe("Push (variante)");
+  });
+
+  it("numérote jusqu'au premier nom libre, sans casse ni espaces autour, séances exclues", () => {
+    const workouts = [
+      routine("Push"),
+      routine(" push (VARIANTE) "),
+      routine("Push (variante 2)"),
+      session("Push (variante 3)"),
+    ];
+    expect(nextVariantName({ name: "Push" }, workouts)).toBe("Push (variante 3)");
+  });
+
+  it("raccourcit un long nom pour que la variante tienne dans le champ", () => {
+    const long = "A".repeat(TEMPLATE_NAME_MAX_LENGTH);
+    const name = nextVariantName({ name: long }, [routine(long)]);
+    expect(name).toHaveLength(TEMPLATE_NAME_MAX_LENGTH);
+    expect(name.endsWith(" (variante)")).toBe(true);
+  });
+
+  it("une routine d'origine sans nom donne « Routine N », comme une routine neuve", () => {
+    expect(nextVariantName({ name: undefined }, [routine(), routine("Push")])).toBe("Routine 3");
   });
 });
 
