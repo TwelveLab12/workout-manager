@@ -16,10 +16,15 @@ interface UpdateTemplateFormProps {
   after: string;
   /** Après la mise à jour : `true`, `false` avant. */
   updated: boolean;
-  /** Échec de l'écriture sur l'appareil. */
-  failed: boolean;
+  /**
+   * Échec : écriture refusée par l'appareil (`write`, un nouvel essai peut passer), ou routine
+   * supprimée depuis l'ouverture (`missing`, réessayer ne servirait à rien).
+   */
+  failure: UpdateTemplateFailure | null;
   onConfirm: () => void;
 }
+
+export type UpdateTemplateFailure = "write" | "missing";
 
 /**
  * Confirme la mise à jour de la routine d'origine depuis la séance (ADR 0047). Rien n'en garde
@@ -32,9 +37,10 @@ export function UpdateTemplateForm({
   before,
   after,
   updated,
-  failed,
+  failure,
   onConfirm,
 }: UpdateTemplateFormProps) {
+  const failed = failure !== null;
   const result = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (updated) result.current?.focus();
@@ -75,8 +81,8 @@ export function UpdateTemplateForm({
           Mettre à jour la routine
         </SheetTitle>
         <SheetDescription className="text-foreground text-base">
-          Les exercices, leur ordre, les séries, les charges et les réglages de « {name} » sont
-          remplacés par ceux de cette séance. Son nom ne change pas.
+          Les exercices, leur ordre, les séries, les charges et les réglages de « {name} » seront
+          remplacés par ceux de cette séance. Son nom ne changera pas.
         </SheetDescription>
       </SheetHeader>
       <div className="flex flex-col gap-3 px-4">
@@ -91,7 +97,9 @@ export function UpdateTemplateForm({
           role="alert"
           className="text-destructive text-sm font-semibold empty:hidden"
         >
-          {failed ? "La routine n'a pas pu être mise à jour sur cet appareil." : ""}
+          {failure === "write" && "La routine n'a pas pu être mise à jour sur cet appareil."}
+          {failure === "missing" &&
+            `La routine « ${name} » n'existe plus sur cet appareil. Annulez, puis enregistrez la séance comme routine.`}
         </p>
       </div>
       <StickyFooter className="grid grid-cols-2">

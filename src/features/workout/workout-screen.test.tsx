@@ -1488,7 +1488,7 @@ describe("routine d'origine (ADR 0047)", () => {
     const menu = await openMenu(user);
     await user.click(await within(menu).findByRole("button", { name: "Mettre à jour la routine" }));
     const dialog = await screen.findByRole("dialog", { name: "Mettre à jour la routine" });
-    expect(dialog).toHaveTextContent(/de « Push » sont remplacés par ceux de cette séance/);
+    expect(dialog).toHaveTextContent(/de « Push » seront remplacés par ceux de cette séance/);
     expect(dialog).toHaveTextContent("Routine actuelle1 exercice · 1 série");
     expect(dialog).toHaveTextContent("Cette séance2 exercices · 3 séries");
     await user.click(within(dialog).getByRole("button", { name: "Mettre à jour" }));
@@ -1549,6 +1549,10 @@ describe("routine d'origine (ADR 0047)", () => {
     expect(
       within(dialog).getByRole("button", { name: "Mettre à jour" }),
     ).toHaveAccessibleDescription("La routine n'a pas pu être mise à jour sur cet appareil.");
+    // Un nouvel essai vide d'abord l'alerte : un même échec répété est annoncé de nouveau.
+    repository.save = (workout) => (workout.template ? new Promise(() => {}) : save(workout));
+    await user.click(within(dialog).getByRole("button", { name: "Mettre à jour" }));
+    await waitFor(() => expect(within(dialog).getByRole("alert")).toBeEmptyDOMElement());
   });
 
   it("routine supprimée entre l'ouverture et la confirmation : échec, la routine n'est pas recréée", async () => {
@@ -1559,10 +1563,21 @@ describe("routine d'origine (ADR 0047)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Mettre à jour la routine" });
     await repository.delete(origin.id, T);
     await user.click(within(dialog).getByRole("button", { name: "Mettre à jour" }));
+    // Réessayer ne servirait à rien : le message dit quoi faire à la place.
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      /n'a pas pu être mise à jour/,
+      "La routine « Push » n'existe plus sur cet appareil. Annulez, puis enregistrez la séance comme routine.",
     );
+    expect(dialog).toHaveTextContent(/de « Push » seront remplacés/);
     expect(await templates()).toEqual([]);
+    // Le menu ne propose plus que d'enregistrer la séance comme routine.
+    await user.click(within(dialog).getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
+    const after = await sheet();
+    expect(
+      await within(after).findByRole("button", { name: /Enregistrer comme routine/ }),
+    ).toBeInTheDocument();
+    expect(within(after).queryByRole("button", { name: "Mettre à jour la routine" })).toBeNull();
   });
 
   it("enregistre une variante sous « Push (variante) » proposé, sans toucher à la routine d'origine", async () => {
@@ -1573,7 +1588,7 @@ describe("routine d'origine (ADR 0047)", () => {
       await within(menu).findByRole("button", { name: "Enregistrer comme variante" }),
     );
     const dialog = await screen.findByRole("dialog", { name: "Enregistrer comme variante" });
-    expect(dialog).toHaveTextContent("Une nouvelle routine est créée : « Push » reste inchangée.");
+    expect(dialog).toHaveTextContent("Une nouvelle routine sera créée : « Push » reste inchangée.");
     const input = within(dialog).getByLabelText<HTMLInputElement>(/Nom de la routine/);
     expect(input).toHaveValue("Push (variante)");
     expect([input.selectionStart, input.selectionEnd]).toEqual([0, "Push (variante)".length]);

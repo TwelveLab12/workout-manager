@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { TEMPLATE_NAME_MAX_LENGTH } from "@/features/templates/template-name";
-import { SheetClose, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetClose, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { StickyFooter } from "./sticky-footer";
 
 interface TemplateFormProps {
@@ -93,13 +93,14 @@ export function TemplateForm({
         </SheetTitle>
       </SheetHeader>
       <div className="flex flex-col gap-3 px-4">
-        <p className="text-muted-foreground text-sm">
+        {/* Description du dialogue : annoncée à l'ouverture, alors que le focus va au champ. */}
+        <SheetDescription>
           {variantOf !== undefined && (
-            <>Une nouvelle routine est créée : « {variantOf} » reste inchangée. </>
+            <>Une nouvelle routine sera créée : « {variantOf} » reste inchangée. </>
           )}
           Seuls les exercices, leur ordre, les séries, les charges et les réglages sont gardés : les
           séries validées et les notes ne le sont pas.
-        </p>
+        </SheetDescription>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="template-name">
             Nom de la routine{" "}

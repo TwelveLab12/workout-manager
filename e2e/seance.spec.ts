@@ -496,7 +496,7 @@ test("met à jour la routine d'origine depuis une séance ajustée (ADR 0047)", 
   // Le titre de la feuille change avec le résultat : le dialogue est repéré sans son nom ensuite.
   await expect(page.getByRole("dialog", { name: "Mettre à jour la routine" })).toBeVisible();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("de « Routine 1 » sont remplacés par ceux de cette séance");
+  await expect(dialog).toContainText("de « Routine 1 » seront remplacés par ceux de cette séance");
   await expect(dialog.getByRole("button", { name: "Annuler" })).toBeFocused();
   expect(await wcagViolations(page)).toEqual([]);
   await dialog.getByRole("button", { name: "Mettre à jour", exact: true }).click();

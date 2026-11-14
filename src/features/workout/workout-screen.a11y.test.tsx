@@ -242,7 +242,7 @@ describe("WorkoutScreen (accessibilité)", () => {
     await user.click(await screen.findByRole("button", { name: "Mettre à jour la routine" }));
     const dialog = await screen.findByRole("dialog", { name: "Mettre à jour la routine" });
     // Le dialogue est décrit par ce qu'il remplace, annoncé à l'ouverture.
-    expect(dialog).toHaveAccessibleDescription(/de « Push » sont remplacés/);
+    expect(dialog).toHaveAccessibleDescription(/de « Push » seront remplacés/);
     expect(await a11yViolations(dialog)).toEqual([]);
     // Le premier bouton atteint est le moins risqué : rien ne garde l'ancienne version.
     const cancel = within(dialog).getByRole("button", { name: "Annuler" });
@@ -266,6 +266,8 @@ describe("WorkoutScreen (accessibilité)", () => {
     await user.click(menu);
     await user.click(await screen.findByRole("button", { name: "Enregistrer comme variante" }));
     const dialog = await screen.findByRole("dialog", { name: "Enregistrer comme variante" });
+    // Le focus va au champ : la description annonce ce qui distingue la variante de la mise à jour.
+    expect(dialog).toHaveAccessibleDescription(/« Push » reste inchangée/);
     expect(await a11yViolations(dialog)).toEqual([]);
     const input = within(dialog).getByLabelText(/Nom de la routine/);
     await waitFor(() => expect(input).toHaveFocus());

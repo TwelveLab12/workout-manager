@@ -84,7 +84,7 @@ import { RestForm } from "./sheets/rest-form";
 import { SetVariantForm } from "./sheets/set-variant-form";
 import { SessionInfoForm } from "./sheets/session-info-form";
 import { TemplateForm } from "./sheets/template-form";
-import { UpdateTemplateForm } from "./sheets/update-template-form";
+import { UpdateTemplateForm, type UpdateTemplateFailure } from "./sheets/update-template-form";
 import { WorkoutSheet } from "./sheets/workout-sheet";
 import { UndoToast } from "./undo-toast";
 import { useAnnouncer } from "./use-announcer";
@@ -113,8 +113,11 @@ type SheetState =
   | { kind: "save-template"; defaultName: string }
   /** Variante de la routine d'origine (ADR 0047) : `defaultName`, « <routine> (variante) ». */
   | { kind: "save-variant"; defaultName: string }
-  /** Mise à jour de la routine d'origine depuis la séance (ADR 0047). */
-  | { kind: "update-template" };
+  /**
+   * Mise à jour de la routine d'origine depuis la séance (ADR 0047) : la routine telle qu'elle était
+   * à l'ouverture (identifiant, nom affiché, résumé).
+   */
+  | { kind: "update-template"; templateId: string; name: string; before: string };
 
 const uuid = () => crypto.randomUUID();
 const isoNow = () => new Date().toISOString();
@@ -183,7 +186,9 @@ function WorkoutSession({
   const [templateFailed, setTemplateFailed] = useState(false);
   /** Mise à jour de la routine d'origine (ADR 0047) : son nom une fois faite (`null` avant), échec. */
   const [updatedTemplate, setUpdatedTemplate] = useState<string | null>(null);
-  const [updateFailed, setUpdateFailed] = useState(false);
+  const [updateFailure, setUpdateFailure] = useState<UpdateTemplateFailure | null>(null);
+  /** Relectures de la routine d'origine demandées, quand elle a disparu sous la feuille. */
+  const [originReads, setOriginReads] = useState(0);
   /**
    * Nom proposé par « Enregistrer comme routine » à une séance sans libellé : « Routine N », comme
    * « Nouvelle routine » (ADR 0045). Il dépend des routines enregistrées, donc d'une lecture : elle
@@ -217,7 +222,7 @@ function WorkoutSession({
     return () => {
       cancelled = true;
     };
-  }, [needsTemplateName, originId, repository, savedTemplate, updatedTemplate]);
+  }, [needsTemplateName, originId, repository, savedTemplate, updatedTemplate, originReads]);
   const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
   /** Réglages globaux des exercices, lus à l'ouverture de « Ajouter un exercice » (ADR 0032). */
   /** Matériel de l'utilisateur, proposé dans le formulaire d'exercice (ADR 0033). */
@@ -366,10 +371,20 @@ function WorkoutSession({
     openFromMenu({ kind: "save-variant", defaultName: origin.variantName });
   }
 
+  /**
+   * La feuille garde la routine telle qu'elle était à l'ouverture : son texte ne change pas si la
+   * routine disparaît pendant qu'elle est affichée.
+   */
   function openUpdateTemplate() {
+    if (!origin) return;
     setUpdatedTemplate(null);
-    setUpdateFailed(false);
-    openFromMenu({ kind: "update-template" });
+    setUpdateFailure(null);
+    openFromMenu({
+      kind: "update-template",
+      templateId: origin.template.id,
+      name: templateName(origin.template),
+      before: templateSummary(origin.template),
+    });
   }
 
   const findFocusTarget = (selectors: string[]): HTMLElement | null => {
@@ -614,6 +629,8 @@ function WorkoutSession({
 
   /** Enregistre la structure de la séance comme modèle (ADR 0027), sans toucher à la séance. */
   function saveAsTemplate(name: string) {
+    // L'alerte se vide d'abord : un même échec répété est annoncé de nouveau (WCAG 4.1.3).
+    setTemplateFailed(false);
     const template = createTemplate({
       workout,
       id: uuid(),
@@ -633,29 +650,32 @@ function WorkoutSession({
   /**
    * Remplace la structure de la routine d'origine par celle de la séance (ADR 0047). La routine est
    * relue juste avant : un renommage arrivé par la synchro depuis la lecture d'avance n'est pas
-   * écrasé. Supprimée entre-temps, elle n'est pas recréée : c'est un échec.
+   * écrasé. Supprimée entre-temps, elle n'est pas recréée : l'échec le dit, et la routine d'origine
+   * est relue pour que le menu propose « Enregistrer comme routine ».
    */
-  function updateOriginTemplate() {
-    if (!origin) return;
-    repository
-      .get(origin.template.id)
-      .then((current) => {
-        if (!current?.template) throw new Error("routine d'origine introuvable");
+  function updateOriginTemplate(templateId: string) {
+    // L'alerte se vide d'abord : un même échec répété est annoncé de nouveau (WCAG 4.1.3).
+    setUpdateFailure(null);
+    repository.get(templateId).then(
+      (current) => {
+        if (!current?.template) {
+          setUpdateFailure("missing");
+          setOriginReads((n) => n + 1);
+          return;
+        }
         const updated = updateTemplateFromWorkout({
           template: current,
           workout,
           now: isoNow(),
           uuid,
         });
-        return repository.save(updated).then(() => updated);
-      })
-      .then(
-        (updated) => {
-          setUpdateFailed(false);
-          setUpdatedTemplate(templateName(updated));
-        },
-        () => setUpdateFailed(true),
-      );
+        return repository.save(updated).then(
+          () => setUpdatedTemplate(templateName(updated)),
+          () => setUpdateFailure("write"),
+        );
+      },
+      () => setUpdateFailure("write"),
+    );
   }
 
   /** Au moins deux exercices, ou un exercice de deux séries : sinon il n'y a rien à ordonner. */
@@ -882,12 +902,12 @@ function WorkoutSession({
       case "update-template":
         return (
           <UpdateTemplateForm
-            name={updatedTemplate ?? (origin ? templateName(origin.template) : UNNAMED_TEMPLATE)}
-            before={origin ? templateSummary(origin.template) : ""}
+            name={updatedTemplate ?? sheet.name}
+            before={sheet.before}
             after={templateSummary(workout)}
             updated={updatedTemplate !== null}
-            failed={updateFailed}
-            onConfirm={updateOriginTemplate}
+            failure={updateFailure}
+            onConfirm={() => updateOriginTemplate(sheet.templateId)}
           />
         );
     }
