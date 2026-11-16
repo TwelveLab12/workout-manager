@@ -362,8 +362,8 @@ v3.
 
 ## Vérifier
 
-- Page d'accueil du projet : **Last migration** doit afficher la dernière migration du dépôt
-  (`20261011120000`), et non « No migrations ».
+- Page d'accueil du projet : **Last migration** doit afficher la dernière migration du dépôt (le
+  fichier le plus récent de `supabase/migrations/`), et non « No migrations ».
 - Table Editor : les tables `workouts` et `library_items` doivent afficher « RLS enabled ».
 - Éditeur SQL : `select tablename, policyname, cmd from pg_policies where tablename in ('workouts', 'library_items');`
   doit renvoyer quatre politiques par table (select, insert, update, delete).
