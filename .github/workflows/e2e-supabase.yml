@@ -30,6 +30,18 @@ jobs:
       - name: Supabase local
         run: pnpm exec supabase start -x studio,postgres-meta,mailpit,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,supavisor
 
+      # Les types de la base se déduisent des migrations, que cette base vient d'appliquer : les
+      # régénérer avec la commande de docs/supabase.md (sans cible, la CLI v3 vise la base locale,
+      # ADR 0048) et échouer s'ils diffèrent du fichier du dépôt (#203).
+      - name: Types de la base à jour
+        run: |
+          pnpm exec supabase gen types typescript > src/lib/supabase/database.types.ts
+          pnpm exec prettier --write src/lib/supabase/database.types.ts
+          if ! git diff --exit-code -- src/lib/supabase/database.types.ts; then
+            echo "::error file=src/lib/supabase/database.types.ts::Types périmés : les régénérer depuis la base locale (docs/supabase.md, « Types de la base ») et committer le fichier."
+            exit 1
+          fi
+
       # Les clés locales sont publiques (fixes pour toute base locale) : rien à masquer. Sans URL ni
       # clé, synchro.spec.ts se sauterait et le job resterait vert : l'étape échoue plutôt (#164).
       - name: Variables de la base locale
