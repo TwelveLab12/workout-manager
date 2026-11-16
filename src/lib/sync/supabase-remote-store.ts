@@ -1,5 +1,5 @@
 import { parseWorkoutDocument } from "@/lib/import-export/backup";
-import type { Json } from "@/lib/supabase/database.types";
+import type { TablesInsert } from "@/lib/supabase/database.types";
 import type { AppSupabaseClient } from "@/lib/supabase/client";
 import type { Workout } from "@/domain/workout";
 import { parseLibraryEntry, type LibraryEntry } from "@/domain/exercise-library";
@@ -60,7 +60,7 @@ export class SupabaseRemoteStore implements RemoteWorkoutStore, RemoteLibrarySto
         user_id: userId,
         id: workout.id,
         date: workout.date,
-        data: workout as unknown as Json,
+        data: workout as unknown as TablesInsert<"workouts">["data"],
         created_at: workout.createdAt,
         updated_at: workout.updatedAt,
         deleted_at: workout.deletedAt,
@@ -111,7 +111,7 @@ export class SupabaseRemoteStore implements RemoteWorkoutStore, RemoteLibrarySto
         user_id: userId,
         id: doc.id,
         kind: entry.kind,
-        data: doc as unknown as Json,
+        data: doc as unknown as TablesInsert<"library_items">["data"],
         created_at: doc.createdAt,
         updated_at: doc.updatedAt,
         deleted_at: doc.deletedAt,
