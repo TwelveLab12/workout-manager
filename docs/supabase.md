@@ -7,8 +7,8 @@ local. Elle s'applique soit par l'intégration GitHub de Supabase, soit à la ma
 
 ## Ce qui est dans le dépôt
 
-- `supabase/migrations/` : le schéma (tables `workouts` et `library_items`, contraintes, sécurité par
-  ligne, déclencheurs « la plus récente gagne »). Chaque fichier est appliqué une fois, dans l'ordre. Ne jamais modifier
+- `supabase/migrations/` : le schéma (tables du schéma `public`, contraintes, sécurité par ligne,
+  déclencheurs « la plus récente gagne »). Chaque fichier est appliqué une fois, dans l'ordre. Ne jamais modifier
   une migration déjà appliquée : en ajouter une nouvelle.
 - `supabase/config.toml` : configuration de la CLI Supabase et de la base locale (services inutiles
   désactivés, URLs de redirection de `localhost:3000`).
@@ -364,11 +364,32 @@ v3.
 
 - Page d'accueil du projet : **Last migration** doit afficher la dernière migration du dépôt (le
   fichier le plus récent de `supabase/migrations/`), et non « No migrations ».
-- Table Editor : les tables `workouts` et `library_items` doivent afficher « RLS enabled ».
-- Éditeur SQL : `select tablename, policyname, cmd from pg_policies where tablename in ('workouts', 'library_items');`
-  doit renvoyer quatre politiques par table (select, insert, update, delete).
-- Une version de l'application qui synchronise la bibliothèque (ADR 0035) rend la synchro en erreur
-  tant que la table `library_items` n'existe pas : appliquer la migration avant, ou avec, le déploiement.
+- Éditeur SQL : aucune table du schéma `public` sans sécurité par ligne. Cette requête ne doit
+  renvoyer aucune ligne :
+
+  ```sql
+  select tablename from pg_tables where schemaname = 'public' and not rowsecurity;
+  ```
+
+- Éditeur SQL : les politiques doivent être celles des migrations du dépôt. La base locale, qui
+  applique ces migrations, donne la référence : la même requête doit renvoyer le même résultat en
+  local et en production.
+
+  ```sql
+  select tablename, policyname, cmd from pg_policies where schemaname = 'public' order by tablename, policyname;
+  ```
+
+  En local, sans `--remote` (la ligne `Target:` affiche `local stack`). Si la base locale a été
+  modifiée à la main, `pnpm db:reset` la remet d'abord à l'état des migrations.
+
+  ```bash
+  pnpm db:start
+  pnpm exec supabase db query --read-only "select tablename, policyname, cmd from pg_policies where schemaname = 'public' order by tablename, policyname;"
+  ```
+
+- Une version de l'application qui lit une nouvelle table met la synchro en erreur tant que sa
+  migration n'est pas appliquée, comme `library_items` pour la bibliothèque (ADR 0035) : appliquer
+  la migration avant, ou avec, le déploiement.
 
 ## Connexion par mot de passe
 
