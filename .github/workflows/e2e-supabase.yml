@@ -30,10 +30,15 @@ jobs:
       - name: Supabase local
         run: pnpm exec supabase start -x studio,postgres-meta,mailpit,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,supavisor
 
-      # Les clés locales sont publiques (fixes pour toute base locale) : rien à masquer.
+      # Les clés locales sont publiques (fixes pour toute base locale) : rien à masquer. Sans URL ni
+      # clé, synchro.spec.ts se sauterait et le job resterait vert : l'étape échoue plutôt (#164).
       - name: Variables de la base locale
         run: |
           eval "$(pnpm exec supabase status -o env)"
+          if [ -z "${API_URL:-}" ] || [ -z "${ANON_KEY:-}" ]; then
+            echo "::error::supabase status -o env ne fournit pas API_URL et ANON_KEY : les tests @supabase seraient sautés."
+            exit 1
+          fi
           echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
           echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
 
