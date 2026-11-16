@@ -1,6 +1,6 @@
 // Types de la base, écrits à la main d'après `supabase/migrations/` (séances, bibliothèque), dans
-// la forme que produit `supabase gen types typescript`. Une fois le projet lié à la CLI, les
-// régénérer (voir docs/supabase.md) remplace ce fichier sans rien changer d'autre.
+// la forme que produit `supabase gen types typescript`. Les régénérer depuis la base locale (voir
+// docs/supabase.md), puis faire relire le diff.
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 

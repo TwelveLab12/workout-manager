@@ -49,17 +49,40 @@ dans le tableau de bord.
 
 ### À la main, avec la CLI
 
-Depuis la racine du dépôt (CLI en devDependency, version figée) :
+Depuis la racine du dépôt, à la main, dans un terminal. La CLI est une devDependency en version
+figée (ADR [0048](adr/0048-cli-supabase-v3-cible-explicite.md)). Aucun script, aucun workflow,
+aucun agent ne lance ces commandes. `pnpm exec supabase --version` doit afficher une 3.x : en v2,
+`db push` visait par défaut le projet lié.
 
 ```bash
 pnpm exec supabase login
 pnpm exec supabase link --project-ref <project-ref>
-pnpm exec supabase db push
+pnpm exec supabase migration list --remote   # migrations du dépôt face à celles de la production
+pnpm exec supabase db push --remote          # applique celles qui manquent, après confirmation
 ```
 
-`login` ouvre le navigateur ; `link` et `db push` demandent le mot de passe de la base, saisi dans
-le terminal. **Ne jamais coller ce mot de passe, ni la clé `service_role`, dans le dépôt, une issue
+> **Sans `--remote`, la production n'est pas migrée.** Depuis la v3, `db push` vise la base
+> **locale** par défaut, même dans un dépôt lié. Il réussit (« Local database is up to date ») et
+> rien ne signale d'erreur. Toujours écrire `--remote`.
+
+Avant de répondre à la question de `db push --remote`, lire la ligne `Target:` qu'affiche la CLI :
+elle doit nommer le projet de production, et non `local stack`. Entrée vaut « Non ». Après le push,
+contrôler le résultat : relancer `migration list --remote`, ou suivre la section « Vérifier » plus
+bas.
+
+`login` ouvre le navigateur. Si la CLI demande le mot de passe de la base, le saisir dans le
+terminal. **Ne jamais coller ce mot de passe, ni la clé `service_role`, dans le dépôt, une issue
 ou une conversation.**
+
+Ce qui ne se fait jamais :
+
+- **`--yes`** : il saute la confirmation, qui est le garde-fou. Aucune commande du dépôt
+  (documentation, scripts, CI) ne le porte.
+- **`config push`** : il vise le projet lié et y enverrait `supabase/config.toml`, qui décrit la
+  base **locale** (`site_url` en `localhost`). Les réglages du projet hébergé se font dans le
+  tableau de bord.
+- `functions deploy` et `secrets set` visent aussi le projet lié par défaut. Le projet ne s'en sert
+  pas.
 
 Dans les deux cas, une migration déjà appliquée ne se modifie jamais : on en ajoute une nouvelle.
 
@@ -286,10 +309,20 @@ pnpm db:reset    # repart d'une base vide, migrations rejouées
 pnpm db:stop     # arrête les conteneurs
 ```
 
-Copier `.env.example` en `.env.local` et y reporter l'URL (`API_URL`) et la clé `anon` affichées par
-`pnpm db:status`. Ces valeurs locales sont publiques et identiques pour toute base locale. Les liens
-magiques ne partent pas : ils arrivent dans la boîte mail locale. La connexion Google et les e-mails
-réels (Resend) ne se testent qu'en production.
+Copier `.env.example` en `.env.local` et y reporter `API_URL` et `ANON_KEY`, affichées par
+`pnpm db:status -o env`. L'affichage par défaut de `pnpm db:status` les nomme « Project URL » et
+« Publishable » ; la clé publishable marche aussi. Ces valeurs locales sont publiques et identiques
+pour toute base locale. Les liens magiques ne partent pas : ils arrivent dans la boîte mail locale.
+La connexion Google et les e-mails réels (Resend) ne se testent qu'en production.
+
+La CLI lit aussi `.env.local`, ainsi que `.env` et les mêmes fichiers dans `supabase/`. Une
+variable `SUPABASE_*` qui y figure l'emporte sur `supabase/config.toml` (ADR 0048). Les deux
+variables de l'application ne correspondent à aucun réglage de la CLI. N'en ajouter aucune autre :
+une `SUPABASE_DB_PASSWORD` ou une `SUPABASE_AUTH_SITE_URL` changerait la base locale sans que
+`config.toml` le montre.
+
+Les scripts `db:*` visent toujours la base locale. Ne jamais leur ajouter `--remote` :
+`pnpm db:reset --remote` remettrait la production à zéro, après une simple confirmation.
 
 Sans ces deux variables, l'application reste entièrement locale : le client Supabase vaut `null`, la
 page `/reglages` explique que la synchronisation est indisponible et aucune synchro n'est tentée, sans
@@ -305,6 +338,8 @@ erreur. Une seule des deux, ou une URL invalide, arrête le démarrage.
 - En CI, `ci.yml` teste l'application sans Supabase ; le workflow « E2E Supabase »
   (`.github/workflows/e2e-supabase.yml`) démarre une base locale et lance les tests étiquetés
   `@supabase`. Un nouveau test qui a besoin de la base porte cette étiquette.
+- Le workflow échoue si la base locale ne fournit pas d'URL ou de clé : `synchro.spec.ts` se
+  sauterait sinon, et un vert ne prouverait rien.
 - Ce workflow est **bloquant par convention** : une PR ne se merge pas s'il est rouge, comme
   `ci.yml`. Il n'est pas encore déclaré obligatoire dans GitHub ni dans Vercel ; il le deviendra en
   passant dans le `ci.yml` du kit (TwelveLab12/claude-kit#57).
@@ -312,12 +347,18 @@ erreur. Une seule des deux, ou une URL invalide, arrête le démarrage.
 ## Types de la base
 
 `src/lib/supabase/database.types.ts` est écrit à la main d'après la migration, dans la forme que
-produit la CLI. Une fois le projet lié (`link`), le régénérer et faire relire le diff :
+produit la CLI. Pour le régénérer, partir de la **base locale**, puis faire relire le diff. Cette
+base applique les migrations du dépôt, sans lien ni accès à la production (ADR 0048) :
 
 ```bash
-pnpm exec supabase gen types typescript --linked > src/lib/supabase/database.types.ts
+pnpm db:start
+pnpm exec supabase gen types typescript > src/lib/supabase/database.types.ts
 pnpm exec prettier --write src/lib/supabase/database.types.ts
 ```
+
+`--remote` (le projet lié) ne sert qu'à comparer avec la production, par exemple pour repérer une
+migration qui n'y est pas encore appliquée. `--linked`, l'ancienne écriture, est déprécié depuis la
+v3.
 
 ## Vérifier
 
