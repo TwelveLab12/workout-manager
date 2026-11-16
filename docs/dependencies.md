@@ -48,7 +48,7 @@ d'ajouter ou d'évaluer une nouvelle dépendance, et à tenir à jour dans la m�
 - **lint-staged** : Lance Prettier/ESLint sur les seuls fichiers stagés.
 - **prettier** : Formatage.
 - **prettier-plugin-tailwindcss** : Tri automatique des classes Tailwind.
-- **supabase** : CLI Supabase, version figée : base locale jetable pour le développement et les e2e (`pnpm db:start`, ADR 0041), migrations, types générés.
+- **supabase** : CLI Supabase v3, version exacte et stable seulement (tag npm `latest`, jamais `beta` ni `next`, ADR 0048) : base locale jetable pour le développement et les e2e (`pnpm db:start`, ADR 0041), migrations, types générés depuis la base locale. Une commande vers le projet hébergé porte `--remote` et se lance à la main (`docs/supabase.md`).
 - **serwist** : Moteur du service worker (précache, stratégies de cache, repli hors ligne), embarqué dans `src/sw/sw.ts`.
 - **tailwindcss** : Tailwind CSS v4 (tokens `@theme` dans `globals.css`, pas de `tailwind.config.js`).
 - **typescript** : TypeScript strict, voir `tsconfig.json`.
