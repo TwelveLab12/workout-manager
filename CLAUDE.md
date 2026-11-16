@@ -23,6 +23,11 @@ Maquette de départ : `docs/mockups/session.html` (écran de séance).
 - Supabase : en local, toujours la base locale jetable (`pnpm db:start`, `.env.local`), jamais la
   production (ADR 0041, `docs/supabase.md`). Un e2e qui a besoin de la base porte l'étiquette
   `@supabase` et refuse de tourner contre une base non locale.
+- CLI Supabase v3 (ADR 0048) : ce checkout est lié au projet de production. Un agent ne lance
+  jamais de commande `--remote` (ni `--linked`, `--project-ref`, `--db-url`), ni `--yes`, ni
+  `config push`, `functions deploy` ou `secrets set` : une commande vers la production se donne à
+  l'utilisateur, qui la lance lui-même. Sans cible, `db push` vise la base locale : ne jamais en
+  conclure que la production est migrée.
 
 <!-- BEGIN:claude-kit -->
 
