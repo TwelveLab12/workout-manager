@@ -346,9 +346,10 @@ erreur. Une seule des deux, ou une URL invalide, arrête le démarrage.
 
 ## Types de la base
 
-`src/lib/supabase/database.types.ts` est écrit à la main d'après la migration, dans la forme que
-produit la CLI. Pour le régénérer, partir de la **base locale**, puis faire relire le diff. Cette
-base applique les migrations du dépôt, sans lien ni accès à la production (ADR 0048) :
+`src/lib/supabase/database.types.ts` est généré par la CLI depuis la **base locale**. Cette base
+applique les migrations du dépôt, sans lien ni accès à la production (ADR 0048). Le fichier ne
+s'édite pas à la main : le régénérer dans la PR qui ajoute une migration, puis faire relire le
+diff. La commande réécrit tout le fichier, c'est pourquoi il n'a pas d'en-tête :
 
 ```bash
 pnpm db:start
