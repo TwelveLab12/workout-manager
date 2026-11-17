@@ -340,6 +340,8 @@ erreur. Une seule des deux, ou une URL invalide, arrête le démarrage.
   `@supabase`. Un nouveau test qui a besoin de la base porte cette étiquette.
 - Le workflow échoue si la base locale ne fournit pas d'URL ou de clé : `synchro.spec.ts` se
   sauterait sinon, et un vert ne prouverait rien.
+- Il échoue aussi si les types de la base ne correspondent plus aux migrations (voir « Types de la
+  base »).
 - Ce workflow est **bloquant par convention** : une PR ne se merge pas s'il est rouge, comme
   `ci.yml`. Il n'est pas encore déclaré obligatoire dans GitHub ni dans Vercel ; il le deviendra en
   passant dans le `ci.yml` du kit (TwelveLab12/claude-kit#57).
@@ -356,6 +358,10 @@ pnpm db:start
 pnpm exec supabase gen types typescript > src/lib/supabase/database.types.ts
 pnpm exec prettier --write src/lib/supabase/database.types.ts
 ```
+
+Le workflow « E2E Supabase » lance ces mêmes commandes sur sa base locale, qui vient d'appliquer les
+migrations, et échoue si le résultat diffère du fichier du dépôt : une migration ajoutée sans
+régénérer les types ne passe pas la CI.
 
 `--remote` (le projet lié) ne sert qu'à comparer avec la production, par exemple pour repérer une
 migration qui n'y est pas encore appliquée. `--linked`, l'ancienne écriture, est déprécié depuis la
