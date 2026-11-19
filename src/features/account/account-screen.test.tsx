@@ -307,7 +307,7 @@ describe("échec de synchro", () => {
     await screen.findByText(/À jour/);
     remote.failWith = new Error('relation "public.workouts" does not exist');
     await user.click(screen.getByRole("button", { name: "Synchroniser maintenant" }));
-    const summary = await screen.findByText("Détail technique");
+    const summary = await screen.findByText("Détail du dernier échec");
     expect(summary.closest("details")).not.toHaveAttribute("open");
     await user.click(summary);
     expect(screen.getByText(/relation "public.workouts" does not exist/)).toBeInTheDocument();
@@ -318,20 +318,49 @@ describe("échec de synchro", () => {
     await screen.findByText(/À jour/);
     remote.failWith = new Error('relation "public.workouts" does not exist');
     await user.click(screen.getByRole("button", { name: "Synchroniser maintenant" }));
-    const summary = await screen.findByText("Détail technique");
+    const summary = await screen.findByText("Détail du dernier échec");
     // Le prochain essai ne répond plus : on regarde l'écran pendant qu'il tourne.
     remote.pull = () => new Promise(() => {});
     await user.click(summary);
     await screen.findByText("Synchronisation en cours…");
-    expect(screen.getByText("Détail technique")).toBe(summary);
+    expect(screen.getByText("Détail du dernier échec")).toBe(summary);
     expect(summary.closest("details")).toHaveAttribute("open");
     expect(summary).toHaveFocus();
+  });
+
+  it("rend le focus au titre du compte quand le détail disparaît, à la synchro rétablie", async () => {
+    const { user, remote } = await renderAccount({ user: ALICE });
+    await screen.findByText(/À jour/);
+    remote.failWith = new Error('relation "public.workouts" does not exist');
+    await user.click(screen.getByRole("button", { name: "Synchroniser maintenant" }));
+    const summary = await screen.findByText("Détail du dernier échec");
+    await user.click(summary);
+    expect(summary).toHaveFocus();
+    remote.failWith = null;
+    await screen.findByText(/À jour/);
+    expect(screen.queryByText("Détail du dernier échec")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: /Connecté/ })).toHaveFocus();
+  });
+
+  it("rend le focus au titre du compte quand le détail disparaît, au passage hors ligne", async () => {
+    const { user, remote, setOnline } = await renderAccount({ user: ALICE });
+    await screen.findByText(/À jour/);
+    remote.failWith = new Error('relation "public.workouts" does not exist');
+    await user.click(screen.getByRole("button", { name: "Synchroniser maintenant" }));
+    const summary = await screen.findByText("Détail du dernier échec");
+    await user.click(summary);
+    expect(summary).toHaveFocus();
+    setOnline(false);
+    await waitFor(() =>
+      expect(screen.queryByText("Détail du dernier échec")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("heading", { level: 2, name: /Connecté/ })).toHaveFocus();
   });
 
   it("n'affiche pas de détail quand tout va bien", async () => {
     await renderAccount({ user: ALICE });
     await screen.findByText(/À jour/);
-    expect(screen.queryByText("Détail technique")).not.toBeInTheDocument();
+    expect(screen.queryByText("Détail du dernier échec")).not.toBeInTheDocument();
   });
 });
 

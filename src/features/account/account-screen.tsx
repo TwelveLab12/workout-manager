@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { focusWhenReady } from "@/lib/focus";
 import { Button } from "@/components/ui/button";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
@@ -226,16 +226,7 @@ export function AccountScreen({
                 <span aria-hidden="true">{label.glyph}</span>
                 <span>{label.long}</span>
               </p>
-              {showsErrorDetail(current.sync) && (
-                <details className="text-sm">
-                  <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
-                    Détail technique
-                  </summary>
-                  <p lang="en" className="text-muted-foreground mt-2 break-words">
-                    {technicalDetail(current.sync.error)}
-                  </p>
-                </details>
-              )}
+              {showsErrorDetail(current.sync) && <SyncErrorDetail error={current.sync.error} />}
               <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
                 <Button
                   variant="outline"
@@ -328,6 +319,34 @@ export function AccountScreen({
       </>
     );
   }
+}
+
+/**
+ * Le détail de l'échec de synchro, replié par défaut. Il disparaît quand une passe réussit ou que le
+ * réseau tombe : s'il tenait le focus, on le rend au titre du compte plutôt que de le laisser tomber
+ * sur le corps de la page (WCAG 2.4.3).
+ */
+function SyncErrorDetail({ error }: { error: unknown }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    const details = ref.current;
+    // Ce nettoyage passe avant le retrait du nœud : le focus y est encore.
+    return () => {
+      if (details?.contains(document.activeElement)) {
+        document.getElementById("account-title")?.focus();
+      }
+    };
+  }, []);
+  return (
+    <details ref={ref} className="text-sm">
+      <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+        Détail du dernier échec
+      </summary>
+      <p lang="en" className="text-muted-foreground mt-2 break-words">
+        {technicalDetail(error)}
+      </p>
+    </details>
+  );
 }
 
 /** Le message de l'erreur de synchro, pour qu'un échec puisse se diagnostiquer (ex. table absente). */
