@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeSync } from "./sync-label";
+import { describeSync, showsErrorDetail } from "./sync-label";
 
 const state = (over: Partial<Parameters<typeof describeSync>[0]>) => ({
   status: "idle" as const,
@@ -45,5 +45,26 @@ describe("describeSync", () => {
     );
     expect(new Set(labels.map((l) => l.short)).size).toBe(4);
     expect(new Set(labels.map((l) => l.glyph)).size).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("showsErrorDetail", () => {
+  const failure = new Error('relation "public.workouts" does not exist');
+
+  it("montre le détail pendant l'échec", () => {
+    expect(showsErrorDetail(state({ status: "error", error: failure }))).toBe(true);
+  });
+
+  it("le garde pendant le nouvel essai qui suit l'échec", () => {
+    expect(showsErrorDetail(state({ status: "syncing", error: failure }))).toBe(true);
+  });
+
+  it("ne montre rien pendant une passe sans erreur connue, ni quand tout va bien", () => {
+    expect(showsErrorDetail(state({ status: "syncing" }))).toBe(false);
+    expect(showsErrorDetail(state({ status: "idle", lastSyncedAt: new Date() }))).toBe(false);
+  });
+
+  it("ne montre rien hors ligne : une panne de réseau n'est pas une erreur à montrer", () => {
+    expect(showsErrorDetail(state({ status: "offline", error: failure }))).toBe(false);
   });
 });
