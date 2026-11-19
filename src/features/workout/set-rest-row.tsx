@@ -55,19 +55,19 @@ export function SetRestRow({
         idle ? "border-border bg-card" : "border-primary bg-accent",
       )}
     >
-      <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+      <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
         Repos
       </span>
       {/* `accent-foreground` : la paire `primary`/`accent` reste sous 4,5:1 en thème sombre. */}
       <b
         className={cn(
-          "font-heading flex-1 text-2xl font-semibold tabular-nums",
+          "flex-1 font-heading text-2xl font-semibold tabular-nums",
           !idle && "text-accent-foreground",
         )}
       >
         {formatClock(idle ? durationSec : remaining)}
       </b>
-      <span className="text-muted-foreground text-xs font-semibold">
+      <span className="text-xs font-semibold text-muted-foreground">
         {running ? (paused ? "En pause" : "En cours") : ""}
       </span>
       <button
@@ -77,7 +77,7 @@ export function SetRestRow({
         aria-pressed={ticking}
         aria-label={`Chrono du repos ${where}`}
         data-focus={`set-rest:${setId}`}
-        className="bg-primary text-primary-foreground grid size-11 place-items-center rounded-full"
+        className="grid size-11 place-items-center rounded-full bg-primary text-primary-foreground"
       >
         {ticking ? <PauseIcon /> : <PlayIcon />}
       </button>
@@ -89,7 +89,7 @@ export function SetRestRow({
         }}
         disabled={idle}
         aria-label={`Réinitialiser le repos ${where}`}
-        className="border-input bg-card text-foreground enabled:hover:bg-secondary grid size-11 place-items-center rounded-full border disabled:opacity-50"
+        className="grid size-11 place-items-center rounded-full border border-input bg-card text-foreground enabled:hover:bg-secondary disabled:opacity-50"
       >
         <ResetIcon />
       </button>

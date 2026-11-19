@@ -63,7 +63,7 @@ export function ForgotPasswordForm({
             Si un compte existe pour {sentTo}, un e-mail vient de partir avec un lien pour choisir
             un nouveau mot de passe.
           </p>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             Ouvre-le depuis cet appareil ; il expire au bout d&apos;un moment. Rien reçu ? Regarde
             dans les courriers indésirables.
           </p>
@@ -103,15 +103,15 @@ export function ForgotPasswordForm({
           aria-invalid={error ? true : undefined}
           aria-describedby="forgot-email-help forgot-email-error"
           onChange={(event) => setEmail(event.target.value)}
-          className="border-input h-12 text-base md:text-base"
+          className="h-12 border-input text-base md:text-base"
         />
-        <p id="forgot-email-help" className="text-muted-foreground text-sm">
+        <p id="forgot-email-help" className="text-sm text-muted-foreground">
           Obligatoire. Tu reçois un lien pour choisir un nouveau mot de passe.
         </p>
         <p
           id="forgot-email-error"
           role="alert"
-          className="text-destructive text-sm font-semibold empty:-mt-1.5"
+          className="text-sm font-semibold text-destructive empty:-mt-1.5"
         >
           {error}
         </p>
@@ -120,7 +120,7 @@ export function ForgotPasswordForm({
         type="submit"
         aria-disabled={busy}
         aria-busy={busy}
-        className="bg-primary text-primary-foreground h-12 text-base font-semibold aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        className="h-12 bg-primary text-base font-semibold text-primary-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50"
       >
         {busy ? "Envoi du lien…" : "Envoyer le lien de réinitialisation"}
       </Button>

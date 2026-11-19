@@ -184,7 +184,7 @@ export function FullscreenSession({
         showCloseButton={false}
         finalFocus={getReturnFocus}
         initialFocus={heading}
-        className="bg-background inset-0 h-dvh max-h-none w-full max-w-none scroll-pt-24 gap-0 overflow-y-auto rounded-none border-0 data-[side=bottom]:inset-0 data-[side=bottom]:h-dvh motion-reduce:transition-none"
+        className="inset-0 h-dvh max-h-none w-full max-w-none scroll-pt-24 gap-0 overflow-y-auto rounded-none border-0 bg-background data-[side=bottom]:inset-0 data-[side=bottom]:h-dvh motion-reduce:transition-none"
       >
         {timer.runningId !== null && (
           <TimerBanner
@@ -209,7 +209,7 @@ export function FullscreenSession({
             </SheetTitle>
             <SheetClose
               aria-label="Quitter le mode série par série"
-              className="border-input bg-card hover:bg-secondary grid size-12 shrink-0 place-items-center rounded-[10px] border"
+              className="grid size-12 shrink-0 place-items-center rounded-[10px] border border-input bg-card hover:bg-secondary"
             >
               <Minimize2 size={22} aria-hidden="true" />
             </SheetClose>
@@ -320,7 +320,7 @@ function NavButton({
       title={label}
       aria-disabled={disabled}
       onClick={() => !disabled && onClick()}
-      className="border-input bg-card hover:bg-secondary grid min-h-14 place-items-center rounded-xl border aria-disabled:opacity-50"
+      className="grid min-h-14 place-items-center rounded-xl border border-input bg-card hover:bg-secondary aria-disabled:opacity-50"
     >
       <svg
         width="24"
@@ -372,20 +372,20 @@ function SetPanel({
     <div
       className={cn(
         "flex flex-1 flex-col gap-4",
-        "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200",
+        "motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0",
         direction === 1 ? "motion-safe:slide-in-from-right-8" : "motion-safe:slide-in-from-left-8",
       )}
     >
       <div className="flex flex-col gap-1">
         <h3 className="font-heading text-3xl leading-tight font-bold break-words">{name}</h3>
-        <p className="text-muted-foreground text-base">
+        <p className="text-base text-muted-foreground">
           Série {rank + 1} sur {exercise.sets.length}
           {equipment && <> · {equipment}</>}
           {unilateral && <> · à gauche puis à droite</>}
         </p>
-        {description && <p className="text-muted-foreground text-sm">{description}</p>}
+        {description && <p className="text-sm text-muted-foreground">{description}</p>}
         {(set.label || detailCables) && (
-          <p className="bg-accent text-accent-foreground mt-1 self-start rounded-md px-2 py-1 text-base font-semibold">
+          <p className="mt-1 self-start rounded-md bg-accent px-2 py-1 text-base font-semibold text-accent-foreground">
             {set.label}
             {set.label && detailCables && " · "}
             {detailCables && (
@@ -429,7 +429,7 @@ function SetPanel({
             inputClassName={fieldClass(set.done)}
           />
           {set.multiplier === 2 && (
-            <p className="text-muted-foreground text-center text-sm">
+            <p className="text-center text-sm text-muted-foreground">
               Total <b className="tabular-nums">{formatNumber(totalWeight(set))}</b> {set.unit}
             </p>
           )}

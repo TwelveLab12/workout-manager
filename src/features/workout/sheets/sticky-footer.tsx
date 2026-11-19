@@ -10,7 +10,7 @@ export function StickyFooter({ className, ...props }: React.ComponentProps<typeo
   return (
     <SheetFooter
       className={cn(
-        "bg-popover border-border sticky bottom-0 z-10 border-t pb-[calc(1rem+env(safe-area-inset-bottom))]",
+        "sticky bottom-0 z-10 border-t border-border bg-popover pb-[calc(1rem+env(safe-area-inset-bottom))]",
         // Écran très bas (paysage, zoom 400 %, clavier ouvert) : le pied reprendrait la moitié de la vue,
         // il redevient un simple pied de formulaire (WCAG 1.4.10).
         "[@media(max-height:480px)]:static",

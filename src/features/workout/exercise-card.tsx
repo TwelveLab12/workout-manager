@@ -53,7 +53,7 @@ export function ExerciseCard({
   const unit = sets[0]?.unit ?? "kg";
   const setDetails = (set: WorkoutSet) =>
     (set.label || set.cablePositions) && (
-      <p className="bg-accent text-accent-foreground -mt-1 rounded-md px-2 py-1 text-sm font-semibold">
+      <p className="-mt-1 rounded-md bg-accent px-2 py-1 text-sm font-semibold text-accent-foreground">
         {set.label}
         {set.label && set.cablePositions && " · "}
         {set.cablePositions && (
@@ -66,13 +66,13 @@ export function ExerciseCard({
     );
 
   return (
-    <article className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-3.5">
+    <article className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3.5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="font-heading text-2xl leading-tight font-bold break-words">{name}</h2>
-          {description && <p className="text-muted-foreground mt-0.5 text-sm">{description}</p>}
+          {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
           {exercise.exercise.cablePositions && (
-            <p className="bg-accent text-accent-foreground mt-1.5 inline-block rounded-md px-2 py-0.5 text-base font-semibold">
+            <p className="mt-1.5 inline-block rounded-md bg-accent px-2 py-0.5 text-base font-semibold text-accent-foreground">
               {exercise.exercise.cablePositions.length > 1 ? "Poulies" : "Poulie"} :{" "}
               <span className="tabular-nums">
                 {formatCablePositions(exercise.exercise.cablePositions)}
@@ -84,14 +84,14 @@ export function ExerciseCard({
           )}
           {doubled && <p className="sr-only">Poids noté par élément, 2 chargés</p>}
           {exercise.exercise.restSec && (
-            <p className="text-muted-foreground mt-0.5 text-sm">
+            <p className="mt-0.5 text-sm text-muted-foreground">
               Pause entre séries : {formatClock(exercise.exercise.restSec)}
             </p>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {equipment && (
-            <span className="bg-accent text-accent-foreground rounded-md px-2 py-0.5 text-xs font-semibold tracking-wider uppercase">
+            <span className="rounded-md bg-accent px-2 py-0.5 text-xs font-semibold tracking-wider text-accent-foreground uppercase">
               {equipment}
             </span>
           )}
@@ -101,7 +101,7 @@ export function ExerciseCard({
               onClick={onEdit}
               data-focus={`exercise:${exercise.id}`}
               aria-label={`Modifier l'exercice ${name}`}
-              className="text-foreground hover:bg-secondary grid size-11 place-items-center rounded-[10px]"
+              className="grid size-11 place-items-center rounded-[10px] text-foreground hover:bg-secondary"
             >
               <PencilIcon />
             </button>
@@ -113,7 +113,7 @@ export function ExerciseCard({
         {sets.length > 0 && (
           <div
             aria-hidden="true"
-            className="text-muted-foreground grid h-6 grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-center gap-2 text-center text-xs font-semibold tracking-wider uppercase"
+            className="grid h-6 grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-center gap-2 text-center text-xs font-semibold tracking-wider text-muted-foreground uppercase"
           >
             <span>#</span>
             <span className="inline-flex items-center justify-center gap-1.5">
@@ -128,7 +128,7 @@ export function ExerciseCard({
           </div>
         )}
         {sets.length === 0 ? (
-          <p className="text-muted-foreground py-2 text-center text-sm">
+          <p className="py-2 text-center text-sm text-muted-foreground">
             {readOnly ? "Aucune série." : "Aucune série. Ajoutes-en une ci-dessous."}
           </p>
         ) : (
@@ -159,14 +159,14 @@ export function ExerciseCard({
                     />
                   )}
                   {isChainedToNext(exercise, index) && (
-                    <p className="text-muted-foreground text-center text-xs font-semibold">
+                    <p className="text-center text-xs font-semibold text-muted-foreground">
                       <span aria-hidden="true">↓ </span>Enchaînée sans pause
                       <span className="sr-only"> avec la série {index + 2}</span>
                     </p>
                   )}
                   {restAfterSet(exercise, index) > 0 &&
                     (readOnly || template ? (
-                      <p className="text-muted-foreground text-center text-sm">
+                      <p className="text-center text-sm text-muted-foreground">
                         Repos après la série {index + 1} :{" "}
                         <b className="tabular-nums">{formatClock(restAfterSet(exercise, index))}</b>
                       </p>
@@ -195,7 +195,7 @@ export function ExerciseCard({
         <div className="grid">
           <Button
             variant="outline"
-            className="border-input h-auto min-h-12 border-dashed py-2 font-semibold"
+            className="h-auto min-h-12 border-dashed border-input py-2 font-semibold"
             onClick={onAddSet}
             data-focus={`add-set:${exercise.id}`}
           >
@@ -211,7 +211,7 @@ export function ExerciseCard({
 
 function Badge({ children }: { children: string }) {
   return (
-    <span className="bg-accent text-accent-foreground rounded-md px-1.5 py-px tracking-normal">
+    <span className="rounded-md bg-accent px-1.5 py-px tracking-normal text-accent-foreground">
       {children}
     </span>
   );

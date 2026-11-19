@@ -114,7 +114,7 @@ export function ExerciseForm({
       <div className="flex flex-col gap-4 px-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="exercise-name">
-            Nom <span className="text-muted-foreground font-normal">(obligatoire)</span>
+            Nom <span className="font-normal text-muted-foreground">(obligatoire)</span>
           </Label>
           <Input
             id="exercise-name"
@@ -129,19 +129,19 @@ export function ExerciseForm({
               // Le message ne survit pas à la correction : il s'efface dès la saisie.
               setError("");
             }}
-            className="border-input h-12 text-base md:text-base"
+            className="h-12 border-input text-base md:text-base"
           />
           <p
             id="exercise-name-error"
             role="alert"
-            className="text-destructive text-sm font-semibold empty:hidden"
+            className="text-sm font-semibold text-destructive empty:hidden"
           >
             {error}
           </p>
         </div>
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-sm font-medium">
-            Équipement <span className="text-muted-foreground font-normal">(facultatif)</span>
+            Équipement <span className="font-normal text-muted-foreground">(facultatif)</span>
           </legend>
           <div className="flex flex-wrap gap-2">
             {options.map((option) => (
@@ -160,9 +160,9 @@ export function ExerciseForm({
         <details
           open={moreOpen}
           onToggle={(event) => setMoreOpen(event.currentTarget.open)}
-          className="group border-border rounded-xl border"
+          className="group rounded-xl border border-border"
         >
-          <summary className="hover:bg-secondary flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3.5 font-semibold [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3.5 font-semibold hover:bg-secondary [&::-webkit-details-marker]:hidden">
             Plus d&apos;options
             <ChevronDown
               size={18}
@@ -176,11 +176,11 @@ export function ExerciseForm({
                 type="checkbox"
                 checked={doubled}
                 onChange={(event) => setDoubled(event.target.checked)}
-                className="accent-primary size-6 shrink-0"
+                className="size-6 shrink-0 accent-primary"
               />
               <span>
                 {equipment === "Haltère" ? "Deux haltères" : "2 éléments chargés"}
-                <span className="text-muted-foreground block font-normal">
+                <span className="block font-normal text-muted-foreground">
                   {equipment === "Haltère"
                     ? "Le poids est noté par haltère, le total s'affiche."
                     : "Haltères, poulies : le poids est noté par élément, le total s'affiche."}
@@ -192,7 +192,7 @@ export function ExerciseForm({
                 label={
                   <>
                     Position de la poulie{" "}
-                    <span className="text-muted-foreground font-normal">(facultatif)</span>
+                    <span className="font-normal text-muted-foreground">(facultatif)</span>
                   </>
                 }
                 buttonName="Position de la poulie"
@@ -207,11 +207,11 @@ export function ExerciseForm({
                 type="checkbox"
                 checked={unilateral}
                 onChange={(event) => setUnilateral(event.target.checked)}
-                className="accent-primary size-6 shrink-0"
+                className="size-6 shrink-0 accent-primary"
               />
               <span>
                 Exercice unilatéral
-                <span className="text-muted-foreground block font-normal">
+                <span className="block font-normal text-muted-foreground">
                   Chaque série se fait à gauche puis à droite : elle compte pour deux.
                 </span>
               </span>
@@ -242,7 +242,7 @@ export function ExerciseForm({
             </fieldset>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="exercise-description">
-                Description <span className="text-muted-foreground font-normal">(facultatif)</span>
+                Description <span className="font-normal text-muted-foreground">(facultatif)</span>
               </Label>
               <Textarea
                 id="exercise-description"
@@ -256,12 +256,12 @@ export function ExerciseForm({
           </div>
         </details>
         {onDelete && (
-          <div className="border-border border-t pt-4">
+          <div className="border-t border-border pt-4">
             <Button
               type="button"
               variant="outline"
               onClick={onDelete}
-              className="border-destructive text-destructive h-12 w-full text-base font-semibold"
+              className="h-12 w-full border-destructive text-base font-semibold text-destructive"
             >
               Supprimer l&apos;exercice
             </Button>
@@ -274,7 +274,7 @@ export function ExerciseForm({
         </SheetClose>
         <Button
           type="submit"
-          className="bg-primary text-primary-foreground h-12 text-base font-semibold"
+          className="h-12 bg-primary text-base font-semibold text-primary-foreground"
         >
           {submitLabel}
         </Button>

@@ -57,7 +57,7 @@ export function AppMenu({ actions = [], current }: AppMenuProps) {
         render={
           <button
             type="button"
-            className="border-input bg-card hover:bg-secondary grid size-12 shrink-0 place-items-center rounded-[10px] border"
+            className="grid size-12 shrink-0 place-items-center rounded-[10px] border border-input bg-card hover:bg-secondary"
           />
         }
       >
@@ -116,7 +116,7 @@ export function AppMenu({ actions = [], current }: AppMenuProps) {
                     }}
                     className={cn(
                       ITEM,
-                      isCurrent && "bg-accent text-accent-foreground border-primary border-2",
+                      isCurrent && "border-2 border-primary bg-accent text-accent-foreground",
                     )}
                   >
                     <Icon size={20} aria-hidden="true" />

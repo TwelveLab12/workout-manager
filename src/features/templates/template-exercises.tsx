@@ -35,7 +35,7 @@ export function TemplateExercises({
             <span className="min-w-0 break-words">{exercise.name}</span>
             {/* Sépare le nom du nombre de séries pour les lecteurs d'écran. */}
             <span className="sr-only">, </span>
-            <span className="text-muted-foreground shrink-0 tabular-nums">
+            <span className="shrink-0 text-muted-foreground tabular-nums">
               {plural(exercise.sets, "série")}
             </span>
           </li>
@@ -54,7 +54,7 @@ export function TemplateExercises({
               : `+ ${hidden} autres exercices de ${name}`
           }
           onClick={() => setExpanded(!expanded)}
-          className="text-primary inline-flex min-h-11 items-center gap-1 self-start pr-2 text-sm font-semibold"
+          className="inline-flex min-h-11 items-center gap-1 self-start pr-2 text-sm font-semibold text-primary"
         >
           {expanded ? "Réduire" : `+ ${hidden} autres`}
           <Chevron size={16} strokeWidth={2} aria-hidden="true" />

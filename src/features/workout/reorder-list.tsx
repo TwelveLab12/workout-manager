@@ -62,14 +62,14 @@ export function ReorderList({ items, onMoveExercise, onMoveSet, announce }: Reor
         return (
           <div
             aria-hidden="true"
-            className="border-primary bg-card flex items-center gap-3 rounded-2xl border-2 p-3 shadow-lg"
+            className="flex items-center gap-3 rounded-2xl border-2 border-primary bg-card p-3 shadow-lg"
           >
             <GripIcon />
             <div className="min-w-0">
               <p className="font-heading text-xl leading-tight font-bold break-words">
                 {exercise?.exercise.name}
               </p>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">
                 {plural(exercise?.sets.length ?? 0, "série")}
               </p>
             </div>
@@ -100,7 +100,7 @@ export function ReorderList({ items, onMoveExercise, onMoveSet, announce }: Reor
             </SortableItem>
           ) : (
             // Une pause garde sa place entre deux exercices : elle se lit, elle ne se déplace pas.
-            <li key={item.id} className="text-muted-foreground text-center text-sm">
+            <li key={item.id} className="text-center text-sm text-muted-foreground">
               Repos entre exercices :{" "}
               <b className="tabular-nums">{formatClock(item.durationSec)}</b>
             </li>
@@ -136,7 +136,7 @@ function MoveButton({
       aria-disabled={blocked}
       data-focus={focusKey}
       onClick={() => (blocked ? onBlocked() : onClick())}
-      className="border-border bg-card hover:bg-secondary grid size-11 shrink-0 place-items-center rounded-[10px] border aria-disabled:opacity-50"
+      className="grid size-11 shrink-0 place-items-center rounded-[10px] border border-border bg-card hover:bg-secondary aria-disabled:opacity-50"
     >
       <Icon size={20} aria-hidden="true" />
     </button>
@@ -168,10 +168,10 @@ function ReorderCard({
   const panel = useId();
 
   return (
-    <article className="border-border bg-card flex flex-col gap-2 rounded-2xl border p-3">
+    <article className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-3">
       <div className="min-w-0">
         <h2 className="font-heading text-xl leading-tight font-bold break-words">{name}</h2>
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           {plural(sets.length, "série")}
           {exercise.exercise.equipment ? ` · ${exercise.exercise.equipment}` : ""}
         </p>
@@ -200,7 +200,7 @@ function ReorderCard({
             aria-expanded={expanded}
             aria-controls={panel}
             onClick={() => setExpanded((value) => !value)}
-            className="border-border bg-card hover:bg-secondary ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border px-3 font-semibold"
+            className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-border bg-card px-3 font-semibold hover:bg-secondary"
           >
             <span>Séries</span> <span className="sr-only">de {name}</span>
             <ChevronDown
@@ -261,7 +261,7 @@ function SetReorder({
         return (
           <div
             aria-hidden="true"
-            className="border-primary bg-card flex items-center gap-3 rounded-xl border-2 p-2 shadow-lg"
+            className="flex items-center gap-3 rounded-xl border-2 border-primary bg-card p-2 shadow-lg"
           >
             <GripIcon />
             <p className="font-semibold tabular-nums">
@@ -280,7 +280,7 @@ function SetReorder({
             handleLabel={`Déplacer la série ${index + 1} de ${exerciseName}`}
           >
             {(grip) => (
-              <div className="bg-secondary flex items-center gap-2 rounded-xl p-1.5">
+              <div className="flex items-center gap-2 rounded-xl bg-secondary p-1.5">
                 {grip}
                 <p className="min-w-0 flex-1 text-sm font-semibold tabular-nums">
                   <span className="text-muted-foreground">Série {index + 1}</span>

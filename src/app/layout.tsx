@@ -50,7 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Script>
         <a
           href="#contenu"
-          className="focus:bg-background sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:px-3 focus:py-2"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2"
         >
           Aller au contenu principal
         </a>

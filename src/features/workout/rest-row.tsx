@@ -29,9 +29,9 @@ export function RestRow({
 }: RestRowProps) {
   if (readOnly) {
     return (
-      <div className="before:bg-border after:bg-border flex items-center gap-3 px-2 py-1 before:h-px before:flex-1 after:h-px after:flex-1">
-        <p className="bg-card border-border inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5">
-          <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+      <div className="flex items-center gap-3 px-2 py-1 before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+        <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5">
+          <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
             Repos
           </span>
           <b className="font-heading text-xl font-semibold tracking-wide tabular-nums">
@@ -42,14 +42,14 @@ export function RestRow({
     );
   }
   return (
-    <div className="before:bg-border after:bg-border flex items-center gap-3 px-2 py-1 before:h-px before:flex-1 after:h-px after:flex-1">
+    <div className="flex items-center gap-3 px-2 py-1 before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
       <div
         className={cn(
-          "bg-card inline-flex items-center gap-2 rounded-full border py-1.5 pr-1.5 pl-3.5",
+          "inline-flex items-center gap-2 rounded-full border bg-card py-1.5 pr-1.5 pl-3.5",
           running ? "border-primary bg-accent" : "border-border",
         )}
       >
-        <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+        <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
           Repos
         </span>
         <button
@@ -61,7 +61,7 @@ export function RestRow({
             running ? undefined : `Modifier la durée de la pause, ${formatClock(rest.durationSec)}`
           }
           data-focus={`rest:${rest.id}`}
-          className="enabled:hover:bg-secondary h-11 rounded-full px-2"
+          className="h-11 rounded-full px-2 enabled:hover:bg-secondary"
         >
           <b
             className={cn(
@@ -76,7 +76,7 @@ export function RestRow({
           <button
             type="button"
             onClick={onToggle}
-            className="bg-primary text-primary-foreground h-11 rounded-full px-3.5 font-semibold"
+            className="h-11 rounded-full bg-primary px-3.5 font-semibold text-primary-foreground"
           >
             {running ? "Stop " : "Lancer "}
             <span className="sr-only">la pause</span>
@@ -86,7 +86,7 @@ export function RestRow({
           type="button"
           onClick={onDelete}
           aria-label="Supprimer la pause"
-          className="text-muted-foreground hover:bg-secondary size-11 rounded-full text-lg"
+          className="size-11 rounded-full text-lg text-muted-foreground hover:bg-secondary"
         >
           <span aria-hidden="true">✕</span>
         </button>

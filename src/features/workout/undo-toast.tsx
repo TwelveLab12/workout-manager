@@ -60,7 +60,7 @@ export function UndoToast({ undo, onUndo, onDismiss }: UndoToastProps) {
       className="pointer-events-none fixed inset-x-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md"
     >
       {undo && (
-        <div className="bg-foreground text-background pointer-events-auto flex items-center justify-between gap-3 rounded-xl py-1 pr-1.5 pl-4 shadow-lg">
+        <div className="pointer-events-auto flex items-center justify-between gap-3 rounded-xl bg-foreground py-1 pr-1.5 pl-4 text-background shadow-lg">
           <span>{undo.message}</span>
           <button
             type="button"
@@ -70,7 +70,7 @@ export function UndoToast({ undo, onUndo, onDismiss }: UndoToastProps) {
             onFocus={() => setPaused(true)}
             onBlur={() => setPaused(false)}
             aria-keyshortcuts="Control+Z Meta+Z"
-            className="bg-card text-primary h-11 rounded-lg px-3.5 font-bold"
+            className="h-11 rounded-lg bg-card px-3.5 font-bold text-primary"
           >
             Annuler
           </button>

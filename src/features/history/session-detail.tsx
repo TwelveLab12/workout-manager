@@ -36,7 +36,7 @@ export function volumeDetail(entry: SetSummary, unilateral: boolean): string | u
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex min-w-0 flex-col">
-      <dt className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+      <dt className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
         {label}
       </dt>
       <dd className="font-heading text-lg font-semibold [overflow-wrap:anywhere] tabular-nums">
@@ -55,7 +55,7 @@ function ExerciseTable({ exercise }: { exercise: ExerciseSummary }) {
           {exercise.name}
         </h3>
         {exercise.equipment && (
-          <span className="bg-accent text-accent-foreground rounded-md px-2 py-0.5 text-xs font-semibold tracking-wider uppercase">
+          <span className="rounded-md bg-accent px-2 py-0.5 text-xs font-semibold tracking-wider text-accent-foreground uppercase">
             {exercise.equipment}
           </span>
         )}
@@ -67,7 +67,7 @@ function ExerciseTable({ exercise }: { exercise: ExerciseSummary }) {
         <Stat label="Séries validées" value={`${exercise.doneSets} / ${exercise.totalSets}`} />
       </dl>
       {exercise.unilateral && (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           Exercice unilatéral : les répétitions sont faites de chaque côté, le volume compte les
           deux côtés.
         </p>
@@ -79,7 +79,7 @@ function ExerciseTable({ exercise }: { exercise: ExerciseSummary }) {
         aria-label={`Séries de ${exercise.name}, défilement horizontal possible`}
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
-        className="border-border overflow-x-auto rounded-xl border"
+        className="overflow-x-auto rounded-xl border border-border"
       >
         <table className="w-full border-collapse text-left text-sm">
           <caption className="sr-only">
@@ -105,7 +105,7 @@ function ExerciseTable({ exercise }: { exercise: ExerciseSummary }) {
             {exercise.sets.map((entry) => {
               const volume = volumeDetail(entry, exercise.unilateral);
               return (
-                <tr key={entry.set.id} className="border-border border-t">
+                <tr key={entry.set.id} className="border-t border-border">
                   <th scope="row" className="px-2 py-2 font-semibold tabular-nums">
                     {entry.rank}
                   </th>
@@ -135,7 +135,7 @@ export function SessionDetail({ workout }: { workout: Workout }) {
       {/* En tête du détail : rouvrir la séance ne demande pas de faire défiler les tableaux. */}
       <Link
         href={`/?seance=${workout.id}`}
-        className="border-border bg-card hover:bg-secondary inline-flex min-h-12 items-center justify-center rounded-xl border px-4 font-semibold"
+        className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-card px-4 font-semibold hover:bg-secondary"
       >
         Ouvrir la séance
         <span className="sr-only">

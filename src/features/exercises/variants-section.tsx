@@ -70,7 +70,7 @@ export function VariantsSection({
       <h3 id="variants-title" className="font-heading text-lg font-bold">
         Variantes
       </h3>
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm text-muted-foreground">
         Chaque variante s&apos;ajoute à la séance comme une série de l&apos;exercice, avec son nom
         et ses réglages. Pratique quand une position ou une prise cible une zone différente.
       </p>
@@ -78,7 +78,7 @@ export function VariantsSection({
         <ul className="flex flex-col gap-3">
           {variants.map((variant) => (
             <li key={variant.id}>
-              <fieldset className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-3.5">
+              <fieldset className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3.5">
                 <legend className="px-1 text-sm font-semibold">Variante « {variant.name} »</legend>
                 {cable && (
                   <CableField
@@ -155,7 +155,7 @@ export function VariantsSection({
                     input.current?.focus();
                   }}
                   aria-label={`Retirer la variante ${variant.name}`}
-                  className="text-destructive border-border bg-card hover:bg-secondary inline-flex min-h-12 items-center justify-center rounded-xl border px-4 font-semibold"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-card px-4 font-semibold text-destructive hover:bg-secondary"
                 >
                   <span aria-hidden="true">Retirer</span>
                 </button>
@@ -183,7 +183,7 @@ export function VariantsSection({
                 add(event);
               }
             }}
-            className="border-input h-12 min-w-0 flex-1 text-base md:text-base"
+            className="h-12 min-w-0 flex-1 border-input text-base md:text-base"
           />
           <Button type="button" variant="outline" onClick={add} className="h-12 text-base">
             Ajouter
@@ -192,7 +192,7 @@ export function VariantsSection({
         <p
           id="variant-error"
           role="alert"
-          className="text-destructive text-sm font-semibold empty:hidden"
+          className="text-sm font-semibold text-destructive empty:hidden"
         >
           {error}
         </p>

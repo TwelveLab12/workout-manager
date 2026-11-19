@@ -80,7 +80,7 @@ export function BackupActions({ repository, onImported }: BackupActionsProps) {
       >
         Sauvegarde
       </h2>
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm text-muted-foreground">
         Tes séances restent sur cet appareil. Exporte-les pour en garder une copie ou les retrouver
         ailleurs.
       </p>

@@ -63,11 +63,11 @@ export function DeleteAccountSheet({ open, onOpenChange, onConfirm }: DeleteAcco
           <SheetTitle className="font-heading text-xl font-bold tracking-wide uppercase">
             Supprimer le compte ?
           </SheetTitle>
-          <SheetDescription className="text-foreground text-base">
+          <SheetDescription className="text-base text-foreground">
             Ton compte et toutes tes séances en ligne seront supprimés définitivement. Les séances
             enregistrées sur cet appareil ne sont pas touchées.
           </SheetDescription>
-          <p role="alert" className="text-destructive text-sm font-semibold">
+          <p role="alert" className="text-sm font-semibold text-destructive">
             {error}
           </p>
         </SheetHeader>
@@ -89,7 +89,7 @@ export function DeleteAccountSheet({ open, onOpenChange, onConfirm }: DeleteAcco
             aria-busy={busy}
             aria-disabled={busy}
             onClick={() => void confirm()}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/95 h-auto min-h-12 py-2 text-base font-semibold whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            className="h-auto min-h-12 bg-destructive py-2 text-base font-semibold whitespace-normal text-destructive-foreground hover:bg-destructive/95 aria-disabled:pointer-events-none aria-disabled:opacity-50"
           >
             Supprimer définitivement
           </Button>

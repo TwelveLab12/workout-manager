@@ -119,7 +119,7 @@ export function SetVariantForm({
         )}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="set-variant-label">
-            Variante <span className="text-muted-foreground font-normal">(facultatif)</span>
+            Variante <span className="font-normal text-muted-foreground">(facultatif)</span>
           </Label>
           <Input
             id="set-variant-label"
@@ -129,7 +129,7 @@ export function SetVariantForm({
             autoComplete="off"
             placeholder="Haltères alternés"
             onChange={(event) => setLabel(event.target.value)}
-            className="border-input h-12 text-base md:text-base"
+            className="h-12 border-input text-base md:text-base"
           />
         </div>
         {hasCable && (
@@ -137,7 +137,7 @@ export function SetVariantForm({
             label={
               <>
                 Position de la poulie pour cette série{" "}
-                <span className="text-muted-foreground font-normal">(facultatif)</span>
+                <span className="font-normal text-muted-foreground">(facultatif)</span>
               </>
             }
             buttonName="Position de la poulie"
@@ -156,13 +156,13 @@ export function SetVariantForm({
               type="checkbox"
               checked={chained}
               onChange={(event) => setChained(event.target.checked)}
-              className="accent-primary size-6 shrink-0"
+              className="size-6 shrink-0 accent-primary"
             />
             <span className="flex flex-col">
               {adding
                 ? "Enchaîner sans pause après la série précédente"
                 : "Enchaîner sans pause avec la série suivante"}
-              <span className="text-muted-foreground text-xs font-normal">
+              <span className="text-xs font-normal text-muted-foreground">
                 Dropset : aucun chrono n&apos;est proposé entre les deux séries.
               </span>
             </span>
@@ -175,7 +175,7 @@ export function SetVariantForm({
         </SheetClose>
         <Button
           type="submit"
-          className="bg-primary text-primary-foreground h-12 text-base font-semibold"
+          className="h-12 bg-primary text-base font-semibold text-primary-foreground"
         >
           {adding ? "Ajouter la série" : "Enregistrer"}
         </Button>

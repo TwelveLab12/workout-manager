@@ -317,7 +317,7 @@ function WorkoutSession({
           {state.status === "not-found" && (
             <p>
               Cette séance n&apos;existe pas sur cet appareil.{" "}
-              <Link href="/historique" className="text-primary font-semibold underline">
+              <Link href="/historique" className="font-semibold text-primary underline">
                 Voir l&apos;historique
               </Link>
             </p>
@@ -990,13 +990,13 @@ function WorkoutSession({
         className={`mx-auto flex w-full max-w-md flex-1 flex-col gap-3 px-4 ${ended ? "pb-10" : "pb-40"}`}
       >
         {saveError && (
-          <p role="alert" className="text-destructive font-semibold">
+          <p role="alert" className="font-semibold text-destructive">
             Les modifications n&apos;ont pas pu être enregistrées sur cet appareil. Exporte tes
             séances depuis l&apos;historique pour ne rien perdre.
           </p>
         )}
         {rejected && (
-          <p role="alert" className="text-destructive font-semibold">
+          <p role="alert" className="font-semibold text-destructive">
             {rejected.some((issue) => issue.code === "workout-ended")
               ? "Cette séance est terminée : reprends-la pour la modifier."
               : "Cette modification n’est pas possible : une pause doit rester entre deux exercices."}
@@ -1007,21 +1007,21 @@ function WorkoutSession({
             aria-label="Séance terminée"
             tabIndex={-1}
             data-focus="session-ended"
-            className="border-border bg-card focus-visible:border-ring flex flex-col gap-3 rounded-2xl border p-3.5 outline-none focus-visible:ring-2"
+            className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3.5 outline-none focus-visible:border-ring focus-visible:ring-2"
           >
             <p className="font-heading text-xl font-bold">Séance terminée</p>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={resume}
-                className="border-border bg-card hover:bg-secondary h-12 rounded-xl border font-semibold"
+                className="h-12 rounded-xl border border-border bg-card font-semibold hover:bg-secondary"
               >
                 Reprendre
               </button>
               {workoutId ? (
                 <Link
                   href="/historique"
-                  className="bg-primary text-primary-foreground inline-flex h-12 items-center justify-center rounded-xl font-semibold"
+                  className="inline-flex h-12 items-center justify-center rounded-xl bg-primary font-semibold text-primary-foreground"
                 >
                   Historique
                 </Link>
@@ -1029,22 +1029,22 @@ function WorkoutSession({
                 <button
                   type="button"
                   onClick={onNewSession}
-                  className="bg-primary text-primary-foreground h-12 rounded-xl font-semibold"
+                  className="h-12 rounded-xl bg-primary font-semibold text-primary-foreground"
                 >
                   Nouvelle séance
                 </button>
               )}
             </div>
             {!workoutId && (
-              <Link href="/historique" className="text-primary font-semibold underline">
+              <Link href="/historique" className="font-semibold text-primary underline">
                 Voir l&apos;historique
               </Link>
             )}
           </section>
         )}
         {workout.items.length === 0 ? (
-          <div className="border-border text-muted-foreground flex flex-col items-center gap-2 rounded-2xl border border-dashed p-6 text-center">
-            <p className="font-heading text-foreground text-xl font-bold">Aucun exercice</p>
+          <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border p-6 text-center text-muted-foreground">
+            <p className="font-heading text-xl font-bold text-foreground">Aucun exercice</p>
             <p>
               Ajoute ton premier exercice avec « + Exercice » pour commencer
               {isTemplate ? " la routine" : " la séance"}.
@@ -1052,7 +1052,7 @@ function WorkoutSession({
             {!isTemplate && (
               <Link
                 href={NAV_ITEMS.templates.href}
-                className="text-primary font-semibold underline"
+                className="font-semibold text-primary underline"
               >
                 Partir d&apos;une routine
               </Link>
@@ -1136,12 +1136,12 @@ function WorkoutSession({
           </ul>
         )}
         {!ended && !reorderActive && (
-          <p className="text-muted-foreground text-center text-sm">
+          <p className="text-center text-sm text-muted-foreground">
             Glisse une série vers la gauche, ou touche « Supprimer », pour la retirer.
           </p>
         )}
         {reorderActive && (
-          <p className="text-muted-foreground text-center text-sm">
+          <p className="text-center text-sm text-muted-foreground">
             Glisse la poignée, ou touche les flèches, pour déplacer un exercice. « Séries » déplie
             celles d&apos;un exercice. Les pauses gardent leur place.
           </p>

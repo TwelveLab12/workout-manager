@@ -53,7 +53,7 @@ export function RestForm({ mode, onSubmit, onAddExercise, onReset }: RestFormPro
             {title}
           </SheetTitle>
         </SheetHeader>
-        <p className="text-muted-foreground px-4 text-center">
+        <p className="px-4 text-center text-muted-foreground">
           {slots.length > 0
             ? "Chaque enchaînement d'exercices a déjà sa pause."
             : "Une pause se place entre deux exercices. Ajoute d'abord un deuxième exercice."}
@@ -64,7 +64,7 @@ export function RestForm({ mode, onSubmit, onAddExercise, onReset }: RestFormPro
               ref={firstControl}
               type="button"
               onClick={onAddExercise}
-              className="bg-primary text-primary-foreground h-12 text-base font-semibold"
+              className="h-12 bg-primary text-base font-semibold text-primary-foreground"
             >
               + Ajouter un exercice
             </Button>
@@ -95,19 +95,19 @@ export function RestForm({ mode, onSubmit, onAddExercise, onReset }: RestFormPro
       <div className="flex flex-col gap-4 px-4">
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">Durée</legend>
-          <div className="bg-secondary grid h-15 grid-cols-[3.5rem_1fr_3.5rem] items-center rounded-xl">
+          <div className="grid h-15 grid-cols-[3.5rem_1fr_3.5rem] items-center rounded-xl bg-secondary">
             <button
               ref={firstControl}
               type="button"
               aria-label={`Retirer ${STEP} secondes`}
               onClick={() => setSeconds((value) => Math.max(MIN, value - STEP))}
-              className="text-muted-foreground h-full rounded-xl text-2xl"
+              className="h-full rounded-xl text-2xl text-muted-foreground"
             >
               <span aria-hidden="true">−</span>
             </button>
             <output
               aria-live="polite"
-              className="font-heading text-center text-3xl font-bold tracking-wide tabular-nums"
+              className="text-center font-heading text-3xl font-bold tracking-wide tabular-nums"
             >
               {formatClock(seconds)}
             </output>
@@ -115,7 +115,7 @@ export function RestForm({ mode, onSubmit, onAddExercise, onReset }: RestFormPro
               type="button"
               aria-label={`Ajouter ${STEP} secondes`}
               onClick={() => setSeconds((value) => Math.min(MAX, value + STEP))}
-              className="text-muted-foreground h-full rounded-xl text-2xl"
+              className="h-full rounded-xl text-2xl text-muted-foreground"
             >
               <span aria-hidden="true">+</span>
             </button>
@@ -127,7 +127,7 @@ export function RestForm({ mode, onSubmit, onAddExercise, onReset }: RestFormPro
                 type="button"
                 aria-pressed={seconds === preset}
                 onClick={() => setSeconds(preset)}
-                className="border-border bg-secondary aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground inline-flex min-h-12 items-center gap-1.5 rounded-[10px] border px-3.5 aria-pressed:border-2 aria-pressed:font-semibold"
+                className="inline-flex min-h-12 items-center gap-1.5 rounded-[10px] border border-border bg-secondary px-3.5 aria-pressed:border-2 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground"
               >
                 {seconds === preset && <span aria-hidden="true">✓</span>}
                 {formatClock(preset)}
@@ -163,7 +163,7 @@ export function RestForm({ mode, onSubmit, onAddExercise, onReset }: RestFormPro
         </SheetClose>
         <Button
           type="submit"
-          className="bg-primary text-primary-foreground h-12 text-base font-semibold"
+          className="h-12 bg-primary text-base font-semibold text-primary-foreground"
         >
           {mode.kind === "add" ? "Ajouter la pause" : "Enregistrer"}
         </Button>

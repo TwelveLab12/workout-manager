@@ -14,7 +14,7 @@ export function BottomBar({ onAddExercise, onAddRest, onFullscreen }: BottomBarP
   return (
     <section
       aria-label="Actions de la séance"
-      className="bg-background border-border fixed inset-x-0 bottom-0 z-20 border-t px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
     >
       <div
         className={`mx-auto grid max-w-md gap-2 ${onFullscreen ? "grid-cols-[1.4fr_1fr_3rem]" : "grid-cols-[2fr_1fr]"}`}
@@ -23,7 +23,7 @@ export function BottomBar({ onAddExercise, onAddRest, onFullscreen }: BottomBarP
           type="button"
           onClick={onAddExercise}
           data-focus="add-exercise"
-          className="bg-primary text-primary-foreground inline-flex h-13 items-center justify-center rounded-xl text-lg font-semibold"
+          className="inline-flex h-13 items-center justify-center rounded-xl bg-primary text-lg font-semibold text-primary-foreground"
         >
           + Exercice
         </button>
@@ -38,7 +38,7 @@ export function BottomBar({ onAddExercise, onAddRest, onFullscreen }: BottomBarP
             data-focus="fullscreen"
             aria-label="Mode série par série"
             // Bouton icône seul : bordure à 3:1 (`border-input`) pour que sa limite se voie (WCAG 1.4.11).
-            className="bg-card border-input hover:bg-secondary grid h-13 place-items-center rounded-xl border"
+            className="grid h-13 place-items-center rounded-xl border border-input bg-card hover:bg-secondary"
           >
             <Maximize2 size={22} aria-hidden="true" />
           </button>
@@ -53,14 +53,14 @@ export function ReorderBar({ onDone }: { onDone: () => void }) {
   return (
     <section
       aria-label="Réorganisation"
-      className="bg-background border-border fixed inset-x-0 bottom-0 z-20 border-t px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
     >
       <div className="mx-auto max-w-md">
         <button
           type="button"
           onClick={onDone}
           data-focus="reorder-done"
-          className="bg-primary text-primary-foreground inline-flex h-13 w-full items-center justify-center rounded-xl text-lg font-semibold"
+          className="inline-flex h-13 w-full items-center justify-center rounded-xl bg-primary text-lg font-semibold text-primary-foreground"
         >
           Terminer la réorganisation
         </button>

@@ -45,7 +45,7 @@ export function PasswordField({
         aria-invalid={invalid ? true : undefined}
         aria-describedby={describedBy}
         onChange={(event) => onChange(event.target.value)}
-        className="border-input h-12 text-base md:text-base"
+        className="h-12 border-input text-base md:text-base"
       />
     </div>
   );
@@ -65,7 +65,7 @@ export function ShowPasswordToggle({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="accent-primary size-6 shrink-0"
+        className="size-6 shrink-0 accent-primary"
       />
       Afficher le mot de passe
     </label>

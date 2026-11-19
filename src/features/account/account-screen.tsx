@@ -146,7 +146,7 @@ export function AccountScreen({
               <Link
                 href="#sauvegarde-titre"
                 onClick={() => focusWhenReady(() => document.getElementById("sauvegarde-titre"))}
-                className="text-primary font-semibold underline"
+                className="font-semibold text-primary underline"
               >
                 la sauvegarde ci-dessous
               </Link>
@@ -284,7 +284,7 @@ export function AccountScreen({
         )}
         <section
           aria-labelledby="danger-title"
-          className="border-destructive flex flex-col gap-3 rounded-2xl border p-3.5"
+          className="flex flex-col gap-3 rounded-2xl border border-destructive p-3.5"
         >
           <h2 id="danger-title" className="font-heading text-xl font-bold">
             Supprimer le compte
@@ -296,7 +296,7 @@ export function AccountScreen({
           <Button
             id="delete-account-trigger"
             variant="outline"
-            className="border-destructive text-destructive h-auto min-h-12 py-2 text-base font-semibold whitespace-normal"
+            className="h-auto min-h-12 border-destructive py-2 text-base font-semibold whitespace-normal text-destructive"
             onClick={() => setDeleting(true)}
           >
             Supprimer mon compte
@@ -342,7 +342,7 @@ function SyncErrorDetail({ error }: { error: unknown }) {
       <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
         Détail du dernier échec
       </summary>
-      <p lang="en" className="text-muted-foreground mt-2 break-words">
+      <p lang="en" className="mt-2 break-words text-muted-foreground">
         {technicalDetail(error)}
       </p>
     </details>
@@ -430,12 +430,12 @@ function GoogleSignIn({ onSignIn }: { onSignIn: () => Promise<void> }) {
         <p
           id="google-sign-in-error"
           role="alert"
-          className="text-destructive text-sm font-semibold"
+          className="text-sm font-semibold text-destructive"
         >
           {error}
         </p>
       )}
-      <p className="text-muted-foreground text-center text-sm" aria-hidden="true">
+      <p className="text-center text-sm text-muted-foreground" aria-hidden="true">
         ou
       </p>
     </div>
@@ -482,7 +482,7 @@ function SignedOutForms({
     <>
       <GoogleSignIn onSignIn={onGoogle} />
       <PasswordSignInForm onSignIn={onSignIn} onForgot={() => switchTo("forgot")} />
-      <div className="border-border flex flex-col gap-3 border-t pt-4">
+      <div className="flex flex-col gap-3 border-t border-border pt-4">
         <p>Première visite, ou pas encore de mot de passe ?</p>
         <Button
           variant="outline"
@@ -497,7 +497,7 @@ function SignedOutForms({
     <>
       <GoogleSignIn onSignIn={onGoogle} />
       <SignInForm onSend={onSendLink} />
-      <div className="border-border flex flex-col gap-3 border-t pt-4">
+      <div className="flex flex-col gap-3 border-t border-border pt-4">
         <p>Tu as déjà un mot de passe ?</p>
         <Button
           variant="outline"
