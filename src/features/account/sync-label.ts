@@ -15,6 +15,15 @@ export interface SyncLabel {
 const time = (date: Date) =>
   new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(date);
 
+/**
+ * Faut-il montrer le détail technique de l'erreur ? Pendant l'échec, et pendant le nouvel essai qui le
+ * suit (l'erreur reste connue tant qu'une passe n'a pas réussi). Le retirer à chaque essai refermerait
+ * le détail en cours de lecture et ferait perdre le focus de son résumé (WCAG 2.4.3).
+ */
+export function showsErrorDetail(sync: SyncState): boolean {
+  return sync.status === "error" || (sync.status === "syncing" && sync.error !== null);
+}
+
 /** Ce que l'on dit de la synchro, dans les mots de l'utilisateur. */
 export function describeSync(sync: SyncState): SyncLabel {
   switch (sync.status) {

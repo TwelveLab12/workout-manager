@@ -20,7 +20,7 @@ import { PasswordSignInForm } from "./password-sign-in-form";
 import { SetPasswordSection } from "./set-password-section";
 import { SignInForm } from "./sign-in-form";
 import { useAccount } from "./account-provider";
-import { describeSync } from "./sync-label";
+import { describeSync, showsErrorDetail } from "./sync-label";
 import type { AccountState } from "./account-store";
 
 const TONE_CLASS = {
@@ -226,7 +226,7 @@ export function AccountScreen({
                 <span aria-hidden="true">{label.glyph}</span>
                 <span>{label.long}</span>
               </p>
-              {current.sync.status === "error" && (
+              {showsErrorDetail(current.sync) && (
                 <details className="text-sm">
                   <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
                     Détail technique

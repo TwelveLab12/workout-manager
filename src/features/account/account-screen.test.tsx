@@ -313,6 +313,21 @@ describe("échec de synchro", () => {
     expect(screen.getByText(/relation "public.workouts" does not exist/)).toBeInTheDocument();
   });
 
+  it("garde le détail ouvert, et le focus sur son résumé, pendant le nouvel essai", async () => {
+    const { user, remote } = await renderAccount({ user: ALICE });
+    await screen.findByText(/À jour/);
+    remote.failWith = new Error('relation "public.workouts" does not exist');
+    await user.click(screen.getByRole("button", { name: "Synchroniser maintenant" }));
+    const summary = await screen.findByText("Détail technique");
+    // Le prochain essai ne répond plus : on regarde l'écran pendant qu'il tourne.
+    remote.pull = () => new Promise(() => {});
+    await user.click(summary);
+    await screen.findByText("Synchronisation en cours…");
+    expect(screen.getByText("Détail technique")).toBe(summary);
+    expect(summary.closest("details")).toHaveAttribute("open");
+    expect(summary).toHaveFocus();
+  });
+
   it("n'affiche pas de détail quand tout va bien", async () => {
     await renderAccount({ user: ALICE });
     await screen.findByText(/À jour/);
