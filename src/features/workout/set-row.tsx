@@ -20,7 +20,7 @@ export const weightLabel = (unit: WorkoutSet["unit"]) => `Poids ${unit}`;
 /** Grand chiffre centré, lisible d'un coup d'œil ; fond « validée » sur une série faite. */
 const fieldClass = (done: boolean) =>
   cn(
-    "h-12 px-1 text-center text-xl font-semibold tabular-nums md:text-xl max-[360px]:text-lg",
+    "h-12 px-1 text-center text-xl font-semibold tabular-nums max-[360px]:text-lg md:text-xl",
     done ? "bg-success-muted dark:bg-success-muted" : "bg-card dark:bg-card",
   );
 
@@ -145,7 +145,7 @@ export function SetRow({
           aria-hidden="true"
           tabIndex={-1}
           inert={!open}
-          className="bg-destructive text-destructive-foreground absolute inset-y-0 right-0 flex items-center justify-center rounded-[10px] text-sm font-semibold"
+          className="absolute inset-y-0 right-0 flex items-center justify-center rounded-[10px] bg-destructive text-sm font-semibold text-destructive-foreground"
           style={{ width: REVEAL }}
         >
           <span>
@@ -154,14 +154,14 @@ export function SetRow({
         </button>
         <div
           className={cn(
-            "bg-card relative grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-start gap-2",
+            "relative grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-start gap-2 bg-card",
             !dragging && "motion-safe:transition-transform motion-safe:duration-200",
           )}
           style={{ transform: `translateX(${offset}px)` }}
         >
           <span
             aria-hidden="true"
-            className="font-heading text-muted-foreground grid h-12 place-items-center text-lg font-semibold"
+            className="grid h-12 place-items-center font-heading text-lg font-semibold text-muted-foreground"
           >
             {number}
           </span>
@@ -182,7 +182,7 @@ export function SetRow({
               inputClassName={fieldClass(set.done && !template)}
             />
             {set.multiplier === 2 && (
-              <p className="text-muted-foreground h-4 text-center text-xs leading-4">
+              <p className="h-4 text-center text-xs leading-4 text-muted-foreground">
                 Total <b className="tabular-nums">{formatNumber(totalWeight(set))}</b> {set.unit}
               </p>
             )}
@@ -237,7 +237,7 @@ export function ReadOnlySetRow({ exerciseName, set, index, details }: ReadOnlySe
       <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-start gap-2">
         <span
           aria-hidden="true"
-          className="font-heading text-muted-foreground grid h-12 place-items-center text-lg font-semibold"
+          className="grid h-12 place-items-center font-heading text-lg font-semibold text-muted-foreground"
         >
           {number}
         </span>
@@ -251,7 +251,7 @@ export function ReadOnlySetRow({ exerciseName, set, index, details }: ReadOnlySe
             <span className="sr-only"> {set.unit}</span>
           </p>
           {set.multiplier === 2 && (
-            <p className="text-muted-foreground h-4 text-center text-xs leading-4">
+            <p className="h-4 text-center text-xs leading-4 text-muted-foreground">
               Total <b className="tabular-nums">{formatNumber(totalWeight(set))}</b> {set.unit}
             </p>
           )}
@@ -294,7 +294,7 @@ function ActionButton({
       aria-label={label}
       data-focus={focus}
       className={cn(
-        "hover:bg-secondary flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 text-xs font-semibold",
+        "flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 text-xs font-semibold hover:bg-secondary",
         destructive ? "text-destructive" : "text-foreground",
       )}
     >

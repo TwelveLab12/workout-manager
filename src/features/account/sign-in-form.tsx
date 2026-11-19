@@ -134,14 +134,14 @@ export function SignInForm({ onSend }: { onSend: (email: string) => Promise<void
               aria-invalid={error ? true : undefined}
               aria-describedby="account-email-help account-email-error"
               onChange={(event) => setEmail(event.target.value)}
-              className="border-input h-12 text-base md:text-base"
+              className="h-12 border-input text-base md:text-base"
             />
-            <p id="account-email-help" className="text-muted-foreground text-sm">
+            <p id="account-email-help" className="text-sm text-muted-foreground">
               Obligatoire. Tu reçois un lien de connexion, sans mot de passe ; le compte est créé à
               la première connexion.
             </p>
             {/* Lue avec le champ (aria-describedby) puisque le focus y revient : pas de role="alert", qui doublerait la lecture. */}
-            <p id="account-email-error" className="text-destructive text-sm font-semibold">
+            <p id="account-email-error" className="text-sm font-semibold text-destructive">
               {error}
             </p>
           </div>
@@ -149,7 +149,7 @@ export function SignInForm({ onSend }: { onSend: (email: string) => Promise<void
             type="submit"
             aria-disabled={sending}
             aria-busy={sending}
-            className="bg-primary text-primary-foreground h-12 text-base font-semibold aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            className="h-12 bg-primary text-base font-semibold text-primary-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50"
           >
             {sending ? "Envoi du lien…" : "Recevoir un lien de connexion"}
           </Button>
@@ -162,7 +162,7 @@ export function SignInForm({ onSend }: { onSend: (email: string) => Promise<void
               {sentCount > 1 ? "Nouveau lien envoyé à" : "Lien envoyé à"} {sentTo}. Ouvre-le depuis
               cet appareil pour te connecter.
             </p>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-muted-foreground">
               Rien reçu ? Regarde dans les courriers indésirables, ou demande un nouveau lien.
             </p>
           </>
@@ -193,12 +193,12 @@ export function SignInForm({ onSend }: { onSend: (email: string) => Promise<void
             </Button>
           </div>
           {/* Décompte visible, relié au bouton mais non annoncé à chaque seconde (pas de région live). */}
-          <p id="account-resend-wait" className="text-muted-foreground text-sm">
+          <p id="account-resend-wait" className="text-sm text-muted-foreground">
             {cooling && cooldown
               ? `Nouveau lien possible dans ${remainingSeconds(cooldown.until, now)} s.`
               : ""}
           </p>
-          <p role="alert" className="text-destructive text-sm font-semibold">
+          <p role="alert" className="text-sm font-semibold text-destructive">
             {error}
           </p>
         </>

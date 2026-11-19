@@ -42,7 +42,7 @@ export function PageHeader({
             <h1
               ref={headingRef}
               tabIndex={headingRef ? -1 : undefined}
-              className="font-heading min-w-0 text-2xl leading-none font-bold tracking-wide [overflow-wrap:anywhere] uppercase outline-none"
+              className="min-w-0 font-heading text-2xl leading-none font-bold tracking-wide [overflow-wrap:anywhere] uppercase outline-none"
             >
               {title}
             </h1>

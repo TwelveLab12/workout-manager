@@ -208,19 +208,19 @@ export function NumberField(props: NumberFieldProps) {
         // Bordure d'erreur opaque en sombre aussi : la variante à 50 % du champ shadcn tombe sous 3:1
         // (WCAG 1.4.11).
         className={cn(
-          "border-input dark:aria-invalid:border-destructive h-12 text-base md:text-base",
+          "h-12 border-input text-base md:text-base dark:aria-invalid:border-destructive",
           inputClassName,
         )}
       />
       {emptyHint && (
         <p
           id={hintId}
-          className={cn("text-muted-foreground text-sm", text.trim() !== "" && "sr-only")}
+          className={cn("text-sm text-muted-foreground", text.trim() !== "" && "sr-only")}
         >
           {emptyHint}
         </p>
       )}
-      <p id={errorId} role="alert" className="text-destructive text-sm font-semibold empty:hidden">
+      <p id={errorId} role="alert" className="text-sm font-semibold text-destructive empty:hidden">
         {error}
       </p>
     </div>

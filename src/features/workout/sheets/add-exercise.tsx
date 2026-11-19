@@ -83,10 +83,10 @@ export function AddExercise({
           autoComplete="off"
           enterKeyHint="go"
           onChange={(event) => setQuery(event.target.value)}
-          className="border-input h-12 text-base md:text-base"
+          className="h-12 border-input text-base md:text-base"
         />
       </div>
-      <p role="status" className="text-muted-foreground px-4 text-sm">
+      <p role="status" className="px-4 text-sm text-muted-foreground">
         {status()}
       </p>
       <ul className="flex flex-col gap-2 px-4">
@@ -96,18 +96,18 @@ export function AddExercise({
               <button
                 type="button"
                 onClick={() => onPick(...pick(entry))}
-                className="bg-secondary hover:bg-border flex min-h-13 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-4 py-2 text-left font-semibold"
+                className="flex min-h-13 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl bg-secondary px-4 py-2 text-left font-semibold hover:bg-border"
               >
                 <span className="flex min-w-0 flex-col">
                   <span>{entry.name}</span>
                   {entry.description && (
-                    <span className="text-muted-foreground text-sm font-medium">
+                    <span className="text-sm font-medium text-muted-foreground">
                       {entry.description}
                     </span>
                   )}
                 </span>
                 {entry.equipment && (
-                  <span className="bg-accent text-accent-foreground shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold tracking-wider uppercase">
+                  <span className="shrink-0 rounded-md bg-accent px-2 py-0.5 text-xs font-semibold tracking-wider text-accent-foreground uppercase">
                     {entry.equipment}
                   </span>
                 )}
@@ -116,7 +116,7 @@ export function AddExercise({
                 type="button"
                 onClick={() => onCustomize(...pick(entry))}
                 aria-label={`Ajouter ${entry.name} avec d'autres réglages`}
-                className="border-input hover:bg-secondary flex min-h-13 w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border text-xs font-semibold"
+                className="flex min-h-13 w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-input text-xs font-semibold hover:bg-secondary"
               >
                 <svg
                   width="20"
@@ -148,7 +148,7 @@ export function AddExercise({
                     type="button"
                     onClick={() => onPickVariant(entry, variant)}
                     aria-label={`Ajouter la variante ${variant.name} de ${entry.name}`}
-                    className="border-primary bg-accent text-accent-foreground inline-flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold"
+                    className="inline-flex min-h-11 items-center rounded-xl border border-primary bg-accent px-3 text-sm font-semibold text-accent-foreground"
                   >
                     <span aria-hidden="true">+ {variant.name}</span>
                   </button>
@@ -162,7 +162,7 @@ export function AddExercise({
             <button
               type="button"
               onClick={() => onCreate(typed)}
-              className="border-primary bg-accent text-accent-foreground flex min-h-13 w-full items-center rounded-xl border px-4 text-left font-semibold"
+              className="flex min-h-13 w-full items-center rounded-xl border border-primary bg-accent px-4 text-left font-semibold text-accent-foreground"
             >
               + Créer « {typed} »
             </button>

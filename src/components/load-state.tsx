@@ -19,7 +19,7 @@ export function LoadState({ status, error, onRetry }: LoadStateProps) {
   }
   return (
     <div className="flex flex-col items-start gap-3">
-      <p role="alert" className="text-destructive font-semibold">
+      <p role="alert" className="font-semibold text-destructive">
         {error}
       </p>
       {onRetry && (

@@ -200,14 +200,14 @@ export function ExercisesScreen({
           role="status"
           className={
             section === "exercices" && !editing
-              ? "text-muted-foreground text-sm empty:sr-only"
+              ? "text-sm text-muted-foreground empty:sr-only"
               : "sr-only"
           }
         >
           {message}
         </p>
         {failed && (
-          <p role="alert" className="text-destructive font-semibold">
+          <p role="alert" className="font-semibold text-destructive">
             L&apos;opération a échoué sur cet appareil.
           </p>
         )}
@@ -280,7 +280,7 @@ export function ExercisesScreen({
                 <h2 id="defaults-title" className="font-heading text-xl font-bold">
                   Réglages par défaut
                 </h2>
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-muted-foreground">
                   Appliqués à un exercice quand tu l&apos;ajoutes à une séance, sauf si
                   l&apos;exercice a les siens. Enregistrés dès que tu les changes.
                 </p>
@@ -319,7 +319,7 @@ export function ExercisesScreen({
 function SavedEcho({ message, visible }: { message: string; visible: boolean }) {
   if (!visible || !message) return null;
   return (
-    <p aria-hidden="true" className="text-muted-foreground text-sm">
+    <p aria-hidden="true" className="text-sm text-muted-foreground">
       {message}
     </p>
   );
@@ -356,7 +356,7 @@ function ExerciseList({
           type="button"
           data-focus="add"
           onClick={onAdd}
-          className="bg-primary text-primary-foreground inline-flex min-h-12 items-center justify-center rounded-xl px-4 font-semibold"
+          className="inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground"
         >
           Ajouter un exercice
         </button>
@@ -376,9 +376,9 @@ function ExerciseList({
               value={query}
               autoComplete="off"
               onChange={(event) => setQuery(event.target.value)}
-              className="border-input h-12 text-base md:text-base"
+              className="h-12 border-input text-base md:text-base"
             />
-            <p role="status" className="text-muted-foreground text-sm empty:hidden">
+            <p role="status" className="text-sm text-muted-foreground empty:hidden">
               {term
                 ? shown.length === 0
                   ? "Aucun exercice trouvé."
@@ -395,7 +395,7 @@ function ExerciseList({
                   aria-labelledby={`${rowId(entry)}-action ${rowId(entry)}-name`}
                   aria-describedby={`${rowId(entry)}-desc ${rowId(entry)}-equipment`}
                   onClick={() => onEdit(entry)}
-                  className="border-border bg-card hover:bg-secondary flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2 text-left"
+                  className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-2 text-left hover:bg-secondary"
                 >
                   <span className="flex min-w-0 flex-col">
                     <span id={`${rowId(entry)}-action`} hidden>
@@ -408,7 +408,7 @@ function ExerciseList({
                       {entry.name}
                     </span>
                     {entry.description && (
-                      <span id={`${rowId(entry)}-desc`} className="text-muted-foreground text-sm">
+                      <span id={`${rowId(entry)}-desc`} className="text-sm text-muted-foreground">
                         {entry.description}
                       </span>
                     )}
@@ -417,7 +417,7 @@ function ExerciseList({
                     {entry.equipment && (
                       <span
                         id={`${rowId(entry)}-equipment`}
-                        className="bg-accent text-accent-foreground rounded-md px-2 py-0.5 text-xs font-semibold tracking-wider uppercase"
+                        className="rounded-md bg-accent px-2 py-0.5 text-xs font-semibold tracking-wider text-accent-foreground uppercase"
                       >
                         {entry.equipment}
                       </span>

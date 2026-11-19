@@ -54,7 +54,7 @@ export function ConsentPrompt({
         {localCount} séance{plural ? "s" : ""}.
       </p>
       {otherAccount && (
-        <p className="border-border bg-card rounded-xl border p-3 font-semibold">
+        <p className="rounded-xl border border-border bg-card p-3 font-semibold">
           Attention : cet appareil a déjà servi avec un autre compte. Si tu les envoies, ces séances
           s&apos;ajouteront à celles de ce compte-ci.
         </p>
@@ -63,7 +63,7 @@ export function ConsentPrompt({
         <Button
           aria-disabled={busy}
           aria-describedby="consent-help"
-          className="bg-primary text-primary-foreground h-auto min-h-12 py-2 text-base font-semibold whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50"
+          className="h-auto min-h-12 bg-primary py-2 text-base font-semibold whitespace-normal text-primary-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50"
           onClick={() => void run(() => onChoose("send"))}
         >
           Envoyer {plural ? `mes ${localCount} séances` : "ma séance"} vers ce compte
@@ -77,7 +77,7 @@ export function ConsentPrompt({
         >
           Les garder sur cet appareil seulement
         </Button>
-        <p id="consent-help" className="text-muted-foreground text-sm">
+        <p id="consent-help" className="text-sm text-muted-foreground">
           Si tu les gardes ici, elles ne sont envoyées que si tu les modifies ensuite. Les nouvelles
           séances sont toujours synchronisées.
         </p>

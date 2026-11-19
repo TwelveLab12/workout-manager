@@ -64,7 +64,7 @@ export function SessionInfoForm({
       <div className="flex flex-col gap-4 px-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="session-name">
-            {nameLabel} <span className="text-muted-foreground font-normal">(facultatif)</span>
+            {nameLabel} <span className="font-normal text-muted-foreground">(facultatif)</span>
           </Label>
           <Input
             id="session-name"
@@ -74,13 +74,13 @@ export function SessionInfoForm({
             autoComplete="off"
             placeholder={defaultName}
             onChange={(event) => setName(event.target.value)}
-            className="border-input h-12 text-base md:text-base"
+            className="h-12 border-input text-base md:text-base"
           />
         </div>
         {showDate && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="session-date">
-              Date <span className="text-muted-foreground font-normal">(obligatoire)</span>
+              Date <span className="font-normal text-muted-foreground">(obligatoire)</span>
             </Label>
             <Input
               id="session-date"
@@ -94,12 +94,12 @@ export function SessionInfoForm({
                 setDate(event.target.value);
                 setError("");
               }}
-              className="border-input h-12 text-base md:text-base"
+              className="h-12 border-input text-base md:text-base"
             />
             <p
               id="session-date-error"
               role="alert"
-              className="text-destructive text-sm font-semibold empty:sr-only"
+              className="text-sm font-semibold text-destructive empty:sr-only"
             >
               {error}
             </p>
@@ -112,7 +112,7 @@ export function SessionInfoForm({
         </SheetClose>
         <Button
           type="submit"
-          className="bg-primary text-primary-foreground h-12 text-base font-semibold"
+          className="h-12 bg-primary text-base font-semibold text-primary-foreground"
         >
           Enregistrer
         </Button>

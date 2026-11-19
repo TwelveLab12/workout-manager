@@ -172,7 +172,7 @@ export function SortableItem({
       {...attributes}
       {...listeners}
       // 44 px au moins ; `touch-none` sur la poignée seule : le reste de la page défile au doigt.
-      className="text-foreground hover:bg-secondary grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-[10px] active:cursor-grabbing"
+      className="grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-[10px] text-foreground hover:bg-secondary active:cursor-grabbing"
     >
       <GripIcon />
     </button>
@@ -185,7 +185,7 @@ export function SortableItem({
       // L'élément porté est montré par l'aperçu ; sa place d'origine devient le repère de dépôt
       // (cadre en pointillé), qui suit les voisins qui s'écartent.
       className={cn(
-        isDragging && "outline-primary rounded-2xl opacity-40 outline-2 outline-dashed",
+        isDragging && "rounded-2xl opacity-40 outline-2 outline-primary outline-dashed",
         className,
       )}
     >

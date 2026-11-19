@@ -20,25 +20,25 @@ export function TimerBanner({ remaining, paused, onPause, onResume, onStop }: Ti
   return (
     <section
       aria-label="Chrono de repos"
-      className="bg-accent border-primary sticky top-0 z-20 border-b-2 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2"
+      className="sticky top-0 z-20 border-b-2 border-primary bg-accent px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2"
     >
       <div className="mx-auto flex w-full max-w-md flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-accent-foreground text-xs font-semibold tracking-wider uppercase">
+        <span className="text-xs font-semibold tracking-wider text-accent-foreground uppercase">
           Repos
         </span>
         <b
           role="timer"
           aria-label="Temps de repos restant"
-          className="font-heading text-accent-foreground flex-1 text-2xl font-semibold tracking-wide tabular-nums"
+          className="flex-1 font-heading text-2xl font-semibold tracking-wide text-accent-foreground tabular-nums"
         >
           {formatClock(remaining)}
         </b>
-        {paused && <span className="text-accent-foreground text-sm font-semibold">En pause</span>}
+        {paused && <span className="text-sm font-semibold text-accent-foreground">En pause</span>}
         <button
           type="button"
           onClick={paused ? onResume : onPause}
           aria-pressed={paused}
-          className="bg-card border-border min-h-11 min-w-11 rounded-full border px-3.5 font-semibold"
+          className="min-h-11 min-w-11 rounded-full border border-border bg-card px-3.5 font-semibold"
         >
           {/* Libellé constant : l'état passe par aria-pressed. */}
           <span className="sr-only">Pause du chrono</span>
@@ -47,7 +47,7 @@ export function TimerBanner({ remaining, paused, onPause, onResume, onStop }: Ti
         <button
           type="button"
           onClick={onStop}
-          className="bg-primary text-primary-foreground min-h-11 rounded-full px-3.5 font-semibold"
+          className="min-h-11 rounded-full bg-primary px-3.5 font-semibold text-primary-foreground"
         >
           Arrêter <span className="sr-only">le chrono</span>
         </button>

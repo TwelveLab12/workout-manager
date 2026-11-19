@@ -97,11 +97,11 @@ export function DefaultsFields({ value, onChange, onInvalidChange }: DefaultsFie
           type="checkbox"
           checked={value.unilateral}
           onChange={(event) => set({ unilateral: event.target.checked })}
-          className="accent-primary size-6 shrink-0"
+          className="size-6 shrink-0 accent-primary"
         />
         <span>
           Exercice unilatéral
-          <span className="text-muted-foreground block font-normal">
+          <span className="block font-normal text-muted-foreground">
             Chaque série se fait à gauche puis à droite : elle compte pour deux.
           </span>
         </span>
@@ -111,11 +111,11 @@ export function DefaultsFields({ value, onChange, onInvalidChange }: DefaultsFie
           type="checkbox"
           checked={value.doubled}
           onChange={(event) => set({ doubled: event.target.checked })}
-          className="accent-primary size-6 shrink-0"
+          className="size-6 shrink-0 accent-primary"
         />
         <span>
           2 éléments chargés
-          <span className="text-muted-foreground block font-normal">
+          <span className="block font-normal text-muted-foreground">
             Haltères, poulies : le poids est noté par élément, le total s&apos;affiche.
           </span>
         </span>

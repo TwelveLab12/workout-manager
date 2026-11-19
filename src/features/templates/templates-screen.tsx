@@ -113,11 +113,11 @@ export function TemplatesScreen({
           <Plus size={18} strokeWidth={2} aria-hidden="true" />
           {NEW_TEMPLATE_LABEL}
         </button>
-        <p role="status" className="text-muted-foreground text-sm empty:sr-only">
+        <p role="status" className="text-sm text-muted-foreground empty:sr-only">
           {message}
         </p>
         {failed && (
-          <p role="alert" className="text-destructive font-semibold">
+          <p role="alert" className="font-semibold text-destructive">
             L&apos;opération a échoué sur cet appareil.
           </p>
         )}
@@ -134,7 +134,7 @@ export function TemplatesScreen({
             <p className="text-muted-foreground">
               Aucune routine pour le moment. Crée-en une avec « {NEW_TEMPLATE_LABEL} », ou ouvre le
               menu d&apos;une séance et choisis « Enregistrer comme routine ».{" "}
-              <Link href={NAV_ITEMS.session.href} className="text-primary font-semibold underline">
+              <Link href={NAV_ITEMS.session.href} className="font-semibold text-primary underline">
                 Aller à la séance du jour
               </Link>
             </p>
@@ -143,13 +143,13 @@ export function TemplatesScreen({
               {loaded.templates.map((template) => (
                 <li
                   key={template.id}
-                  className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-3.5"
+                  className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3.5"
                 >
                   <div className="flex flex-col">
                     <h2 className="font-heading text-xl font-bold break-words">
                       {templateName(template)}
                     </h2>
-                    <p className="text-muted-foreground text-sm">{templateSummary(template)}</p>
+                    <p className="text-sm text-muted-foreground">{templateSummary(template)}</p>
                   </div>
                   <TemplateExercises
                     name={templateName(template)}
@@ -175,7 +175,7 @@ export function TemplatesScreen({
                         <button
                           type="button"
                           onClick={() => remove(template)}
-                          className="border-destructive text-destructive hover:bg-secondary inline-flex min-h-12 items-center justify-center rounded-xl border px-4 font-semibold"
+                          className="inline-flex min-h-12 items-center justify-center rounded-xl border border-destructive px-4 font-semibold text-destructive hover:bg-secondary"
                         >
                           Confirmer la suppression
                         </button>
@@ -187,7 +187,7 @@ export function TemplatesScreen({
                         type="button"
                         onClick={() => start(template)}
                         aria-label={`Démarrer une séance depuis ${templateName(template)}`}
-                        className="bg-primary text-primary-foreground inline-flex min-h-12 min-w-0 items-center justify-center rounded-xl px-2 font-semibold"
+                        className="inline-flex min-h-12 min-w-0 items-center justify-center rounded-xl bg-primary px-2 font-semibold text-primary-foreground"
                       >
                         <span aria-hidden="true">Démarrer</span>
                       </button>
@@ -206,7 +206,7 @@ export function TemplatesScreen({
                           setConfirming(template.id);
                         }}
                         aria-label={`Supprimer ${templateName(template)}`}
-                        className="text-destructive border-border bg-card hover:bg-secondary inline-flex min-h-12 min-w-0 items-center justify-center rounded-xl border px-2 font-semibold"
+                        className="inline-flex min-h-12 min-w-0 items-center justify-center rounded-xl border border-border bg-card px-2 font-semibold text-destructive hover:bg-secondary"
                       >
                         <span aria-hidden="true">Supprimer</span>
                       </button>

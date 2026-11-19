@@ -60,7 +60,7 @@ export function UpdateTemplateForm({
           </p>
           <Link
             href={NAV_ITEMS.templates.href}
-            className="bg-primary text-primary-foreground inline-flex h-12 items-center justify-center rounded-xl font-semibold"
+            className="inline-flex h-12 items-center justify-center rounded-xl bg-primary font-semibold text-primary-foreground"
           >
             Voir les routines
           </Link>
@@ -80,7 +80,7 @@ export function UpdateTemplateForm({
         <SheetTitle className="font-heading text-xl font-bold tracking-wide uppercase">
           Mettre à jour la routine
         </SheetTitle>
-        <SheetDescription className="text-foreground text-base">
+        <SheetDescription className="text-base text-foreground">
           Les exercices, leur ordre, les séries, les charges et les réglages de « {name} » seront
           remplacés par ceux de cette séance. Son nom ne changera pas.
         </SheetDescription>
@@ -95,7 +95,7 @@ export function UpdateTemplateForm({
         <p
           id="update-template-error"
           role="alert"
-          className="text-destructive text-sm font-semibold empty:hidden"
+          className="text-sm font-semibold text-destructive empty:hidden"
         >
           {failure === "write" && "La routine n'a pas pu être mise à jour sur cet appareil."}
           {failure === "missing" &&
@@ -110,7 +110,7 @@ export function UpdateTemplateForm({
           type="button"
           onClick={onConfirm}
           aria-describedby={failed ? "update-template-error" : undefined}
-          className="bg-primary text-primary-foreground h-12 text-base font-semibold"
+          className="h-12 bg-primary text-base font-semibold text-primary-foreground"
         >
           Mettre à jour
         </Button>

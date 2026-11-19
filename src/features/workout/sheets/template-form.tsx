@@ -65,7 +65,7 @@ export function TemplateForm({
           </p>
           <Link
             href={NAV_ITEMS.templates.href}
-            className="bg-primary text-primary-foreground inline-flex h-12 items-center justify-center rounded-xl font-semibold"
+            className="inline-flex h-12 items-center justify-center rounded-xl bg-primary font-semibold text-primary-foreground"
           >
             Voir les routines
           </Link>
@@ -104,7 +104,7 @@ export function TemplateForm({
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="template-name">
             Nom de la routine{" "}
-            <span className="text-muted-foreground font-normal">(facultatif)</span>
+            <span className="font-normal text-muted-foreground">(facultatif)</span>
           </Label>
           <Input
             id="template-name"
@@ -116,13 +116,13 @@ export function TemplateForm({
             aria-describedby={failed ? "template-error" : undefined}
             aria-invalid={failed ? true : undefined}
             onChange={(event) => setName(event.target.value)}
-            className="border-input h-12 text-base md:text-base"
+            className="h-12 border-input text-base md:text-base"
           />
         </div>
         <p
           id="template-error"
           role="alert"
-          className="text-destructive text-sm font-semibold empty:hidden"
+          className="text-sm font-semibold text-destructive empty:hidden"
         >
           {failed ? "La routine n'a pas pu être enregistrée sur cet appareil." : ""}
         </p>
@@ -133,7 +133,7 @@ export function TemplateForm({
         </SheetClose>
         <Button
           type="submit"
-          className="bg-primary text-primary-foreground h-12 text-base font-semibold"
+          className="h-12 bg-primary text-base font-semibold text-primary-foreground"
         >
           Enregistrer
         </Button>

@@ -26,11 +26,11 @@ export function AlertSettings() {
             checked={preferences.soundEnabled}
             onChange={(event) => update({ soundEnabled: event.target.checked })}
             aria-describedby="sound-hint"
-            className="accent-primary size-6 shrink-0"
+            className="size-6 shrink-0 accent-primary"
           />
           <span>
             Jouer un son à la fin du repos
-            <span id="sound-hint" className="text-muted-foreground block font-normal">
+            <span id="sound-hint" className="block font-normal text-muted-foreground">
               Il sonne aussi quand le téléphone est verrouillé. Le volume média du téléphone
               s&apos;applique.
             </span>
@@ -42,11 +42,11 @@ export function AlertSettings() {
             checked={preferences.keepScreenAwake}
             onChange={(event) => update({ keepScreenAwake: event.target.checked })}
             aria-describedby="awake-hint"
-            className="accent-primary size-6 shrink-0"
+            className="size-6 shrink-0 accent-primary"
           />
           <span>
             Garder l&apos;écran allumé pendant le repos
-            <span id="awake-hint" className="text-muted-foreground block font-normal">
+            <span id="awake-hint" className="block font-normal text-muted-foreground">
               Consomme plus de batterie.
             </span>
           </span>

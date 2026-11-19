@@ -38,7 +38,7 @@ export function SessionHeader({
   if (reordering) {
     return (
       <PageHeader title="Réorganiser" bare>
-        <p className="text-muted-foreground text-sm">{title}</p>
+        <p className="text-sm text-muted-foreground">{title}</p>
       </PageHeader>
     );
   }
@@ -54,7 +54,7 @@ export function SessionHeader({
           onClick={onEdit}
           data-focus="edit-session"
           aria-label={template ? "Renommer la routine" : "Modifier le libellé et la date"}
-          className="hover:bg-secondary grid size-11 shrink-0 place-items-center rounded-[10px]"
+          className="grid size-11 shrink-0 place-items-center rounded-[10px] hover:bg-secondary"
         >
           <Pencil size={18} strokeWidth={2} aria-hidden="true" />
         </button>
@@ -67,7 +67,7 @@ export function SessionHeader({
         {back && (
           <Link
             href={back.href}
-            className="text-primary inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold underline underline-offset-2"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary underline underline-offset-2"
           >
             <ArrowLeft size={16} aria-hidden="true" />
             <span className="sr-only">Retour à</span> {back.label}
@@ -78,7 +78,7 @@ export function SessionHeader({
         </div>
       </div>
       <div className="flex items-end justify-between gap-3">
-        <p className="text-muted-foreground min-w-0 text-sm tabular-nums">
+        <p className="min-w-0 text-sm text-muted-foreground tabular-nums">
           {template ? (
             <>
               Routine · {template.exercises} exercice{template.exercises > 1 ? "s" : ""} ·{" "}
@@ -97,7 +97,7 @@ export function SessionHeader({
             type="button"
             onClick={onFinish}
             data-focus="finish"
-            className="bg-foreground text-background h-12 shrink-0 rounded-[10px] px-4 font-semibold"
+            className="h-12 shrink-0 rounded-[10px] bg-foreground px-4 font-semibold text-background"
           >
             Terminer
           </button>

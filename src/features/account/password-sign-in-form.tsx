@@ -78,7 +78,7 @@ export function PasswordSignInForm({
           aria-invalid={errorField === "email" ? true : undefined}
           aria-describedby={errorField === "email" ? "login-error" : undefined}
           onChange={(event) => setEmail(event.target.value)}
-          className="border-input h-12 text-base md:text-base"
+          className="h-12 border-input text-base md:text-base"
         />
       </div>
       <PasswordField
@@ -96,7 +96,7 @@ export function PasswordSignInForm({
       <button
         type="button"
         onClick={onForgot}
-        className="text-primary min-h-12 self-start py-2 text-left font-semibold underline"
+        className="min-h-12 self-start py-2 text-left font-semibold text-primary underline"
       >
         Mot de passe oublié ?
       </button>
@@ -104,7 +104,7 @@ export function PasswordSignInForm({
       <p
         id="login-error"
         role="alert"
-        className="text-destructive text-sm font-semibold empty:-mt-3"
+        className="text-sm font-semibold text-destructive empty:-mt-3"
       >
         {error}
       </p>
@@ -112,7 +112,7 @@ export function PasswordSignInForm({
         type="submit"
         aria-disabled={busy}
         aria-busy={busy}
-        className="bg-primary text-primary-foreground h-12 text-base font-semibold aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        className="h-12 bg-primary text-base font-semibold text-primary-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50"
       >
         {busy ? "Connexion…" : "Me connecter"}
       </Button>

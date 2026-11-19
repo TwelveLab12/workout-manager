@@ -104,7 +104,7 @@ export function SetPasswordSection({
         invalid={errorField === "password"}
         describedBy={`new-password-help${errorField === "password" ? " new-password-error" : ""}`}
       />
-      <p id="new-password-help" className="text-muted-foreground -mt-1.5 text-sm">
+      <p id="new-password-help" className="-mt-1.5 text-sm text-muted-foreground">
         Au moins {MIN_PASSWORD_LENGTH} caractères ; une phrase longue est plus sûre qu&apos;un mot
         compliqué.
       </p>
@@ -123,7 +123,7 @@ export function SetPasswordSection({
       <p
         id="new-password-error"
         role="alert"
-        className="text-destructive text-sm font-semibold empty:-mt-3"
+        className="text-sm font-semibold text-destructive empty:-mt-3"
       >
         {error}
       </p>
@@ -131,7 +131,7 @@ export function SetPasswordSection({
         type="submit"
         aria-disabled={busy}
         aria-busy={busy}
-        className="bg-primary text-primary-foreground h-12 text-base font-semibold aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        className="h-12 bg-primary text-base font-semibold text-primary-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50"
       >
         {busy
           ? "Enregistrement…"
@@ -148,7 +148,7 @@ export function SetPasswordSection({
     return (
       <section
         aria-labelledby="password-title"
-        className="border-primary flex flex-col gap-3 rounded-2xl border-2 p-3.5"
+        className="flex flex-col gap-3 rounded-2xl border-2 border-primary p-3.5"
       >
         <h2
           id="password-title"
@@ -170,7 +170,7 @@ export function SetPasswordSection({
   return (
     <section
       aria-labelledby="password-title"
-      className={`flex flex-col gap-3 ${hasPassword ? "" : "border-primary rounded-2xl border-2 p-3.5"}`}
+      className={`flex flex-col gap-3 ${hasPassword ? "" : "rounded-2xl border-2 border-primary p-3.5"}`}
     >
       <h2 id="password-title" className="font-heading text-xl font-bold">
         {hasPassword ? "Mot de passe" : "Définis un mot de passe"}

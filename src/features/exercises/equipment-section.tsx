@@ -51,7 +51,7 @@ export function EquipmentSection({ equipment, onChange }: EquipmentSectionProps)
       <h2 id="equipment-title" className="font-heading text-xl font-bold">
         Mon matériel
       </h2>
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm text-muted-foreground">
         Coche ce que tu utilises : seul ce matériel est proposé quand tu crées un exercice. Un
         exercice garde son matériel même s&apos;il n&apos;est plus coché.
       </p>
@@ -64,7 +64,7 @@ export function EquipmentSection({ equipment, onChange }: EquipmentSectionProps)
                   type="checkbox"
                   checked={isSelected(equipment, choice)}
                   onChange={() => onChange(toggleEquipment(equipment, choice))}
-                  className="accent-primary size-6 shrink-0"
+                  className="size-6 shrink-0 accent-primary"
                 />
                 {choice}
               </label>
@@ -80,7 +80,7 @@ export function EquipmentSection({ equipment, onChange }: EquipmentSectionProps)
                     input.current?.focus();
                   }}
                   aria-label={`Retirer ${choice}`}
-                  className="text-destructive border-border bg-card hover:bg-secondary inline-flex min-h-12 items-center justify-center rounded-xl border px-4 font-semibold"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-card px-4 font-semibold text-destructive hover:bg-secondary"
                 >
                   <span aria-hidden="true">Retirer</span>
                 </button>
@@ -100,7 +100,7 @@ export function EquipmentSection({ equipment, onChange }: EquipmentSectionProps)
             aria-invalid={error !== ""}
             aria-describedby="equipment-error"
             onChange={(event) => setName(event.target.value)}
-            className="border-input h-12 min-w-0 flex-1 text-base md:text-base"
+            className="h-12 min-w-0 flex-1 border-input text-base md:text-base"
           />
           <Button type="submit" variant="outline" className="h-12 text-base">
             Ajouter
@@ -109,7 +109,7 @@ export function EquipmentSection({ equipment, onChange }: EquipmentSectionProps)
         <p
           id="equipment-error"
           role="alert"
-          className="text-destructive text-sm font-semibold empty:hidden"
+          className="text-sm font-semibold text-destructive empty:hidden"
         >
           {error}
         </p>

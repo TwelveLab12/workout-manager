@@ -213,7 +213,7 @@ export function ExerciseEditor({
   const tabLabel = (label: string, bad: boolean) => (
     <>
       <span>{label}</span>
-      {bad && <span className="text-destructive text-xs font-semibold">À corriger</span>}
+      {bad && <span className="text-xs font-semibold text-destructive">À corriger</span>}
     </>
   );
 
@@ -223,7 +223,7 @@ export function ExerciseEditor({
         {entry ? `Modifier ${entry.name}` : "Nouvel exercice"}
       </h2>
       {restored && (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           Ta saisie précédente est reprise : elle n&apos;a pas été enregistrée.
         </p>
       )}
@@ -253,7 +253,7 @@ export function ExerciseEditor({
         >
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="exercise-name">
-              Nom <span className="text-muted-foreground font-normal">(obligatoire)</span>
+              Nom <span className="font-normal text-muted-foreground">(obligatoire)</span>
             </Label>
             <Input
               id="exercise-name"
@@ -267,19 +267,19 @@ export function ExerciseEditor({
                 // L'erreur ne contredit pas la saisie corrigée.
                 if (error) setError("");
               }}
-              className="border-input h-12 text-base md:text-base"
+              className="h-12 border-input text-base md:text-base"
             />
             <p
               id="exercise-name-error"
               role="alert"
-              className="text-destructive text-sm font-semibold empty:hidden"
+              className="text-sm font-semibold text-destructive empty:hidden"
             >
               {error}
             </p>
           </div>
           <fieldset className="flex flex-col gap-1.5">
             <legend className="mb-1.5 text-sm font-medium">
-              Équipement <span className="text-muted-foreground font-normal">(facultatif)</span>
+              Équipement <span className="font-normal text-muted-foreground">(facultatif)</span>
             </legend>
             <div className="flex flex-wrap gap-2">
               {equipmentOptions.map((option) => (
@@ -297,18 +297,18 @@ export function ExerciseEditor({
           </fieldset>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="exercise-description">
-              Description <span className="text-muted-foreground font-normal">(facultatif)</span>
+              Description <span className="font-normal text-muted-foreground">(facultatif)</span>
             </Label>
             <Input
               id="exercise-description"
               value={description}
               autoComplete="off"
               onChange={(event) => setDescription(event.target.value)}
-              className="border-input h-12 text-base md:text-base"
+              className="h-12 border-input text-base md:text-base"
             />
           </div>
           {entry && (
-            <div className="border-border flex flex-col gap-2 border-t pt-4">
+            <div className="flex flex-col gap-2 border-t border-border pt-4">
               {confirming ? (
                 <div role="group" aria-label={`Supprimer ${entry.name}`}>
                   <p className="mb-2 text-sm font-semibold">
@@ -332,7 +332,7 @@ export function ExerciseEditor({
                         leave();
                         void onDelete(entry);
                       }}
-                      className="border-destructive text-destructive h-12 text-base font-semibold"
+                      className="h-12 border-destructive text-base font-semibold text-destructive"
                     >
                       Confirmer la suppression
                     </Button>
@@ -344,7 +344,7 @@ export function ExerciseEditor({
                   type="button"
                   variant="outline"
                   onClick={() => setConfirming(true)}
-                  className="border-destructive text-destructive h-12 text-base font-semibold"
+                  className="h-12 border-destructive text-base font-semibold text-destructive"
                 >
                   Supprimer l&apos;exercice
                 </Button>
@@ -359,7 +359,7 @@ export function ExerciseEditor({
           className={`${TAB_PANEL} flex flex-col gap-3 pt-2 text-base`}
         >
           <h3 className="font-heading text-lg font-bold">Réglages de cet exercice</h3>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             Seules les différences avec les réglages par défaut sont gardées pour cet exercice.
           </p>
           <DefaultsFields
@@ -397,9 +397,9 @@ export function ExerciseEditor({
 
       {/* Collée en bas : « Enregistrer » est atteignable d'où que l'on soit dans la fiche. Le
           `scroll-padding-bottom` global garde le champ focalisé au-dessus (WCAG 2.4.11). */}
-      <div className="bg-background border-border sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t border-border bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         {failed && (
-          <p role="alert" className="text-destructive font-semibold">
+          <p role="alert" className="font-semibold text-destructive">
             L&apos;enregistrement a échoué sur cet appareil.
           </p>
         )}
@@ -417,7 +417,7 @@ export function ExerciseEditor({
           </Button>
           <Button
             type="submit"
-            className="bg-primary text-primary-foreground h-12 text-base font-semibold"
+            className="h-12 bg-primary text-base font-semibold text-primary-foreground"
           >
             Enregistrer
           </Button>

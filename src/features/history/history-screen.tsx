@@ -56,15 +56,15 @@ function SessionEntry({ workout }: { workout: Workout }) {
   const [open, setOpen] = useState(false);
   return (
     <details
-      className="border-border bg-card group rounded-2xl border"
+      className="group rounded-2xl border border-border bg-card"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="hover:bg-secondary flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl p-3.5 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl p-3.5 hover:bg-secondary [&::-webkit-details-marker]:hidden">
         <span className="flex min-w-0 flex-col">
           <time dateTime={workout.date} className="font-heading text-xl font-bold">
             {formatLongDate(workout.date)}
           </time>
-          <span className="text-muted-foreground text-sm">
+          <span className="text-sm text-muted-foreground">
             {workout.name ? `${workout.name} · ` : ""}
             {summary(workout)}
           </span>
@@ -75,8 +75,8 @@ function SessionEntry({ workout }: { workout: Workout }) {
           <span
             className={
               workout.endedAt
-                ? "text-muted-foreground text-sm font-semibold"
-                : "bg-accent text-accent-foreground rounded-md px-2 py-1 text-xs font-semibold tracking-wider uppercase"
+                ? "text-sm font-semibold text-muted-foreground"
+                : "rounded-md bg-accent px-2 py-1 text-xs font-semibold tracking-wider text-accent-foreground uppercase"
             }
           >
             {workout.endedAt ? "Terminée" : "En cours"}
@@ -151,7 +151,7 @@ export function HistoryScreen({
             <>
               {groupByMonth(loaded.workouts).map((group) => (
                 <section key={group.month}>
-                  <h2 className="font-heading mb-2 text-xl font-bold first-letter:uppercase">
+                  <h2 className="mb-2 font-heading text-xl font-bold first-letter:uppercase">
                     {group.label}
                   </h2>
                   <ul className="flex flex-col gap-2">
