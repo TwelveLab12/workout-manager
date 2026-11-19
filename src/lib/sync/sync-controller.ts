@@ -4,7 +4,10 @@ export interface SyncState {
   status: SyncStatus;
   /** Dernière passe réussie, ou `null` tant qu'il n'y en a pas eu. */
   lastSyncedAt: Date | null;
-  /** Dernière erreur, tant que la passe suivante n'a pas réussi. */
+  /**
+   * Dernière erreur, tant que la passe suivante n'a pas réussi ; oubliée au retour du réseau, qui
+   * repart de zéro (une panne de réseau n'est pas une erreur à montrer). `null` sinon.
+   */
   error: unknown;
 }
 
@@ -125,7 +128,7 @@ export function createSyncController({
         if (!running) setState({ status: "offline" });
         return;
       }
-      setState({ status: running ? "syncing" : "idle" });
+      setState({ status: running ? "syncing" : "idle", error: null });
       failures = 0;
       schedule(0);
     },

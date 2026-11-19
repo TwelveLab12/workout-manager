@@ -171,6 +171,21 @@ describe("réseau", () => {
     expect(run).toHaveBeenCalledTimes(2);
   });
 
+  it("oublie l'erreur au retour du réseau : la passe qui repart n'en garde pas", async () => {
+    let attempt = 0;
+    const { controller } = setup({
+      run: () => (++attempt === 1 ? Promise.reject(new Error("réseau")) : new Promise(() => {})),
+    });
+    controller.requestSync();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(controller.getState()).toMatchObject({ status: "error", error: expect.any(Error) });
+
+    controller.setOnline(false);
+    controller.setOnline(true);
+    await flush();
+    expect(controller.getState()).toMatchObject({ status: "syncing", error: null });
+  });
+
   it("une panne survenue hors ligne s'affiche « hors ligne », pas « erreur »", async () => {
     let release: (reason: Error) => void = () => undefined;
     const { controller } = setup({
