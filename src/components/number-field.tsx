@@ -205,12 +205,7 @@ export function NumberField(props: NumberFieldProps) {
           selectOnRelease.current = false;
           setRevealed(true);
         }}
-        // Bordure d'erreur opaque en sombre aussi : la variante à 50 % du champ shadcn tombe sous 3:1
-        // (WCAG 1.4.11).
-        className={cn(
-          "h-12 border-input text-base md:text-base dark:aria-invalid:border-destructive",
-          inputClassName,
-        )}
+        className={cn("h-12 border-input text-base md:text-base", inputClassName)}
       />
       {emptyHint && (
         <p
