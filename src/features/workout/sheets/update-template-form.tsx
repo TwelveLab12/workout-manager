@@ -55,7 +55,7 @@ export function UpdateTemplateForm({
           </SheetTitle>
         </SheetHeader>
         <div className="flex flex-col gap-3 px-4">
-          <p ref={result} tabIndex={-1} role="status" className="font-semibold outline-none">
+          <p ref={result} tabIndex={-1} role="status" className="font-semibold">
             La routine « {name} » est mise à jour.
           </p>
           <Link

@@ -203,7 +203,7 @@ export function FullscreenSession({
             <SheetTitle
               ref={heading}
               tabIndex={-1}
-              className="font-heading text-2xl font-bold tracking-wide uppercase outline-none"
+              className="font-heading text-2xl font-bold tracking-wide uppercase"
             >
               {current ? `Série ${index + 1} / ${total}` : "Aucune série"}
             </SheetTitle>
