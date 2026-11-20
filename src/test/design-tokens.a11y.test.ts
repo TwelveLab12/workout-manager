@@ -30,11 +30,21 @@ function pairsFor(tokens: Map<string, string>): Pair[] {
     { fg: "success", bg: "background", min: 4.5 },
     { fg: "foreground", bg: "success-muted", min: 4.5 },
     { fg: "muted-foreground", bg: "card", min: 4.5 },
+    // Feuilles (`Sheet`, fond `popover`) : titre (`SheetTitle` écrit en `foreground`) et texte
+    // secondaire. `--popover` vaut `--card` aujourd'hui : ces couples ne passent qu'à ce titre, et
+    // rien d'autre ne verrait un `--popover` qui change (#182).
+    { fg: "foreground", bg: "popover", min: 4.5 },
+    { fg: "muted-foreground", bg: "popover", min: 4.5 },
     // Focus indicator and form field borders: non-text contrast (WCAG 1.4.11, RGAA 3.3).
     { fg: "ring", bg: "background", min: 3 },
     { fg: "ring", bg: "card", min: 3 },
+    { fg: "ring", bg: "popover", min: 3 },
     { fg: "input", bg: "background", min: 3 },
     { fg: "input", bg: "card", min: 3 },
+    { fg: "input", bg: "popover", min: 3 },
+    // Dans une feuille, l'élément courant ou choisi se distingue par sa bordure `primary` (menu,
+    // ajout d'exercice, durées de repos), et une case cochée par son remplissage (`accent-primary`).
+    { fg: "primary", bg: "popover", min: 3 },
     // Bordure d'un champ de série validée, sur son fond « validée ».
     { fg: "input", bg: "success-muted", min: 3 },
   ];
