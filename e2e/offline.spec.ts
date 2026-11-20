@@ -107,6 +107,38 @@ test.describe("hors ligne", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Historique" })).toBeVisible();
   });
 
+  test("les réglages s'ouvrent sans réseau sans avoir été visités, alerte et sauvegarde comprises", async ({
+    page,
+    context,
+  }) => {
+    // Installation neuve : la page n'a jamais été ouverte en ligne, seul le précache peut la servir.
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1, name: "Séance du jour" })).toBeVisible();
+    await waitForServiceWorker(page);
+
+    await context.setOffline(true);
+    await page.getByRole("button", { name: "Menu de l'application" }).click();
+    await page.getByRole("link", { name: "Réglages" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Réglages" })).toBeVisible();
+    // Rechargée sans réseau, la page vient du précache, pas du repli sur `/`.
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "Réglages" })).toBeVisible();
+
+    // L'alerte se règle sans réseau.
+    const sound = page.getByRole("checkbox", { name: /Jouer un son à la fin du repos/ });
+    await expect(sound).toBeEnabled();
+    const before = await sound.isChecked();
+    await sound.setChecked(!before);
+    await expect(sound).toBeChecked({ checked: !before });
+
+    // La sauvegarde s'exporte sans réseau.
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Exporter mes séances" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/^workout-manager-\d{4}-\d{2}-\d{2}\.json$/);
+  });
+
   test("une adresse inconnue hors ligne retombe sur l'application", async ({ page, context }) => {
     await page.goto("/");
     await waitForServiceWorker(page);
