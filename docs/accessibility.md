@@ -109,8 +109,11 @@ Passer le HTML rendu d'une page dans le validateur du W3C (RGAA 8.2).
 
 ## Écarts ouverts
 
-_Aucun pour l'instant._ Chaque défaut trouvé à la main devient une issue (type + label
-`accessibility`) listée ici tant qu'elle est ouverte.
+Chaque défaut trouvé à la main devient une issue (type + label `accessibility`) listée ici tant
+qu'elle est ouverte.
+
+- **#233** : en couleurs forcées (contraste élevé de Windows), la carte « Séance terminée »
+  focalisée par script n'a plus d'indicateur de focus (RGAA 10.7 ; WCAG 2.4.7, 1.4.11).
 
 ## Tenir ce document à jour
 
