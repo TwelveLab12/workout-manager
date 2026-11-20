@@ -35,6 +35,9 @@ function pairsFor(tokens: Map<string, string>): Pair[] {
     // rien d'autre ne verrait un `--popover` qui change (#182).
     { fg: "foreground", bg: "popover", min: 4.5 },
     { fg: "muted-foreground", bg: "popover", min: 4.5 },
+    // Boutons − et + de la durée de repos : texte secondaire sur `bg-secondary`. Seul `--muted` (même
+    // valeur aujourd'hui) est testé par le couple automatique.
+    { fg: "muted-foreground", bg: "secondary", min: 4.5 },
     // Focus indicator and form field borders: non-text contrast (WCAG 1.4.11, RGAA 3.3).
     { fg: "ring", bg: "background", min: 3 },
     { fg: "ring", bg: "card", min: 3 },
