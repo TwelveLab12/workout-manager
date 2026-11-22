@@ -398,6 +398,54 @@ v3.
   migration n'est pas appliquée, comme `library_items` pour la bibliothèque (ADR 0035) : appliquer
   la migration avant, ou avec, le déploiement.
 
+## Mise en pause du projet (offre gratuite)
+
+Sur l'offre gratuite, Supabase met en pause un projet dont la base reçoit peu de requêtes sur une
+semaine. Les offres payantes ne sont jamais mises en pause. Source :
+[Free project pausing](https://supabase.com/docs/guides/platform/free-project-pausing), lue le
+2026-11-22.
+
+- **Ce qui l'évite** : quelques requêtes par jour vers la base, sur les 7 derniers jours. Chaque
+  synchro de l'application en fait, mais une semaine sans s'en servir (vacances, blessure) suffit à
+  déclencher la pause. Ouvrir le projet dans le tableau de bord compte aussi comme activité.
+- **Préavis** : le propriétaire du projet reçoit un e-mail environ une semaine avant la pause, puis
+  un second une fois le projet en pause.
+- **Données** : rien n'est perdu. Le projet se restaure pendant **un an** après sa mise en pause,
+  avec ses données et ses réglages. La page de Supabase ne dit pas ce qu'il advient au-delà.
+
+### Ce que voit l'application
+
+L'API d'un projet en pause répond `540` (« project paused »,
+[codes HTTP de Supabase](https://supabase.com/docs/guides/troubleshooting/http-status-codes)).
+
+- **Séances** : utilisables normalement, l'état local fait foi. Rien n'est effacé de l'appareil,
+  même si la session se ferme (voir plus bas).
+- **Synchro** : appareil en ligne, chaque passe échoue. L'en-tête de la séance affiche « Synchro en
+  échec » ; la page `/reglages` affiche « La synchronisation a échoué. Nouvelle tentative
+  automatique. » et un « Détail du dernier échec ». Les tentatives s'espacent jusqu'au plafond
+  `retryMaxMs` de `src/lib/sync/sync-controller.ts`, et réussissent d'elles-mêmes après la relance.
+- **Connexion et session** : comportement **non observé** sur un vrai projet en pause. D'après le
+  code de `@supabase/auth-js`, il dépend de ce que le navigateur peut lire de la réponse `540` :
+  - réponse illisible (la requête échoue côté navigateur) : la session reste ouverte, mais une
+    tentative de connexion affiche « Tu es hors ligne : cette étape demande du réseau », alors que
+    l'appareil est en ligne ;
+  - réponse lisible : une tentative de connexion affiche « Une erreur est survenue. Réessaie dans un
+    instant. ». Le renouvellement du jeton échoue aussi : une fois le jeton d'accès expiré, la
+    session se ferme et l'utilisateur se retrouve déconnecté.
+
+### Relancer le projet
+
+1. Ouvrir le [tableau de bord](https://supabase.com/dashboard/organizations), choisir
+   l'organisation, puis le projet en pause.
+2. Cliquer sur **Resume project** et confirmer. Supabase n'annonce pas de durée de restauration :
+   attendre que la page d'accueil du projet ne le montre plus en pause.
+3. Dans l'application, ouvrir `/reglages` : « Synchroniser maintenant » relance la synchro sans
+   attendre la tentative suivante. Si la session s'est fermée, se reconnecter avec le même compte :
+   l'accord donné au premier envoi reste sur l'appareil, la synchro repart sans le redemander.
+
+Aucune tâche planifiée ne garde le projet actif : l'e-mail de préavis laisse le temps d'agir, et la
+relance ne perd rien (décision notée dans l'issue #191).
+
 ## Connexion par mot de passe
 
 Après l'inscription par lien, la connexion courante se fait par adresse et mot de passe (ADR
