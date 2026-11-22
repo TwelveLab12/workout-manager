@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 // WCAG 2.0 → 2.2, niveaux A et AA, plus les bonnes pratiques d'axe : même périmètre que a11y.spec.ts.
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
@@ -19,6 +19,19 @@ export async function freezeTransitions(page: Page) {
   await page.addStyleTag({
     content: "*, *::before, *::after { transition: none !important; animation: none !important; }",
   });
+}
+
+/**
+ * Une cible focalisée par script (`tabIndex={-1}` : titre, message de statut) porte l'anneau
+ * global du kit, un contour plein de 3 px en `--ring`, dont le contraste est mesuré par
+ * `a11y.spec.ts`. Un `outline-none` posé par une classe l'annulerait (RGAA 10.7 ; WCAG 2.4.7,
+ * 1.4.11). Déplacer le focus par une action au clavier, pour que `:focus-visible` s'applique.
+ */
+export async function expectFocusRing(target: Locator) {
+  await expect(target).toBeFocused();
+  expect(await target.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+  await expect(target).toHaveCSS("outline-style", "solid");
+  await expect(target).toHaveCSS("outline-width", "3px");
 }
 
 /** Ouvre la séance du jour, vide, prête à l'emploi. */

@@ -58,7 +58,7 @@ export function TemplateForm({
           </SheetTitle>
         </SheetHeader>
         <div className="flex flex-col gap-3 px-4">
-          <p ref={result} tabIndex={-1} role="status" className="font-semibold outline-none">
+          <p ref={result} tabIndex={-1} role="status" className="font-semibold">
             {savedName
               ? `La routine « ${savedName} » est enregistrée.`
               : "La routine est enregistrée."}

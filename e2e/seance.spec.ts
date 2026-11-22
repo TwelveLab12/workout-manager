@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   addExercise,
   addRest,
+  expectFocusRing,
   freezeTransitions,
   openToday,
   waitForAllWorkoutsEnded,
@@ -407,8 +408,9 @@ test("enregistre une séance comme routine, la démarre depuis la liste et modif
   await page.getByRole("button", { name: "Menu de l'application" }).click();
   await page.getByRole("button", { name: /Enregistrer comme routine/ }).click();
   await page.getByLabel(/Nom de la routine/).fill("Jambes A");
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "est enregistrée" })).toBeVisible();
+  await expectFocusRing(page.getByRole("status").filter({ hasText: "est enregistrée" }));
   await page.getByRole("link", { name: "Voir les routines" }).click();
 
   await expect(page).toHaveURL(/\/routines$/);
@@ -499,10 +501,10 @@ test("met à jour la routine d'origine depuis une séance ajustée (ADR 0047)", 
   await expect(dialog).toContainText("de « Routine 1 » seront remplacés par ceux de cette séance");
   await expect(dialog.getByRole("button", { name: "Annuler" })).toBeFocused();
   expect(await wcagViolations(page)).toEqual([]);
-  await dialog.getByRole("button", { name: "Mettre à jour", exact: true }).click();
+  await dialog.getByRole("button", { name: "Mettre à jour", exact: true }).press("Enter");
   await expect(page.getByRole("dialog", { name: "Routine mise à jour" })).toBeVisible();
   await expect(dialog.getByRole("status")).toHaveText("La routine « Routine 1 » est mise à jour.");
-  await expect(dialog.getByRole("status")).toBeFocused();
+  await expectFocusRing(dialog.getByRole("status"));
   await dialog.getByRole("link", { name: "Voir les routines" }).click();
 
   // La routine porte la nouvelle charge, et reste seule dans la liste.
@@ -523,12 +525,12 @@ test("parcourt la séance série par série en plein écran, à 320 px, au gliss
   await addExercise(page, "Squat");
   await addExercise(page, "Tirage horizontal");
   await addRest(page, "1:30");
-  await page.getByRole("button", { name: "Mode série par série" }).click();
+  await page.getByRole("button", { name: "Mode série par série" }).press("Enter");
 
   // Le dialogue est nommé par son titre « Série n / total ».
   await expect(page.getByRole("dialog", { name: "Série 1 / 2" })).toBeVisible();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "Série 1 / 2" })).toBeFocused();
+  await expectFocusRing(dialog.getByRole("heading", { name: "Série 1 / 2" }));
   expect(await wcagViolations(page)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,

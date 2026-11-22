@@ -11,12 +11,12 @@ cibles, saisie redondante…) sont suivies par la checklist de `.claude/kit/a11y
 
 ## Ce qui est automatisé
 
-| Couche                                              | Quand                            | Ce qu'elle voit                                                                                 | Ce qu'elle ne voit pas                                                                           |
-| --------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Lint `jsx-a11y` (preset `strict`)                   | pré-commit, `lint:ci` (bloquant) | ARIA invalide, `alt` manquant, gestionnaires sans clavier, liens vides, `tabindex` positif      | le rendu : contraste, ordre de focus, landmarks calculés                                         |
-| axe-core dans Vitest (`*.a11y.test.tsx`)            | `test`                           | structure et ARIA de chaque composant                                                           | contraste, mise en page, cibles (pas de moteur de rendu dans jsdom)                              |
-| Contraste des tokens (`design-tokens.a11y.test.ts`) | `test`                           | chaque paire de couleurs du design system, clair et sombre                                      | l'opacité ajoutée par une classe, les couleurs écrites en dur                                    |
-| axe-core + Playwright (`e2e/a11y.spec.ts`)          | `test:e2e`, CI                   | WCAG 2.2 AA et bonnes pratiques sur le rendu, reflow 320 px, focus visible, titres, `lang`, 404 | le texte des SVG, le lecteur d'écran, la pertinence des textes, les pages derrière une connexion |
+| Couche                                              | Quand                            | Ce qu'elle voit                                                                                                                                    | Ce qu'elle ne voit pas                                                                           |
+| --------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Lint `jsx-a11y` (preset `strict`)                   | pré-commit, `lint:ci` (bloquant) | ARIA invalide, `alt` manquant, gestionnaires sans clavier, liens vides, `tabindex` positif                                                         | le rendu : contraste, ordre de focus, landmarks calculés                                         |
+| axe-core dans Vitest (`*.a11y.test.tsx`)            | `test`                           | structure et ARIA de chaque composant                                                                                                              | contraste, mise en page, cibles (pas de moteur de rendu dans jsdom)                              |
+| Contraste des tokens (`design-tokens.a11y.test.ts`) | `test`                           | chaque paire de couleurs du design system, clair et sombre                                                                                         | l'opacité ajoutée par une classe, les couleurs écrites en dur                                    |
+| axe-core + Playwright (`e2e/a11y.spec.ts`)          | `test:e2e`, CI                   | WCAG 2.2 AA et bonnes pratiques sur le rendu, reflow 320 px, focus visible (arrêts de tabulation, cible focalisée par script), titres, `lang`, 404 | le texte des SVG, le lecteur d'écran, la pertinence des textes, les pages derrière une connexion |
 
 Pages couvertes par les tests e2e : celles de `e2e/routes.ts`, plus la 404. _À compléter : pages
 volontairement non couvertes (connexion requise…) et pourquoi._
@@ -56,8 +56,8 @@ composant interactif. Outils gratuits : [NVDA](https://www.nvaccess.org/) (Windo
 Tab, Maj+Tab, Entrée, Espace, Échap, flèches.
 
 - Le premier Tab affiche le lien d'évitement ; Entrée amène dans le contenu principal.
-- Le focus est visible à chaque étape et jamais caché derrière un en-tête collant (Safari en
-  priorité).
+- Le focus est visible à chaque étape, y compris quand un script le déplace (titre, message), et
+  jamais caché derrière un en-tête collant (Safari en priorité).
 - L'ordre de tabulation suit l'ordre visuel ; aucun piège.
 - Menus, modales, onglets : ouverture au clavier, Échap ferme **et rend le focus** au déclencheur.
 - Zones défilantes (tableaux, code, schémas) : Tab les atteint, les flèches les font défiler.
@@ -109,8 +109,11 @@ Passer le HTML rendu d'une page dans le validateur du W3C (RGAA 8.2).
 
 ## Écarts ouverts
 
-_Aucun pour l'instant._ Chaque défaut trouvé à la main devient une issue (type + label
-`accessibility`) listée ici tant qu'elle est ouverte.
+Chaque défaut trouvé à la main devient une issue (type + label `accessibility`) listée ici tant
+qu'elle est ouverte.
+
+- **#233** : en couleurs forcées (contraste élevé de Windows), la carte « Séance terminée »
+  focalisée par script n'a plus d'indicateur de focus (RGAA 10.7 ; WCAG 2.4.7, 1.4.11).
 
 ## Tenir ce document à jour
 
