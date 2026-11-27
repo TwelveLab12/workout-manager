@@ -14,6 +14,10 @@ local. Elle s'applique soit par l'intégration GitHub de Supabase, soit à la ma
   désactivés, URLs de redirection de `localhost:3000`).
 - `src/lib/supabase/workouts-schema.test.ts` : teste la migration sur un Postgres en mémoire
   (PGlite), avec des rôles et `auth.uid()` simulés. Lancé par `pnpm test`, sans Docker ni compte.
+  PGlite embarque sa propre version de Postgres, fixée par `@electric-sql/pglite` et parfois plus
+  récente que celle de Supabase (`major_version` de `supabase/config.toml`) : une migration qui
+  passe ici peut échouer sur Supabase. Le workflow `e2e-supabase`, qui applique les migrations sur
+  un vrai Supabase local (ADR [0041](adr/0041-tests-sur-supabase-local.md)), fait foi.
 
 ## Créer le projet
 
