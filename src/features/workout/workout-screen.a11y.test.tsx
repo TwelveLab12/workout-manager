@@ -91,7 +91,10 @@ async function enterReorder(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
   const dialog = await screen.findByRole("dialog");
   await user.click(within(dialog).getByRole("button", { name: "Réorganiser" }));
-  await screen.findByRole("button", { name: "Terminer la réorganisation" });
+  const done = await screen.findByRole("button", { name: "Terminer la réorganisation" });
+  // L'écran donne le focus à la sortie du mode un instant après l'avoir affichée. Sans cette attente,
+  // il peut le reprendre à l'élément que le test vient de choisir (#250).
+  await waitFor(() => expect(done).toHaveFocus());
 }
 
 describe("WorkoutScreen (accessibilité)", () => {
