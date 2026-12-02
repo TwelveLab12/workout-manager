@@ -134,6 +134,13 @@ describe("séance vide", () => {
   });
 });
 
+it("le menu d'une routine ne propose pas de l'enregistrer comme routine", async () => {
+  const { user } = await renderSession(ALL, { template: true });
+  const menu = await open(user, "Menu de l'application");
+  expect(within(menu).getByRole("button", { name: "Réorganiser" })).toBeInTheDocument();
+  expect(within(menu).queryByRole("button", { name: /Enregistrer/ })).not.toBeInTheDocument();
+});
+
 describe("consigne sous la liste", () => {
   const swipe = () => screen.queryByText(/^Glisse une série vers la gauche/);
   const reorder = () => screen.queryByText(/^Glisse la poignée/);
@@ -179,7 +186,7 @@ describe("autour de la séance", () => {
   it("rend son titre à la page en partant", async () => {
     document.title = "Avant";
     const { unmount } = await renderSession();
-    expect(document.title).toMatch(/^Séance du /);
+    await waitFor(() => expect(document.title).toMatch(/^Séance du /));
     unmount();
     expect(document.title).toBe("Avant");
   });
