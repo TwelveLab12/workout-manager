@@ -25,14 +25,7 @@ import {
   updateTemplateFromWorkout,
   updateWorkoutInfo,
 } from "@/domain/operations";
-import {
-  APP_DEFAULTS,
-  resolveDefaults,
-  seedExercise,
-  type ExerciseDefaults,
-  type ExerciseVariant,
-} from "@/domain/exercise-library";
-import { DEFAULT_EQUIPMENT } from "@/domain/equipment";
+import type { ExerciseVariant } from "@/domain/exercise-library";
 import type { Preferences } from "@/domain/preferences";
 import { restSlots } from "@/domain/rest-slots";
 import { countItemsSets } from "@/domain/set-count";
@@ -40,15 +33,7 @@ import { DEFAULT_SET_REST_SEC, hasRest, restToStart } from "@/domain/set-rest";
 import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
 import { findFocusTarget } from "@/lib/focus";
 import { scrollBehavior } from "@/lib/motion";
-import {
-  listLibrary,
-  loadEquipment,
-  loadGlobalDefaults,
-} from "@/lib/exercise-library/exercise-library-store";
-import {
-  getWorkoutDatabase,
-  getWorkoutRepository,
-} from "@/lib/repositories/get-workout-repository";
+import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
 import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
 import { usePreferences } from "@/features/preferences/use-preferences";
 import { LoadState } from "@/components/load-state";
@@ -66,13 +51,7 @@ import { BottomBar, ReorderBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
 import { afterExerciseRemoved, afterRestRemoved, afterSetRemoved } from "./focus-targets";
 import { firstUnvalidatedSet, flattenSets, FullscreenSession } from "./fullscreen-session";
-import {
-  buildCatalog,
-  mergeCatalog,
-  splitEntry,
-  type CatalogEntry,
-  type PickOptions,
-} from "./exercise-catalog";
+import { splitEntry, type CatalogEntry, type PickOptions } from "./exercise-catalog";
 import { RestRow } from "./rest-row";
 import { backLink, defaultTitle, documentTitle, sessionLabel } from "./session-heading";
 import { SessionHeader } from "./session-header";
@@ -89,6 +68,7 @@ import { WorkoutSheet } from "./sheets/workout-sheet";
 import { UndoToast } from "./undo-toast";
 import { useAnnouncer } from "./use-announcer";
 import { TimerBanner } from "./timer-banner";
+import { useExerciseCatalog } from "./use-exercise-catalog";
 import { useReorderMode } from "./use-reorder-mode";
 import { useSessionFocus } from "./use-session-focus";
 import { useSessionTimer } from "./use-session-timer";
@@ -297,29 +277,13 @@ function ReadyWorkoutSession({
       cancelled = true;
     };
   }, [needsTemplateName, originId, repository, savedTemplate, updatedTemplate, originReads]);
-  const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
-  /** Réglages globaux des exercices, lus à l'ouverture de « Ajouter un exercice » (ADR 0032). */
-  /** Matériel de l'utilisateur, proposé dans le formulaire d'exercice (ADR 0033). */
-  const [equipment, setEquipment] = useState<readonly string[]>(DEFAULT_EQUIPMENT);
-  const [globalDefaults, setGlobalDefaults] = useState<ExerciseDefaults>(APP_DEFAULTS);
   const { message: announcement, announce } = useAnnouncer();
   const focus = useSessionFocus({ sheetOpen: sheet !== null });
   const ended = Boolean(workout.endedAt);
   const reorder = useReorderMode({ announce, ended });
+  const catalog = useExerciseCatalog({ repository, workout });
   const timer = useSessionTimer({ announce, preferences });
   const { runningId } = timer.controls;
-
-  // Le matériel est facultatif : s'il est illisible, tout le matériel d'origine reste proposé.
-  useEffect(() => {
-    let cancelled = false;
-    loadEquipment(getWorkoutDatabase()).then(
-      (mine) => !cancelled && setEquipment(mine),
-      () => {},
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const pageTitle = documentTitle(workout, workoutId);
   useEffect(() => {
@@ -379,28 +343,8 @@ function ReadyWorkoutSession({
   }
 
   function openAddExercise() {
-    setCatalog(null);
     open({ kind: "add-exercise" });
-    const database = getWorkoutDatabase();
-    // La bibliothèque et les réglages sont facultatifs : s'ils sont illisibles, l'historique suffit.
-    Promise.all([
-      repository.list(),
-      listLibrary(database).catch(() => []),
-      loadGlobalDefaults(database).catch(() => APP_DEFAULTS),
-      loadEquipment(database).catch(() => [...DEFAULT_EQUIPMENT]),
-    ]).then(
-      ([workouts, library, defaults, mine]) => {
-        setGlobalDefaults(defaults);
-        setEquipment(mine);
-        setCatalog(
-          mergeCatalog(
-            library,
-            buildCatalog([...workouts.filter((w) => w.id !== workout.id), workout]),
-          ),
-        );
-      },
-      () => setCatalog([]),
-    );
+    catalog.reload();
   }
 
   function exerciseOf(id: string): ExerciseItem | undefined {
@@ -413,17 +357,8 @@ function ReadyWorkoutSession({
     if (runningId && !hasRest(next.items, runningId)) timer.stop();
   }
 
-  /** La fiche et la première série d'un exercice du catalogue, réglages par défaut appliqués. */
-  function seeded(exercise: ExerciseRef, options?: Partial<PickOptions>) {
-    return seedExercise(
-      exercise,
-      resolveDefaults(globalDefaults, options?.defaults),
-      options?.doubled,
-    );
-  }
-
   function pickExercise(exercise: ExerciseRef, options: PickOptions) {
-    const { exercise: ref, firstSet } = seeded(exercise, options);
+    const { exercise: ref, firstSet } = catalog.seed(exercise, options);
     pushExercise(ref, firstSet);
   }
 
@@ -437,7 +372,7 @@ function ReadyWorkoutSession({
     const toAdd: VariantToAdd = {
       exercise,
       variant,
-      defaults: resolveDefaults(globalDefaults, options.defaults),
+      defaults: catalog.defaultsFor(options.defaults),
       doubled: options.doubled,
       setId: uuid(),
       itemId: uuid(),
@@ -679,7 +614,7 @@ function ReadyWorkoutSession({
             title="Modifier l'exercice"
             submitLabel="Enregistrer"
             initial={exercise.exercise}
-            equipment={equipment}
+            equipment={catalog.equipment}
             doubled={isDoubled(exercise)}
             onSubmit={(next, { doubled }) => {
               apply(
@@ -698,15 +633,15 @@ function ReadyWorkoutSession({
       case "add-exercise":
         return (
           <AddExercise
-            catalog={catalog}
+            catalog={catalog.entries}
             onPick={pickExercise}
             onPickVariant={pickVariant}
             onCreate={(name) => {
-              const { exercise, doubled, firstSet } = seeded({ name });
+              const { exercise, doubled, firstSet } = catalog.seed({ name });
               open({ kind: "new-exercise", initial: exercise, doubled, firstSet });
             }}
             onCustomize={(entry, options) => {
-              const { exercise, doubled, firstSet } = seeded(entry, options);
+              const { exercise, doubled, firstSet } = catalog.seed(entry, options);
               open({ kind: "new-exercise", initial: exercise, variantOf: true, doubled, firstSet });
             }}
           />
@@ -717,7 +652,7 @@ function ReadyWorkoutSession({
             title={sheet.variantOf ? "Ajouter avec d'autres réglages" : "Nouvel exercice"}
             submitLabel={isTemplate ? "Ajouter à la routine" : "Ajouter à la séance"}
             initial={sheet.initial}
-            equipment={equipment}
+            equipment={catalog.equipment}
             doubled={sheet.doubled}
             onSubmit={(exercise, { doubled }) =>
               pushExercise(exercise, sheet.firstSet ?? {}, doubled)
