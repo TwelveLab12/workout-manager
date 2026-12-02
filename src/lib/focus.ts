@@ -19,3 +19,12 @@ export function focusWhenReady(find: () => HTMLElement | null, frames = 30) {
 /** Le repère `data-focus` de l'écran de séance. */
 export const byFocusKey = (key: string) => () =>
   document.querySelector<HTMLElement>(`[data-focus="${key}"]`);
+
+/** Le premier de ces repères qui est dans la page et peut recevoir le focus. */
+export function findFocusTarget(keys: readonly string[]): HTMLElement | null {
+  for (const key of keys) {
+    const element = byFocusKey(key)();
+    if (element && !(element instanceof HTMLButtonElement && element.disabled)) return element;
+  }
+  return null;
+}

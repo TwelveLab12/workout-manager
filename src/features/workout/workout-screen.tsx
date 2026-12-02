@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { addVariant, type VariantToAdd } from "@/domain/add-variant";
 import { editExercise, isDoubled } from "@/domain/edit-exercise";
 import {
@@ -38,7 +38,7 @@ import { restSlots } from "@/domain/rest-slots";
 import { countItemsSets } from "@/domain/set-count";
 import { DEFAULT_SET_REST_SEC, hasRest, restToStart } from "@/domain/set-rest";
 import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
-import { focusWhenReady, byFocusKey } from "@/lib/focus";
+import { byFocusKey, findFocusTarget, focusWhenReady } from "@/lib/focus";
 import { scrollBehavior } from "@/lib/motion";
 import {
   listLibrary,
@@ -89,6 +89,7 @@ import { WorkoutSheet } from "./sheets/workout-sheet";
 import { UndoToast } from "./undo-toast";
 import { useAnnouncer } from "./use-announcer";
 import { TimerBanner } from "./timer-banner";
+import { useSessionFocus } from "./use-session-focus";
 import { useSessionTimer } from "./use-session-timer";
 import { useWorkoutSession, type ReadyState } from "./use-workout-session";
 
@@ -303,7 +304,7 @@ function ReadyWorkoutSession({
   const [equipment, setEquipment] = useState<readonly string[]>(DEFAULT_EQUIPMENT);
   const [globalDefaults, setGlobalDefaults] = useState<ExerciseDefaults>(APP_DEFAULTS);
   const { message: announcement, announce } = useAnnouncer();
-  const returnFocus = useRef<HTMLElement | null>(null);
+  const focus = useSessionFocus({ sheetOpen: sheet !== null });
   const ended = Boolean(workout.endedAt);
   // Terminer la séance sort du mode : une séance terminée n'est plus déplaçable.
   const reorderActive = reordering && !ended;
@@ -323,9 +324,6 @@ function ReadyWorkoutSession({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [reorderActive, announce]);
 
-  /** Repères (`data-focus`) où poser le focus après une suppression, du plus au moins précis. */
-  const pendingFocus = useRef<string[] | null>(null);
-  const undoFocus = useRef<string[]>([]);
   const timer = useSessionTimer({ announce, preferences });
   const { runningId } = timer.controls;
 
@@ -358,16 +356,12 @@ function ReadyWorkoutSession({
   const exerciseIds = workout.items.filter((item) => item.type === "exercise").map((i) => i.id);
 
   function open(next: SheetState) {
-    if (sheet === null) {
-      returnFocus.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    }
+    focus.rememberOpener();
     setSheet(next);
   }
 
-  /** Le menu se ferme en rendant le focus à son bouton : la feuille ouverte depuis lui le reprend aussi. */
   function openFromMenu(next: SheetState) {
-    returnFocus.current = document.querySelector<HTMLElement>('[data-focus="app-menu"]');
+    focus.rememberMenu();
     setSheet(next);
   }
 
@@ -400,36 +394,6 @@ function ReadyWorkoutSession({
       name: templateName(origin.template),
       before: templateSummary(origin.template),
     });
-  }
-
-  const findFocusTarget = (selectors: string[]): HTMLElement | null => {
-    for (const selector of selectors) {
-      const element = document.querySelector<HTMLElement>(`[data-focus="${selector}"]`);
-      if (element && !(element instanceof HTMLButtonElement && element.disabled)) return element;
-    }
-    return null;
-  };
-
-  /**
-   * Après une suppression, l'élément qui avait le focus quitte la page : on le pose sur le voisin.
-   * Si une feuille est ouverte, c'est elle qui le fait en se refermant (voir `getReturnFocus`).
-   */
-  function moveFocusTo(requested: string[]) {
-    // « + Exercice » est toujours là : dernier recours quand plus aucun voisin n'existe.
-    const selectors = [...requested, "add-exercise"];
-    pendingFocus.current = selectors;
-    if (sheet === null) {
-      requestAnimationFrame(() => {
-        pendingFocus.current = null;
-        findFocusTarget(selectors)?.focus();
-      });
-    }
-  }
-
-  function getReturnFocus(): HTMLElement | null {
-    const selectors = pendingFocus.current;
-    pendingFocus.current = null;
-    return (selectors && findFocusTarget(selectors)) || returnFocus.current;
   }
 
   function openAddExercise() {
@@ -515,15 +479,19 @@ function ReadyWorkoutSession({
   function deleteExercise(exerciseId: string) {
     const preview = removeExercise(workout, exerciseId, now());
     if (preview.ok) stopTimerIfRemoved(preview.workout);
-    undoFocus.current = [`exercise:${exerciseId}`];
-    moveFocusTo(afterExerciseRemoved(workout.items, exerciseId));
+    focus.moveFocusAfterRemoval({
+      next: afterExerciseRemoved(workout.items, exerciseId),
+      undo: [`exercise:${exerciseId}`],
+    });
     apply((w) => removeExercise(w, exerciseId, now()), "Exercice supprimé");
   }
 
   function deleteSet(exerciseId: string, setId: string) {
     const sets = exerciseOf(exerciseId)?.sets ?? [];
-    undoFocus.current = [`set:${setId}`, `add-set:${exerciseId}`];
-    moveFocusTo(afterSetRemoved({ id: exerciseId, sets }, setId));
+    focus.moveFocusAfterRemoval({
+      next: afterSetRemoved({ id: exerciseId, sets }, setId),
+      undo: [`set:${setId}`, `add-set:${exerciseId}`],
+    });
     apply((w) => removeSet(w, exerciseId, setId, now()), "Série supprimée");
   }
 
@@ -543,15 +511,16 @@ function ReadyWorkoutSession({
 
   function undoLast() {
     stopTimerIfRemoved(undoState?.snapshot ?? workout);
-    const restored = undoFocus.current;
     onUndo();
-    moveFocusTo(restored);
+    focus.moveFocusAfterUndo();
   }
 
   function deleteRest(restId: string) {
     if (runningId === restId) timer.stop();
-    undoFocus.current = [`rest:${restId}`];
-    moveFocusTo(afterRestRemoved(workout.items, restId));
+    focus.moveFocusAfterRemoval({
+      next: afterRestRemoved(workout.items, restId),
+      undo: [`rest:${restId}`],
+    });
     apply((w) => removeRest(w, restId, now()), "Pause supprimée");
   }
 
@@ -559,13 +528,13 @@ function ReadyWorkoutSession({
   function finish() {
     timer.stop();
     apply((w) => finishWorkout(w, now()));
-    moveFocusTo(["session-ended"]);
+    focus.moveFocusTo(["session-ended"]);
   }
 
   function resume() {
     apply((w) => reopenWorkout(w, now()));
     announce("Séance reprise");
-    moveFocusTo(["finish"]);
+    focus.moveFocusTo(["finish"]);
   }
 
   /** La série où mène un changement de mode : première non validée, sinon la dernière (#106). */
@@ -892,7 +861,7 @@ function ReadyWorkoutSession({
           {...timer.controls}
           onStop={() => {
             // Le bandeau disparaît avec le chrono : le focus retourne à la ligne de repos.
-            moveFocusTo([`set-rest:${runningId}`, `rest:${runningId}`]);
+            focus.moveFocusTo([`set-rest:${runningId}`, `rest:${runningId}`]);
             timer.controls.onStop();
           }}
         />
@@ -1075,7 +1044,7 @@ function ReadyWorkoutSession({
       <WorkoutSheet
         open={sheet !== null}
         onClose={() => setSheet(null)}
-        getReturnFocus={getReturnFocus}
+        getReturnFocus={focus.getReturnFocus}
       >
         {renderSheet()}
       </WorkoutSheet>
