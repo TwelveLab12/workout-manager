@@ -13,6 +13,7 @@ import { formatNumber } from "@/lib/format";
 import { SetRestRow } from "./set-rest-row";
 import { REPS_LABEL, weightLabel } from "./set-row";
 import { TimerBanner } from "./timer-banner";
+import type { RestTimerControls } from "./use-session-timer";
 
 /** Distance horizontale (px) à partir de laquelle un glissement change de série. */
 const SWIPE_THRESHOLD = 60;
@@ -71,16 +72,7 @@ interface FullscreenSessionProps {
     patch: Partial<Omit<WorkoutSet, "id">>,
   ) => void;
   /** Chrono des pauses : le même que celui de l'écran de séance. */
-  timer: {
-    runningId: string | null;
-    remaining: number;
-    paused: boolean;
-    onStart: (setId: string, seconds: number) => void;
-    onPause: () => void;
-    onResume: () => void;
-    onReset: () => void;
-    onStop: () => void;
-  };
+  timer: RestTimerControls;
 }
 
 /**

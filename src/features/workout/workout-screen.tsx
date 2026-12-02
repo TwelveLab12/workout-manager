@@ -39,9 +39,7 @@ import { countItemsSets } from "@/domain/set-count";
 import { DEFAULT_SET_REST_SEC, hasRest, restToStart } from "@/domain/set-rest";
 import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
 import { focusWhenReady, byFocusKey } from "@/lib/focus";
-import { formatClock } from "@/lib/format";
 import { scrollBehavior } from "@/lib/motion";
-import { scheduleAlarm, cancelAlarm } from "@/lib/audio/rest-alarm";
 import {
   listLibrary,
   loadEquipment,
@@ -91,8 +89,7 @@ import { WorkoutSheet } from "./sheets/workout-sheet";
 import { UndoToast } from "./undo-toast";
 import { useAnnouncer } from "./use-announcer";
 import { TimerBanner } from "./timer-banner";
-import { useRestTimer } from "./use-rest-timer";
-import { useWakeLock } from "./use-wake-lock";
+import { useSessionTimer } from "./use-session-timer";
 import { useWorkoutSession, type ReadyState } from "./use-workout-session";
 
 type SheetState =
@@ -329,21 +326,8 @@ function ReadyWorkoutSession({
   /** Repères (`data-focus`) où poser le focus après une suppression, du plus au moins précis. */
   const pendingFocus = useRef<string[] | null>(null);
   const undoFocus = useRef<string[]>([]);
-  // Le son vient de l'alerte programmée au départ du repos (il sonne écran verrouillé) ; ici, seuls
-  // l'annonce et la vibration, pour quand l'application est au premier plan.
-  const timer = useRestTimer(
-    () => {
-      announce("Repos terminé");
-      navigator.vibrate?.([200, 100, 200]);
-    },
-    {
-      schedule: (seconds) => {
-        if (preferences.soundEnabled) scheduleAlarm(seconds, preferences.ringtone);
-      },
-      cancel: cancelAlarm,
-    },
-  );
-  useWakeLock(preferences.keepScreenAwake && timer.runningId !== null && !timer.paused);
+  const timer = useSessionTimer({ announce, preferences });
+  const { runningId } = timer.controls;
 
   // Le matériel est facultatif : s'il est illisible, tout le matériel d'origine reste proposé.
   useEffect(() => {
@@ -480,7 +464,7 @@ function ReadyWorkoutSession({
 
   /** Arrête le chrono si le changement retire la pause en cours. */
   function stopTimerIfRemoved(next: Workout) {
-    if (timer.runningId && !hasRest(next.items, timer.runningId)) timer.stop();
+    if (runningId && !hasRest(next.items, runningId)) timer.stop();
   }
 
   /** La fiche et la première série d'un exercice du catalogue, réglages par défaut appliqués. */
@@ -554,14 +538,7 @@ function ReadyWorkoutSession({
     patch: Partial<Omit<WorkoutSet, "id">>,
   ) {
     apply((w) => updateSet(w, exercise.id, setId, patch, now()));
-    const target = restToStart(workout.items, exercise, setId);
-    if (patch.done === true) {
-      if (target && timer.startIfIdle(target.id, target.seconds)) {
-        announce(`Pause de ${formatClock(target.seconds)} lancée`);
-      }
-    } else if (patch.done === false && target && timer.runningId === target.id) {
-      timer.stop();
-    }
+    timer.afterSetChange(restToStart(workout.items, exercise, setId), patch.done);
   }
 
   function undoLast() {
@@ -572,7 +549,7 @@ function ReadyWorkoutSession({
   }
 
   function deleteRest(restId: string) {
-    if (timer.runningId === restId) timer.stop();
+    if (runningId === restId) timer.stop();
     undoFocus.current = [`rest:${restId}`];
     moveFocusTo(afterRestRemoved(workout.items, restId));
     apply((w) => removeRest(w, restId, now()), "Pause supprimée");
@@ -910,23 +887,13 @@ function ReadyWorkoutSession({
         menuActions={menuActions}
         back={backLink(isTemplate, workoutId)}
       />
-      {timer.runningId !== null && (
+      {runningId !== null && (
         <TimerBanner
-          remaining={timer.remaining}
-          paused={timer.paused}
-          onPause={() => {
-            timer.pause();
-            announce("Repos en pause");
-          }}
-          onResume={() => {
-            timer.resume();
-            announce("Repos repris");
-          }}
+          {...timer.controls}
           onStop={() => {
             // Le bandeau disparaît avec le chrono : le focus retourne à la ligne de repos.
-            moveFocusTo([`set-rest:${timer.runningId}`, `rest:${timer.runningId}`]);
-            timer.stop();
-            announce("Repos arrêté");
+            moveFocusTo([`set-rest:${runningId}`, `rest:${runningId}`]);
+            timer.controls.onStop();
           }}
         />
       )}
@@ -1023,29 +990,9 @@ function ReadyWorkoutSession({
                     readOnly={ended}
                     onChangeSet={(setId, patch) => changeSet(item, setId, patch)}
                     rest={{
+                      ...timer.controls,
                       // Le chrono est unique : une autre carte n'affiche pas son temps.
-                      runningId:
-                        timer.runningId && item.sets.some((s) => s.id === timer.runningId)
-                          ? timer.runningId
-                          : null,
-                      remaining: timer.remaining,
-                      paused: timer.paused,
-                      onStart: (setId, seconds) => {
-                        timer.start(setId, seconds);
-                        announce(`Pause de ${formatClock(seconds)} lancée`);
-                      },
-                      onPause: () => {
-                        timer.pause();
-                        announce("Repos en pause");
-                      },
-                      onResume: () => {
-                        timer.resume();
-                        announce("Repos repris");
-                      },
-                      onReset: () => {
-                        timer.stop();
-                        announce("Repos réinitialisé");
-                      },
+                      runningId: item.sets.some((set) => set.id === runningId) ? runningId : null,
                     }}
                     onSetVariant={(setId) =>
                       open({ kind: "set-variant", exerciseId: item.id, setId })
@@ -1065,13 +1012,9 @@ function ReadyWorkoutSession({
                     template={isTemplate}
                     rest={item}
                     readOnly={ended}
-                    running={timer.runningId === item.id}
-                    remaining={timer.remaining}
-                    onToggle={() =>
-                      timer.runningId === item.id
-                        ? timer.stop()
-                        : timer.start(item.id, item.durationSec)
-                    }
+                    running={runningId === item.id}
+                    remaining={timer.controls.remaining}
+                    onToggle={() => timer.toggleRest(item.id, item.durationSec)}
                     onEdit={() => open({ kind: "rest", restId: item.id })}
                     onDelete={() => deleteRest(item.id)}
                   />
@@ -1127,31 +1070,7 @@ function ReadyWorkoutSession({
         }}
         items={workout.items}
         onChangeSet={changeSet}
-        timer={{
-          runningId: timer.runningId,
-          remaining: timer.remaining,
-          paused: timer.paused,
-          onStart: (setId, seconds) => {
-            timer.start(setId, seconds);
-            announce(`Pause de ${formatClock(seconds)} lancée`);
-          },
-          onPause: () => {
-            timer.pause();
-            announce("Repos en pause");
-          },
-          onResume: () => {
-            timer.resume();
-            announce("Repos repris");
-          },
-          onReset: () => {
-            timer.stop();
-            announce("Repos réinitialisé");
-          },
-          onStop: () => {
-            timer.stop();
-            announce("Repos arrêté");
-          },
-        }}
+        timer={timer.controls}
       />
       <WorkoutSheet
         open={sheet !== null}

@@ -1,8 +1,12 @@
 import { useRef } from "react";
 import { cn } from "cn";
 import { formatClock } from "@/lib/format";
+import type { RestTimerControls } from "./use-session-timer";
 
-interface SetRestRowProps {
+interface SetRestRowProps extends Pick<
+  RestTimerControls,
+  "remaining" | "paused" | "onPause" | "onResume" | "onReset"
+> {
   /** Identifiant du chrono : celui de la série, ou de la pause entre exercices (`RestItem`). */
   setId: string;
   /** Numéro (à partir de 1) de la série après laquelle on se repose. */
@@ -13,14 +17,9 @@ interface SetRestRowProps {
    */
   where?: string;
   durationSec: number;
+  /** Ce repos est en cours, ou en pause : `remaining` n'est lu que dans ce cas. */
   running: boolean;
-  paused: boolean;
-  /** Secondes restantes, lues seulement quand le chrono tourne ou est en pause. */
-  remaining: number;
   onStart: () => void;
-  onPause: () => void;
-  onResume: () => void;
-  onReset: () => void;
 }
 
 /**

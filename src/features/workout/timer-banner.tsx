@@ -1,14 +1,11 @@
 import { formatClock } from "@/lib/format";
 import { PauseIcon, PlayIcon } from "./set-rest-row";
+import type { RestTimerControls } from "./use-session-timer";
 
-interface TimerBannerProps {
-  /** Secondes restantes du chrono actif. */
-  remaining: number;
-  paused: boolean;
-  onPause: () => void;
-  onResume: () => void;
-  onStop: () => void;
-}
+type TimerBannerProps = Pick<
+  RestTimerControls,
+  "remaining" | "paused" | "onPause" | "onResume" | "onStop"
+>;
 
 /**
  * Chrono de pause actif, collé en haut de l'écran pour rester visible quel que soit le défilement.

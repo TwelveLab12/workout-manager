@@ -5,6 +5,7 @@ import { formatCablePositions } from "@/domain/cable";
 import { formatClock } from "@/lib/format";
 import { SetRestRow } from "./set-rest-row";
 import { ReadOnlySetRow, REPS_LABEL, SetRow, weightLabel } from "./set-row";
+import type { RestTimerControls } from "./use-session-timer";
 
 interface ExerciseCardProps {
   exercise: ExerciseItem;
@@ -20,16 +21,8 @@ interface ExerciseCardProps {
   readOnly?: boolean;
   /** Modèle de séance : ni validation ni chrono, les pauses s'affichent en texte. */
   template?: boolean;
-  /** Chrono des pauses entre séries : une seule pause tourne à la fois, dans toute la séance. */
-  rest: {
-    runningId: string | null;
-    remaining: number;
-    paused: boolean;
-    onStart: (setId: string, seconds: number) => void;
-    onPause: () => void;
-    onResume: () => void;
-    onReset: () => void;
-  };
+  /** Chrono des pauses entre séries de cet exercice : il se remet à zéro, il ne s'arrête pas d'ici. */
+  rest: Omit<RestTimerControls, "onStop">;
 }
 
 export function ExerciseCard({
