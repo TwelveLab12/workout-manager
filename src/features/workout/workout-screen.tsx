@@ -2,33 +2,21 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { addVariant, type VariantToAdd } from "@/domain/add-variant";
-import { editExercise, isDoubled } from "@/domain/edit-exercise";
 import {
-  addExercise,
-  addSetWith,
-  createExercise,
-  createRest,
-  createSet,
   duplicateSet,
   finishWorkout,
-  insertRestAfter,
   moveExercise,
   moveSet,
   removeExercise,
   removeRest,
   removeSet,
   reopenWorkout,
-  updateRestDuration,
   updateSet,
-  updateWorkoutInfo,
 } from "@/domain/operations";
-import type { ExerciseVariant } from "@/domain/exercise-library";
 import type { Preferences } from "@/domain/preferences";
-import { restSlots } from "@/domain/rest-slots";
 import { countItemsSets } from "@/domain/set-count";
-import { DEFAULT_SET_REST_SEC, hasRest, restToStart } from "@/domain/set-rest";
-import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
+import { hasRest, restToStart } from "@/domain/set-rest";
+import type { ExerciseItem, Workout, WorkoutSet } from "@/domain/workout";
 import { findFocusTarget } from "@/lib/focus";
 import { scrollBehavior } from "@/lib/motion";
 import { getWorkoutRepository } from "@/lib/repositories/get-workout-repository";
@@ -38,25 +26,20 @@ import { LoadState } from "@/components/load-state";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { PageHeader } from "@/features/navigation/page-header";
 import { NEW_TEMPLATE_LABEL } from "@/features/templates/new-template";
-import { templateName, UNNAMED_TEMPLATE } from "@/features/templates/template-name";
+import { templateName } from "@/features/templates/template-name";
 import { templateSummary } from "@/features/templates/template-preview";
 import { BottomBar, ReorderBar } from "./bottom-bar";
-import { ExerciseCard } from "./exercise-card";
 import { afterExerciseRemoved, afterRestRemoved, afterSetRemoved } from "./focus-targets";
 import { firstUnvalidatedSet, flattenSets, FullscreenSession } from "./fullscreen-session";
-import { splitEntry, type CatalogEntry, type PickOptions } from "./exercise-catalog";
-import { RestRow } from "./rest-row";
 import { backLink, defaultTitle, documentTitle, sessionLabel } from "./session-heading";
 import { SessionHeader } from "./session-header";
 import { sessionMenu, type SessionCommand } from "./session-menu";
+import { EmptySession } from "./empty-session";
+import { SessionEnded } from "./session-ended";
+import { SessionItems } from "./session-items";
 import { ReorderList } from "./reorder-list";
-import { AddExercise } from "./sheets/add-exercise";
-import { ExerciseForm } from "./sheets/exercise-form";
-import { RestForm } from "./sheets/rest-form";
-import { SetVariantForm } from "./sheets/set-variant-form";
-import { SessionInfoForm } from "./sheets/session-info-form";
-import { TemplateForm } from "./sheets/template-form";
-import { UpdateTemplateForm } from "./sheets/update-template-form";
+import { SessionSheet } from "./sheets/session-sheet";
+import type { SheetState } from "./sheets/sheet-state";
 import { WorkoutSheet } from "./sheets/workout-sheet";
 import { UndoToast } from "./undo-toast";
 import { useAnnouncer } from "./use-announcer";
@@ -68,32 +51,6 @@ import { useSessionTimer } from "./use-session-timer";
 import { useTemplateActions } from "./use-template-actions";
 import { useWorkoutSession, type ReadyState } from "./use-workout-session";
 
-type SheetState =
-  | { kind: "add-set"; exerciseId: string }
-  | { kind: "set-rest"; exerciseId: string; setId: string }
-  | { kind: "set-variant"; exerciseId: string; setId: string }
-  | { kind: "edit-exercise"; exerciseId: string }
-  | { kind: "add-exercise" }
-  /** Création, ou variante d'un exercice du catalogue (`variantOf`) avec ses réglages préremplis. */
-  | {
-      kind: "new-exercise";
-      initial: ExerciseRef;
-      variantOf?: boolean;
-      doubled?: boolean;
-      firstSet?: Partial<WorkoutSet>;
-    }
-  | { kind: "rest"; restId: string | null }
-  | { kind: "edit-session" }
-  /** `defaultName` : nom proposé, le libellé de la séance ou celui d'une routine neuve. */
-  | { kind: "save-template"; defaultName: string }
-  /** Variante de la routine d'origine (ADR 0047) : `defaultName`, « <routine> (variante) ». */
-  | { kind: "save-variant"; defaultName: string }
-  /**
-   * Mise à jour de la routine d'origine depuis la séance (ADR 0047) : la routine telle qu'elle était
-   * à l'ouverture (identifiant, nom affiché, résumé).
-   */
-  | { kind: "update-template"; templateId: string; name: string; before: string };
-
 const uuid = () => crypto.randomUUID();
 
 /**
@@ -104,11 +61,6 @@ const uuid = () => crypto.randomUUID();
 function revealAfterClose(element: HTMLElement) {
   const behavior = scrollBehavior();
   window.setTimeout(() => element.scrollIntoView({ block: "center", behavior }), 0);
-}
-
-function scrollToEnd() {
-  const behavior = scrollBehavior();
-  requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior }));
 }
 
 interface WorkoutScreenProps {
@@ -252,6 +204,7 @@ function ReadyWorkoutSession({
   const untitled = defaultTitle(isTemplate, workoutId);
   const title = workout.name || untitled;
 
+  const isEmpty = workout.items.length === 0;
   const doneSets = countItemsSets(workout.items, true);
   const exerciseIds = workout.items.filter((item) => item.type === "exercise").map((i) => i.id);
 
@@ -306,42 +259,6 @@ function ReadyWorkoutSession({
   /** Arrête le chrono si le changement retire la pause en cours. */
   function stopTimerIfRemoved(next: Workout) {
     if (runningId && !hasRest(next.items, runningId)) timer.stop();
-  }
-
-  function pickExercise(exercise: ExerciseRef, options: PickOptions) {
-    const { exercise: ref, firstSet } = catalog.seed(exercise, options);
-    pushExercise(ref, firstSet);
-  }
-
-  /**
-   * Ajoute une variante de la bibliothèque comme série de son exercice : à la séance si l'exercice
-   * y est déjà, sinon l'exercice est ajouté avec cette série. La feuille reste ouverte pour enchaîner
-   * les variantes (ADR 0034).
-   */
-  function pickVariant(entry: CatalogEntry, variant: ExerciseVariant) {
-    const { exercise, options } = splitEntry(entry);
-    const toAdd: VariantToAdd = {
-      exercise,
-      variant,
-      defaults: catalog.defaultsFor(options.defaults),
-      doubled: options.doubled,
-      setId: uuid(),
-      itemId: uuid(),
-    };
-    const at = now();
-    apply((w) => addVariant(w, toAdd, at), "Variante ajoutée");
-    announce(`${variant.name} ajoutée à ${exercise.name}`);
-  }
-
-  function pushExercise(exercise: ExerciseRef, firstSet: Partial<WorkoutSet>, doubled?: boolean) {
-    const at = now();
-    // Calculé ici, pas en valeur par défaut du paramètre : React Compiler renoncerait à tout le composant.
-    const multiplier = (doubled ?? firstSet.multiplier === 2) ? 2 : 1;
-    const sets = [createSet(uuid(), { ...firstSet, multiplier })];
-    const item = createExercise({ id: uuid(), now: at, exercise, sets });
-    apply((w) => addExercise(w, item, at), "Exercice ajouté");
-    setSheet(null);
-    scrollToEnd();
   }
 
   function deleteExercise(exerciseId: string) {
@@ -420,222 +337,6 @@ function ReadyWorkoutSession({
     );
   }
 
-  function renderSheet() {
-    if (!sheet) return null;
-    switch (sheet.kind) {
-      case "add-set": {
-        const exercise = exerciseOf(sheet.exerciseId);
-        if (!exercise) return null;
-        const last = exercise.sets.at(-1);
-        return (
-          <SetVariantForm
-            mode="add"
-            setNumber={exercise.sets.length + 1}
-            set={last ?? createSet("modele")}
-            exercise={exercise.exercise}
-            canChain={exercise.sets.length > 0}
-            onSubmit={({ chained, ...values }) => {
-              const { reps, weight, label, cablePositions } = values;
-              apply(
-                (w) =>
-                  addSetWith(
-                    w,
-                    exercise.id,
-                    uuid(),
-                    {
-                      reps,
-                      weight,
-                      unit: last?.unit ?? "kg",
-                      multiplier: last?.multiplier ?? 1,
-                      label,
-                      cablePositions,
-                    },
-                    chained,
-                    now(),
-                  ),
-                "Série ajoutée",
-              );
-              setSheet(null);
-            }}
-          />
-        );
-      }
-      case "set-rest": {
-        const exercise = exerciseOf(sheet.exerciseId);
-        const index = exercise?.sets.findIndex((set) => set.id === sheet.setId) ?? -1;
-        const set = exercise?.sets[index];
-        if (!exercise || !set) return null;
-        const patch = (restSec: number | undefined) => {
-          apply((w) => updateSet(w, exercise.id, set.id, { restSec }, now()), "Pause modifiée");
-          setSheet(null);
-        };
-        return (
-          <RestForm
-            mode={{
-              kind: "set",
-              durationSec: set.restSec || exercise.exercise.restSec || DEFAULT_SET_REST_SEC,
-              setNumber: index + 1,
-              overridden: set.restSec !== undefined,
-            }}
-            onAddExercise={openAddExercise}
-            onSubmit={({ durationSec }) => patch(durationSec)}
-            onReset={() => patch(undefined)}
-          />
-        );
-      }
-      case "set-variant": {
-        const exercise = exerciseOf(sheet.exerciseId);
-        const index = exercise?.sets.findIndex((set) => set.id === sheet.setId) ?? -1;
-        const set = exercise?.sets[index];
-        if (!exercise || !set) return null;
-        return (
-          <SetVariantForm
-            mode="edit"
-            setNumber={index + 1}
-            set={set}
-            exercise={exercise.exercise}
-            canChain={index < exercise.sets.length - 1}
-            onSubmit={({ label, cablePositions, chained }) => {
-              const restSec = chained ? 0 : set.restSec ? set.restSec : undefined;
-              apply(
-                (w) => updateSet(w, exercise.id, set.id, { label, cablePositions, restSec }, now()),
-                "Série modifiée",
-              );
-              setSheet(null);
-            }}
-          />
-        );
-      }
-      case "edit-exercise": {
-        const exercise = exerciseOf(sheet.exerciseId);
-        if (!exercise) return null;
-        return (
-          <ExerciseForm
-            title="Modifier l'exercice"
-            submitLabel="Enregistrer"
-            initial={exercise.exercise}
-            equipment={catalog.equipment}
-            doubled={isDoubled(exercise)}
-            onSubmit={(next, { doubled }) => {
-              apply(
-                (w) => editExercise(w, exercise.id, { exercise: next, doubled }, now()),
-                "Exercice modifié",
-              );
-              setSheet(null);
-            }}
-            onDelete={() => {
-              setSheet(null);
-              deleteExercise(exercise.id);
-            }}
-          />
-        );
-      }
-      case "add-exercise":
-        return (
-          <AddExercise
-            catalog={catalog.entries}
-            onPick={pickExercise}
-            onPickVariant={pickVariant}
-            onCreate={(name) => {
-              const { exercise, doubled, firstSet } = catalog.seed({ name });
-              open({ kind: "new-exercise", initial: exercise, doubled, firstSet });
-            }}
-            onCustomize={(entry, options) => {
-              const { exercise, doubled, firstSet } = catalog.seed(entry, options);
-              open({ kind: "new-exercise", initial: exercise, variantOf: true, doubled, firstSet });
-            }}
-          />
-        );
-      case "new-exercise":
-        return (
-          <ExerciseForm
-            title={sheet.variantOf ? "Ajouter avec d'autres réglages" : "Nouvel exercice"}
-            submitLabel={isTemplate ? "Ajouter à la routine" : "Ajouter à la séance"}
-            initial={sheet.initial}
-            equipment={catalog.equipment}
-            doubled={sheet.doubled}
-            onSubmit={(exercise, { doubled }) =>
-              pushExercise(exercise, sheet.firstSet ?? {}, doubled)
-            }
-          />
-        );
-      case "rest": {
-        const rest = sheet.restId ? workout.items.find((item) => item.id === sheet.restId) : null;
-        if (sheet.restId && rest?.type !== "rest") return null;
-        return (
-          <RestForm
-            mode={
-              rest?.type === "rest"
-                ? { kind: "edit", durationSec: rest.durationSec }
-                : { kind: "add", slots: restSlots(workout.items) }
-            }
-            onAddExercise={openAddExercise}
-            onSubmit={({ durationSec, afterId }) => {
-              if (rest?.type === "rest") {
-                apply((w) => updateRestDuration(w, rest.id, durationSec, now()), "Pause modifiée");
-              } else if (afterId) {
-                const at = now();
-                const item = createRest({ id: uuid(), now: at, durationSec });
-                apply((w) => insertRestAfter(w, afterId, item, at), "Pause ajoutée");
-              }
-              setSheet(null);
-            }}
-          />
-        );
-      }
-      case "edit-session":
-        return (
-          <SessionInfoForm
-            name={workout.name ?? ""}
-            date={workout.date}
-            defaultName={untitled}
-            title={isTemplate ? "Renommer la routine" : undefined}
-            nameLabel={isTemplate ? "Nom de la routine" : undefined}
-            showDate={!isTemplate}
-            onSubmit={(info) => {
-              apply(
-                (w) => updateWorkoutInfo(w, info, now()),
-                isTemplate ? "Routine modifiée" : "Séance modifiée",
-              );
-              setSheet(null);
-            }}
-          />
-        );
-      case "save-template":
-        return (
-          <TemplateForm
-            defaultName={sheet.defaultName}
-            savedName={templates.savedName}
-            failed={templates.saveFailed}
-            onSubmit={templates.save}
-          />
-        );
-      case "save-variant":
-        return (
-          <TemplateForm
-            defaultName={sheet.defaultName}
-            savedName={templates.savedName}
-            failed={templates.saveFailed}
-            variantOf={
-              templates.origin ? templateName(templates.origin.template) : UNNAMED_TEMPLATE
-            }
-            onSubmit={templates.save}
-          />
-        );
-      case "update-template":
-        return (
-          <UpdateTemplateForm
-            name={templates.updatedName ?? sheet.name}
-            before={sheet.before}
-            after={templateSummary(workout)}
-            updated={templates.updatedName !== null}
-            failure={templates.updateFailure}
-            onConfirm={() => templates.update(sheet.templateId)}
-          />
-        );
-    }
-  }
-
   const menuCommands: Record<SessionCommand, () => void> = {
     reorder: reorder.enter,
     "update-template": openUpdateTemplate,
@@ -695,62 +396,10 @@ function ReadyWorkoutSession({
           </p>
         )}
         {ended && (
-          <section
-            aria-label="Séance terminée"
-            tabIndex={-1}
-            data-focus="session-ended"
-            className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3.5 outline-none focus-visible:border-ring focus-visible:ring-2"
-          >
-            <p className="font-heading text-xl font-bold">Séance terminée</p>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={resume}
-                className="h-12 rounded-xl border border-border bg-card font-semibold hover:bg-secondary"
-              >
-                Reprendre
-              </button>
-              {workoutId ? (
-                <Link
-                  href="/historique"
-                  className="inline-flex h-12 items-center justify-center rounded-xl bg-primary font-semibold text-primary-foreground"
-                >
-                  Historique
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onNewSession}
-                  className="h-12 rounded-xl bg-primary font-semibold text-primary-foreground"
-                >
-                  Nouvelle séance
-                </button>
-              )}
-            </div>
-            {!workoutId && (
-              <Link href="/historique" className="font-semibold text-primary underline">
-                Voir l&apos;historique
-              </Link>
-            )}
-          </section>
+          <SessionEnded past={Boolean(workoutId)} onResume={resume} onNewSession={onNewSession} />
         )}
-        {workout.items.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border p-6 text-center text-muted-foreground">
-            <p className="font-heading text-xl font-bold text-foreground">Aucun exercice</p>
-            <p>
-              Ajoute ton premier exercice avec « + Exercice » pour commencer
-              {isTemplate ? " la routine" : " la séance"}.
-            </p>
-            {!isTemplate && (
-              <Link
-                href={NAV_ITEMS.templates.href}
-                className="font-semibold text-primary underline"
-              >
-                Partir d&apos;une routine
-              </Link>
-            )}
-          </div>
-        ) : reorder.active ? (
+        {isEmpty && <EmptySession template={isTemplate} />}
+        {!isEmpty && reorder.active && (
           <ReorderList
             items={workout.items}
             announce={announce}
@@ -759,49 +408,19 @@ function ReadyWorkoutSession({
               apply((w) => moveSet(w, exerciseId, setId, toIndex, now()))
             }
           />
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {workout.items.map((item) =>
-              item.type === "exercise" ? (
-                <li key={item.id}>
-                  <ExerciseCard
-                    template={isTemplate}
-                    exercise={item}
-                    readOnly={ended}
-                    onChangeSet={(setId, patch) => changeSet(item, setId, patch)}
-                    rest={{
-                      ...timer.controls,
-                      // Le chrono est unique : une autre carte n'affiche pas son temps.
-                      runningId: item.sets.some((set) => set.id === runningId) ? runningId : null,
-                    }}
-                    onSetVariant={(setId) =>
-                      open({ kind: "set-variant", exerciseId: item.id, setId })
-                    }
-                    onSetRest={(setId) => open({ kind: "set-rest", exerciseId: item.id, setId })}
-                    onDuplicateSet={(setId) =>
-                      apply((w) => duplicateSet(w, item.id, setId, uuid(), now()))
-                    }
-                    onDeleteSet={(setId) => deleteSet(item.id, setId)}
-                    onAddSet={() => open({ kind: "add-set", exerciseId: item.id })}
-                    onEdit={() => open({ kind: "edit-exercise", exerciseId: item.id })}
-                  />
-                </li>
-              ) : (
-                <li key={item.id}>
-                  <RestRow
-                    template={isTemplate}
-                    rest={item}
-                    readOnly={ended}
-                    running={runningId === item.id}
-                    remaining={timer.controls.remaining}
-                    onToggle={() => timer.toggleRest(item.id, item.durationSec)}
-                    onEdit={() => open({ kind: "rest", restId: item.id })}
-                    onDelete={() => deleteRest(item.id)}
-                  />
-                </li>
-              ),
-            )}
-          </ul>
+        )}
+        {!isEmpty && !reorder.active && (
+          <SessionItems
+            workout={workout}
+            timer={timer}
+            onOpen={open}
+            onChangeSet={changeSet}
+            onDuplicateSet={(exerciseId, setId) =>
+              apply((w) => duplicateSet(w, exerciseId, setId, uuid(), now()))
+            }
+            onDeleteSet={deleteSet}
+            onDeleteRest={deleteRest}
+          />
         )}
         {!ended && !reorder.active && (
           <p className="text-center text-sm text-muted-foreground">
@@ -815,18 +434,16 @@ function ReadyWorkoutSession({
           </p>
         )}
       </main>
-      {!ended &&
-        (reorder.active ? (
-          <ReorderBar onDone={reorder.leave} />
-        ) : (
-          <BottomBar
-            onAddExercise={openAddExercise}
-            onAddRest={() => open({ kind: "rest", restId: null })}
-            onFullscreen={
-              !isTemplate && setPositions.length > 0 ? () => setFullscreen(true) : undefined
-            }
-          />
-        ))}
+      {!ended && reorder.active && <ReorderBar onDone={reorder.leave} />}
+      {!ended && !reorder.active && (
+        <BottomBar
+          onAddExercise={openAddExercise}
+          onAddRest={() => open({ kind: "rest", restId: null })}
+          onFullscreen={
+            !isTemplate && setPositions.length > 0 ? () => setFullscreen(true) : undefined
+          }
+        />
+      )}
       <UndoToast undo={undoState} onUndo={undoLast} onDismiss={dismissUndo} />
       <p role="status" className="sr-only">
         {announcement}
@@ -857,7 +474,20 @@ function ReadyWorkoutSession({
         onClose={() => setSheet(null)}
         getReturnFocus={focus.getReturnFocus}
       >
-        {renderSheet()}
+        {sheet && (
+          <SessionSheet
+            sheet={sheet}
+            session={{ workout, apply, now }}
+            untitled={untitled}
+            catalog={catalog}
+            templates={templates}
+            announce={announce}
+            onOpen={open}
+            onClose={() => setSheet(null)}
+            onAddExercise={openAddExercise}
+            onDeleteExercise={deleteExercise}
+          />
+        )}
       </WorkoutSheet>
     </>
   );

@@ -140,3 +140,5 @@ export function useTemplateActions({ workout, repository, now }: TemplateActions
     update,
   };
 }
+
+export type TemplateActions = ReturnType<typeof useTemplateActions>;

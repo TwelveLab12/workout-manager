@@ -102,3 +102,5 @@ export function useSessionTimer({ announce, preferences }: SessionTimerOptions) 
 
   return { controls, toggleRest, afterSetChange, stop };
 }
+
+export type SessionTimer = ReturnType<typeof useSessionTimer>;

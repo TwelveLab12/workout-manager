@@ -85,3 +85,5 @@ export function useExerciseCatalog({ repository, workout }: ExerciseCatalogOptio
 
   return { entries, equipment, reload, defaultsFor, seed };
 }
+
+export type ExerciseCatalog = ReturnType<typeof useExerciseCatalog>;
