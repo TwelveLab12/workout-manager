@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpDown, ClipboardCopy, ClipboardPen, ClipboardPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { addVariant, type VariantToAdd } from "@/domain/add-variant";
+import { editExercise, isDoubled } from "@/domain/edit-exercise";
 import {
   addExercise,
   addSetWith,
@@ -19,8 +20,6 @@ import {
   removeRest,
   removeSet,
   reopenWorkout,
-  setExerciseMultiplier,
-  updateExerciseRef,
   updateRestDuration,
   updateSet,
   updateTemplateFromWorkout,
@@ -30,7 +29,6 @@ import {
   APP_DEFAULTS,
   resolveDefaults,
   seedExercise,
-  variantSetValues,
   type ExerciseDefaults,
   type ExerciseVariant,
 } from "@/domain/exercise-library";
@@ -38,10 +36,11 @@ import { DEFAULT_EQUIPMENT } from "@/domain/equipment";
 import type { Preferences } from "@/domain/preferences";
 import { restSlots } from "@/domain/rest-slots";
 import { countItemsSets } from "@/domain/set-count";
-import { restAfterExercise, restAfterSet } from "@/domain/set-rest";
+import { DEFAULT_SET_REST_SEC, hasRest, restToStart } from "@/domain/set-rest";
 import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
 import { focusWhenReady, byFocusKey } from "@/lib/focus";
-import { formatClock, formatLongDate } from "@/lib/format";
+import { formatClock } from "@/lib/format";
+import { scrollBehavior } from "@/lib/motion";
 import { scheduleAlarm, cancelAlarm } from "@/lib/audio/rest-alarm";
 import {
   listLibrary,
@@ -62,23 +61,24 @@ import {
   nextTemplateName,
   nextVariantName,
   templateName,
-  templatePageTitle,
   UNNAMED_TEMPLATE,
 } from "@/features/templates/template-name";
 import { templateSummary } from "@/features/templates/template-preview";
 import { BottomBar, ReorderBar } from "./bottom-bar";
 import { ExerciseCard } from "./exercise-card";
+import { afterExerciseRemoved, afterRestRemoved, afterSetRemoved } from "./focus-targets";
 import { firstUnvalidatedSet, flattenSets, FullscreenSession } from "./fullscreen-session";
 import {
   buildCatalog,
   mergeCatalog,
-  normalize,
   splitEntry,
   type CatalogEntry,
   type PickOptions,
 } from "./exercise-catalog";
 import { RestRow } from "./rest-row";
+import { backLink, defaultTitle, documentTitle, sessionLabel } from "./session-heading";
 import { SessionHeader } from "./session-header";
+import { sessionMenu, type SessionCommand } from "./session-menu";
 import { ReorderList } from "./reorder-list";
 import { AddExercise } from "./sheets/add-exercise";
 import { ExerciseForm } from "./sheets/exercise-form";
@@ -129,18 +129,13 @@ const uuid = () => crypto.randomUUID();
  * dialogue refermé. Doux seulement sans `prefers-reduced-motion: reduce`.
  */
 function revealAfterClose(element: HTMLElement) {
-  const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  window.setTimeout(
-    () => element.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" }),
-    0,
-  );
+  const behavior = scrollBehavior();
+  window.setTimeout(() => element.scrollIntoView({ block: "center", behavior }), 0);
 }
 
 function scrollToEnd() {
-  const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  requestAnimationFrame(() =>
-    window.scrollTo({ top: document.body.scrollHeight, behavior: smooth ? "smooth" : "auto" }),
-  );
+  const behavior = scrollBehavior();
+  requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior }));
 }
 
 interface WorkoutScreenProps {
@@ -172,9 +167,6 @@ export function WorkoutScreen({
     />
   );
 }
-
-/** Titre d'une séance sans libellé. */
-const sessionLabel = (workoutId: string | null) => (workoutId ? "Séance passée" : "Séance du jour");
 
 /** Charge la séance et les réglages de l'appareil, puis passe la main à la séance prête. */
 function WorkoutSession({
@@ -365,13 +357,7 @@ function ReadyWorkoutSession({
     };
   }, []);
 
-  // Une séance passée ou un modèle a son propre titre de page (RGAA 8.6) ; la séance du jour garde
-  // celui du site.
-  const pageTitle = isTemplate
-    ? `${templatePageTitle(workout)} | Workout Manager`
-    : workoutId
-      ? `Séance du ${formatLongDate(workout.date)} | Workout Manager`
-      : null;
+  const pageTitle = documentTitle(workout, workoutId);
   useEffect(() => {
     if (!pageTitle) return;
     const previous = document.title;
@@ -381,9 +367,8 @@ function ReadyWorkoutSession({
     };
   }, [pageTitle]);
 
-  // Titre d'une routine sans nom : le libellé de sa carte (WCAG 3.2.4), repris en indice au renommage.
-  const defaultTitle = isTemplate ? UNNAMED_TEMPLATE : sessionLabel(workoutId);
-  const title = workout.name || defaultTitle;
+  const untitled = defaultTitle(isTemplate, workoutId);
+  const title = workout.name || untitled;
 
   const doneSets = countItemsSets(workout.items, true);
   const exerciseIds = workout.items.filter((item) => item.type === "exercise").map((i) => i.id);
@@ -495,12 +480,7 @@ function ReadyWorkoutSession({
 
   /** Arrête le chrono si le changement retire la pause en cours. */
   function stopTimerIfRemoved(next: Workout) {
-    const id = timer.runningId;
-    if (!id) return;
-    const exists = next.items.some(
-      (item) => item.id === id || (item.type === "exercise" && item.sets.some((s) => s.id === id)),
-    );
-    if (!exists) timer.stop();
+    if (timer.runningId && !hasRest(next.items, timer.runningId)) timer.stop();
   }
 
   /** La fiche et la première série d'un exercice du catalogue, réglages par défaut appliqués. */
@@ -522,42 +502,18 @@ function ReadyWorkoutSession({
    * y est déjà, sinon l'exercice est ajouté avec cette série. La feuille reste ouverte pour enchaîner
    * les variantes (ADR 0034).
    */
-  function addVariant(entry: CatalogEntry, variant: ExerciseVariant) {
+  function pickVariant(entry: CatalogEntry, variant: ExerciseVariant) {
     const { exercise, options } = splitEntry(entry);
-    const resolved = resolveDefaults(globalDefaults, options.defaults);
-    const values = variantSetValues(variant, resolved);
+    const toAdd: VariantToAdd = {
+      exercise,
+      variant,
+      defaults: resolveDefaults(globalDefaults, options.defaults),
+      doubled: options.doubled,
+      setId: uuid(),
+      itemId: uuid(),
+    };
     const at = now();
-    const setId = uuid();
-    const itemId = uuid();
-    apply((w) => {
-      const existing = w.items.find(
-        (item): item is ExerciseItem =>
-          item.type === "exercise" && normalize(item.exercise.name) === normalize(exercise.name),
-      );
-      if (existing) {
-        const last = existing.sets.at(-1);
-        return addSetWith(
-          w,
-          existing.id,
-          setId,
-          {
-            ...values,
-            unit: last?.unit ?? values.unit,
-            multiplier: last?.multiplier ?? values.multiplier,
-          },
-          false,
-          at,
-        );
-      }
-      const seeded = seedExercise(exercise, resolved, options.doubled);
-      const item = createExercise({
-        id: itemId,
-        now: at,
-        exercise: seeded.exercise,
-        sets: [createSet(setId, { ...values, multiplier: seeded.doubled ? 2 : 1 })],
-      });
-      return addExercise(w, item, at);
-    }, "Variante ajoutée");
+    apply((w) => addVariant(w, toAdd, at), "Variante ajoutée");
     announce(`${variant.name} ajoutée à ${exercise.name}`);
   }
 
@@ -575,23 +531,15 @@ function ReadyWorkoutSession({
   function deleteExercise(exerciseId: string) {
     const preview = removeExercise(workout, exerciseId, now());
     if (preview.ok) stopTimerIfRemoved(preview.workout);
-    const others = workout.items.filter(
-      (item): item is ExerciseItem => item.type === "exercise" && item.id !== exerciseId,
-    );
-    const position = workout.items.findIndex((item) => item.id === exerciseId);
-    const next = others.find((item) => workout.items.indexOf(item) > position);
-    const neighbour = next ?? others.at(-1);
     undoFocus.current = [`exercise:${exerciseId}`];
-    moveFocusTo(neighbour ? [`exercise:${neighbour.id}`] : []);
+    moveFocusTo(afterExerciseRemoved(workout.items, exerciseId));
     apply((w) => removeExercise(w, exerciseId, now()), "Exercice supprimé");
   }
 
   function deleteSet(exerciseId: string, setId: string) {
     const sets = exerciseOf(exerciseId)?.sets ?? [];
-    const index = sets.findIndex((set) => set.id === setId);
-    const neighbour = sets[index + 1] ?? sets[index - 1];
     undoFocus.current = [`set:${setId}`, `add-set:${exerciseId}`];
-    moveFocusTo([...(neighbour ? [`set:${neighbour.id}`] : []), `add-set:${exerciseId}`]);
+    moveFocusTo(afterSetRemoved({ id: exerciseId, sets }, setId));
     apply((w) => removeSet(w, exerciseId, setId, now()), "Série supprimée");
   }
 
@@ -606,18 +554,7 @@ function ReadyWorkoutSession({
     patch: Partial<Omit<WorkoutSet, "id">>,
   ) {
     apply((w) => updateSet(w, exercise.id, setId, patch, now()));
-    const index = exercise.sets.findIndex((set) => set.id === setId);
-    const betweenExercises =
-      index === exercise.sets.length - 1
-        ? restAfterExercise(workout.items, exercise.id)
-        : undefined;
-    const seconds = restAfterSet(exercise, index);
-    const target =
-      seconds > 0
-        ? { id: setId, seconds }
-        : betweenExercises
-          ? { id: betweenExercises.id, seconds: betweenExercises.durationSec }
-          : undefined;
+    const target = restToStart(workout.items, exercise, setId);
     if (patch.done === true) {
       if (target && timer.startIfIdle(target.id, target.seconds)) {
         announce(`Pause de ${formatClock(target.seconds)} lancée`);
@@ -636,10 +573,8 @@ function ReadyWorkoutSession({
 
   function deleteRest(restId: string) {
     if (timer.runningId === restId) timer.stop();
-    const position = workout.items.findIndex((item) => item.id === restId);
-    const before = workout.items[position - 1];
     undoFocus.current = [`rest:${restId}`];
-    moveFocusTo([...(before ? [`exercise:${before.id}`] : []), "add-rest"]);
+    moveFocusTo(afterRestRemoved(workout.items, restId));
     apply((w) => removeRest(w, restId, now()), "Pause supprimée");
   }
 
@@ -722,11 +657,6 @@ function ReadyWorkoutSession({
     );
   }
 
-  /** Au moins deux exercices, ou un exercice de deux séries : sinon il n'y a rien à ordonner. */
-  const canReorder =
-    exerciseIds.length > 1 ||
-    workout.items.some((item) => item.type === "exercise" && item.sets.length > 1);
-
   function toggleReorder(next: boolean) {
     setReordering(next);
     announce(next ? "Réorganisation : mode activé" : "Réorganisation terminée");
@@ -788,7 +718,7 @@ function ReadyWorkoutSession({
           <RestForm
             mode={{
               kind: "set",
-              durationSec: set.restSec || exercise.exercise.restSec || 90,
+              durationSec: set.restSec || exercise.exercise.restSec || DEFAULT_SET_REST_SEC,
               setNumber: index + 1,
               overridden: set.restSec !== undefined,
             }}
@@ -830,16 +760,12 @@ function ReadyWorkoutSession({
             submitLabel="Enregistrer"
             initial={exercise.exercise}
             equipment={equipment}
-            doubled={exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2)}
+            doubled={isDoubled(exercise)}
             onSubmit={(next, { doubled }) => {
-              const wasDoubled =
-                exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2);
-              apply((w) => {
-                const updated = updateExerciseRef(w, exercise.id, next, now());
-                return doubled === wasDoubled || !updated.ok
-                  ? updated
-                  : setExerciseMultiplier(updated.workout, exercise.id, doubled ? 2 : 1, now());
-              }, "Exercice modifié");
+              apply(
+                (w) => editExercise(w, exercise.id, { exercise: next, doubled }, now()),
+                "Exercice modifié",
+              );
               setSheet(null);
             }}
             onDelete={() => {
@@ -854,7 +780,7 @@ function ReadyWorkoutSession({
           <AddExercise
             catalog={catalog}
             onPick={pickExercise}
-            onPickVariant={addVariant}
+            onPickVariant={pickVariant}
             onCreate={(name) => {
               const { exercise, doubled, firstSet } = seeded({ name });
               open({ kind: "new-exercise", initial: exercise, doubled, firstSet });
@@ -907,7 +833,7 @@ function ReadyWorkoutSession({
           <SessionInfoForm
             name={workout.name ?? ""}
             date={workout.date}
-            defaultName={defaultTitle}
+            defaultName={untitled}
             title={isTemplate ? "Renommer la routine" : undefined}
             nameLabel={isTemplate ? "Nom de la routine" : undefined}
             showDate={!isTemplate}
@@ -953,6 +879,20 @@ function ReadyWorkoutSession({
     }
   }
 
+  const menuCommands: Record<SessionCommand, () => void> = {
+    reorder: () => toggleReorder(true),
+    "update-template": openUpdateTemplate,
+    "save-variant": openSaveVariant,
+    "save-template": openSaveTemplate,
+  };
+  const menuActions = sessionMenu({
+    items: workout.items,
+    isTemplate,
+    ended,
+    reordering: reorderActive,
+    hasOrigin: origin !== null,
+  }).map(({ command, ...action }) => ({ ...action, onSelect: menuCommands[command] }));
+
   return (
     <>
       <SessionHeader
@@ -967,43 +907,8 @@ function ReadyWorkoutSession({
         }
         reordering={reorderActive}
         onEdit={() => open({ kind: "edit-session" })}
-        menuActions={[
-          // Rare (une fois par séance au mieux) : dans le menu plutôt qu'en bouton permanent.
-          ...(!ended && canReorder && !reorderActive
-            ? [{ label: "Réorganiser", icon: ArrowUpDown, onSelect: () => toggleReorder(true) }]
-            : []),
-          // Séance démarrée d'une routine toujours là : la mettre à jour ou en faire une variante
-          // (ADR 0047). Sinon, en faire une routine.
-          ...(isTemplate || workout.items.length === 0
-            ? []
-            : origin
-              ? [
-                  {
-                    label: "Mettre à jour la routine",
-                    icon: ClipboardPen,
-                    onSelect: openUpdateTemplate,
-                  },
-                  {
-                    label: "Enregistrer comme variante",
-                    icon: ClipboardCopy,
-                    onSelect: openSaveVariant,
-                  },
-                ]
-              : [
-                  {
-                    label: "Enregistrer comme routine",
-                    icon: ClipboardPlus,
-                    onSelect: openSaveTemplate,
-                  },
-                ]),
-        ]}
-        back={
-          isTemplate
-            ? { href: NAV_ITEMS.templates.href, label: NAV_ITEMS.templates.label }
-            : workoutId
-              ? { href: NAV_ITEMS.history.href, label: NAV_ITEMS.history.label }
-              : undefined
-        }
+        menuActions={menuActions}
+        back={backLink(isTemplate, workoutId)}
       />
       {timer.runningId !== null && (
         <TimerBanner

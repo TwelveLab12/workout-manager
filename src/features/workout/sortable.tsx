@@ -24,6 +24,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "cn";
 import { useState } from "react";
+import { prefersReducedMotion } from "@/lib/motion";
 
 /**
  * Le glissement reste vertical et dans sa liste : l'élément se réordonne parmi ses voisins, il ne
@@ -35,10 +36,6 @@ const keepInList: Modifier = ({ transform, draggingNodeRect, containerNodeRect }
   const max = containerNodeRect.bottom - draggingNodeRect.bottom;
   return { ...transform, x: 0, y: Math.min(Math.max(transform.y, min), max) };
 };
-
-const reducedMotion = () =>
-  typeof window !== "undefined" &&
-  Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
 const instructions: ScreenReaderInstructions = {
   draggable:
@@ -123,7 +120,7 @@ export function SortableList({ ids, labelOf, onMove, renderOverlay, children }: 
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         {children}
       </SortableContext>
-      <DragOverlay dropAnimation={reducedMotion() ? null : undefined}>
+      <DragOverlay dropAnimation={prefersReducedMotion() ? null : undefined}>
         {activeId ? renderOverlay(activeId) : null}
       </DragOverlay>
     </DndContext>
@@ -160,7 +157,7 @@ export function SortableItem({
     // dnd-kit annonce « sortable » en anglais par défaut.
     attributes: { roleDescription: "élément réordonnable" },
     // Pas de glissement animé sous `prefers-reduced-motion: reduce` (RGAA 13.8).
-    transition: reducedMotion() ? null : { duration: 200, easing: "ease" },
+    transition: prefersReducedMotion() ? null : { duration: 200, easing: "ease" },
   });
 
   const handle = (

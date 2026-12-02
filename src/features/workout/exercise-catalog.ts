@@ -1,10 +1,8 @@
 import type { DefaultsOverride, ExerciseVariant, LibraryExercise } from "@/domain/exercise-library";
+import { normalize } from "@/domain/exercise-name";
 import type { ExerciseRef, Workout } from "@/domain/workout";
 
-/** Minuscules, sans accents ni espaces autour : « Soulevé » et « souleve » se valent. */
-export function normalize(text: string): string {
-  return text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
-}
+export { normalize };
 
 /** Un exercice du catalogue, avec ce qu'on en déduit de sa dernière séance. */
 export interface CatalogEntry extends ExerciseRef {
