@@ -38,7 +38,7 @@ import { restSlots } from "@/domain/rest-slots";
 import { countItemsSets } from "@/domain/set-count";
 import { DEFAULT_SET_REST_SEC, hasRest, restToStart } from "@/domain/set-rest";
 import type { ExerciseItem, ExerciseRef, Workout, WorkoutSet } from "@/domain/workout";
-import { byFocusKey, findFocusTarget, focusWhenReady } from "@/lib/focus";
+import { findFocusTarget } from "@/lib/focus";
 import { scrollBehavior } from "@/lib/motion";
 import {
   listLibrary,
@@ -89,6 +89,7 @@ import { WorkoutSheet } from "./sheets/workout-sheet";
 import { UndoToast } from "./undo-toast";
 import { useAnnouncer } from "./use-announcer";
 import { TimerBanner } from "./timer-banner";
+import { useReorderMode } from "./use-reorder-mode";
 import { useSessionFocus } from "./use-session-focus";
 import { useSessionTimer } from "./use-session-timer";
 import { useWorkoutSession, type ReadyState } from "./use-workout-session";
@@ -254,8 +255,6 @@ function ReadyWorkoutSession({
   const [sheet, setSheet] = useState<SheetState | null>(null);
   /** Mode « série par série » plein écran (#68). */
   const [fullscreen, setFullscreen] = useState(false);
-  /** Mode « Réorganiser » : cartes compactes, déplacement au glissement ou par Monter / Descendre. */
-  const [reordering, setReordering] = useState(false);
   /** Enregistrement comme modèle : nom du modèle créé (`null` avant) et échec d'écriture. */
   const [savedTemplate, setSavedTemplate] = useState<string | null>(null);
   const [templateFailed, setTemplateFailed] = useState(false);
@@ -306,24 +305,7 @@ function ReadyWorkoutSession({
   const { message: announcement, announce } = useAnnouncer();
   const focus = useSessionFocus({ sheetOpen: sheet !== null });
   const ended = Boolean(workout.endedAt);
-  // Terminer la séance sort du mode : une séance terminée n'est plus déplaçable.
-  const reorderActive = reordering && !ended;
-  // Échap quitte le mode, sauf pendant un glissement au clavier (où il l'annule) ou sous un dialogue.
-  useEffect(() => {
-    if (!reorderActive) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"], [data-focus^="move:"][aria-pressed="true"]')) {
-        return;
-      }
-      setReordering(false);
-      announce("Réorganisation terminée");
-      focusWhenReady(byFocusKey("app-menu"));
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [reorderActive, announce]);
-
+  const reorder = useReorderMode({ announce, ended });
   const timer = useSessionTimer({ announce, preferences });
   const { runningId } = timer.controls;
 
@@ -603,14 +585,6 @@ function ReadyWorkoutSession({
     );
   }
 
-  function toggleReorder(next: boolean) {
-    setReordering(next);
-    announce(next ? "Réorganisation : mode activé" : "Réorganisation terminée");
-    // Le mode s'ouvre depuis le menu et se ferme par la barre du bas, qui disparaît avec lui : le
-    // focus va à « Terminer la réorganisation » à l'entrée, au menu à la sortie.
-    focusWhenReady(byFocusKey(next ? "reorder-done" : "app-menu"));
-  }
-
   function renderSheet() {
     if (!sheet) return null;
     switch (sheet.kind) {
@@ -826,7 +800,7 @@ function ReadyWorkoutSession({
   }
 
   const menuCommands: Record<SessionCommand, () => void> = {
-    reorder: () => toggleReorder(true),
+    reorder: reorder.enter,
     "update-template": openUpdateTemplate,
     "save-variant": openSaveVariant,
     "save-template": openSaveTemplate,
@@ -835,7 +809,7 @@ function ReadyWorkoutSession({
     items: workout.items,
     isTemplate,
     ended,
-    reordering: reorderActive,
+    reordering: reorder.active,
     hasOrigin: origin !== null,
   }).map(({ command, ...action }) => ({ ...action, onSelect: menuCommands[command] }));
 
@@ -851,7 +825,7 @@ function ReadyWorkoutSession({
             ? { exercises: exerciseIds.length, sets: countItemsSets(workout.items) }
             : undefined
         }
-        reordering={reorderActive}
+        reordering={reorder.active}
         onEdit={() => open({ kind: "edit-session" })}
         menuActions={menuActions}
         back={backLink(isTemplate, workoutId)}
@@ -939,7 +913,7 @@ function ReadyWorkoutSession({
               </Link>
             )}
           </div>
-        ) : reorderActive ? (
+        ) : reorder.active ? (
           <ReorderList
             items={workout.items}
             announce={announce}
@@ -992,12 +966,12 @@ function ReadyWorkoutSession({
             )}
           </ul>
         )}
-        {!ended && !reorderActive && (
+        {!ended && !reorder.active && (
           <p className="text-center text-sm text-muted-foreground">
             Glisse une série vers la gauche, ou touche « Supprimer », pour la retirer.
           </p>
         )}
-        {reorderActive && (
+        {reorder.active && (
           <p className="text-center text-sm text-muted-foreground">
             Glisse la poignée, ou touche les flèches, pour déplacer un exercice. « Séries » déplie
             celles d&apos;un exercice. Les pauses gardent leur place.
@@ -1005,8 +979,8 @@ function ReadyWorkoutSession({
         )}
       </main>
       {!ended &&
-        (reorderActive ? (
-          <ReorderBar onDone={() => toggleReorder(false)} />
+        (reorder.active ? (
+          <ReorderBar onDone={reorder.leave} />
         ) : (
           <BottomBar
             onAddExercise={openAddExercise}
