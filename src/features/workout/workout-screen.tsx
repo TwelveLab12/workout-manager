@@ -561,13 +561,11 @@ function ReadyWorkoutSession({
     announce(`${variant.name} ajoutée à ${exercise.name}`);
   }
 
-  function pushExercise(
-    exercise: ExerciseRef,
-    firstSet: Partial<WorkoutSet>,
-    doubled = firstSet.multiplier === 2,
-  ) {
+  function pushExercise(exercise: ExerciseRef, firstSet: Partial<WorkoutSet>, doubled?: boolean) {
     const at = now();
-    const sets = [createSet(uuid(), { ...firstSet, multiplier: doubled ? 2 : 1 })];
+    // Calculé ici, pas en valeur par défaut du paramètre : React Compiler renoncerait à tout le composant.
+    const multiplier = (doubled ?? firstSet.multiplier === 2) ? 2 : 1;
+    const sets = [createSet(uuid(), { ...firstSet, multiplier })];
     const item = createExercise({ id: uuid(), now: at, exercise, sets });
     apply((w) => addExercise(w, item, at), "Exercice ajouté");
     setSheet(null);
