@@ -157,7 +157,10 @@ export interface UseWorkoutSessionOptions {
   workoutId: string | null;
   /** Routine neuve, ouverte en brouillon sous `workoutId` (voir `LoadOptions`). */
   newTemplate?: boolean;
-  /** Injectable pour les tests. */
+  /**
+   * Seule source de temps de la séance, injectable pour les tests. Comme `repository`, elle doit rester
+   * la même pendant toute la vie de l'écran : en changer recharge la séance.
+   */
   clock?: () => Date;
 }
 
@@ -210,6 +213,8 @@ export function useWorkoutSession({
   );
   const undo = useCallback(() => dispatch({ type: "undo", now: clock().toISOString() }), [clock]);
   const dismissUndo = useCallback(() => dispatch({ type: "dismiss-undo" }), []);
+  /** L'instant présent, lu sur la même horloge que le reste de la séance. */
+  const now = () => clock().toISOString();
 
-  return { state, saveError, apply, undo, dismissUndo };
+  return { state, saveError, apply, undo, dismissUndo, now };
 }

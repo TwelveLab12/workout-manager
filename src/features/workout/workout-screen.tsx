@@ -51,6 +51,7 @@ import {
   getWorkoutDatabase,
   getWorkoutRepository,
 } from "@/lib/repositories/get-workout-repository";
+import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
 import { usePreferences } from "@/features/preferences/use-preferences";
 import { LoadState } from "@/components/load-state";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
@@ -120,7 +121,6 @@ type SheetState =
   | { kind: "update-template"; templateId: string; name: string; before: string };
 
 const uuid = () => crypto.randomUUID();
-const isoNow = () => new Date().toISOString();
 
 /**
  * Le retour de focus d'un dialogue ne fait pas défiler la page (le focus se pose sans défilement,
@@ -150,16 +150,23 @@ interface WorkoutScreenProps {
    * sous cet identifiant, enregistrée à son premier changement.
    */
   newTemplate?: boolean;
+  /** Injectable pour les tests ; doit rester le même pendant toute la vie de l'écran. */
+  repository?: WorkoutRepository;
 }
 
 /** Remonte l'écran à zéro quand on démarre une nouvelle séance : le chargement repart du début. */
-export function WorkoutScreen({ workoutId, newTemplate = false }: WorkoutScreenProps) {
+export function WorkoutScreen({
+  workoutId,
+  newTemplate = false,
+  repository = getWorkoutRepository(),
+}: WorkoutScreenProps) {
   const [generation, setGeneration] = useState(0);
   return (
     <WorkoutSession
       key={`${workoutId ?? "jour"}-${newTemplate}-${generation}`}
       workoutId={workoutId}
       newTemplate={newTemplate}
+      repository={repository}
       onNewSession={() => setGeneration((value) => value + 1)}
     />
   );
@@ -168,10 +175,10 @@ export function WorkoutScreen({ workoutId, newTemplate = false }: WorkoutScreenP
 function WorkoutSession({
   workoutId,
   newTemplate,
+  repository,
   onNewSession,
-}: WorkoutScreenProps & { onNewSession: () => void }) {
-  const repository = getWorkoutRepository();
-  const { state, saveError, apply, undo, dismissUndo } = useWorkoutSession({
+}: Required<WorkoutScreenProps> & { onNewSession: () => void }) {
+  const { state, saveError, apply, undo, dismissUndo, now } = useWorkoutSession({
     repository,
     workoutId,
     newTemplate,
@@ -480,7 +487,7 @@ function WorkoutSession({
     const { exercise, options } = splitEntry(entry);
     const resolved = resolveDefaults(globalDefaults, options.defaults);
     const values = variantSetValues(variant, resolved);
-    const now = isoNow();
+    const at = now();
     const setId = uuid();
     const itemId = uuid();
     apply((w) => {
@@ -500,17 +507,17 @@ function WorkoutSession({
             multiplier: last?.multiplier ?? values.multiplier,
           },
           false,
-          now,
+          at,
         );
       }
       const seeded = seedExercise(exercise, resolved, options.doubled);
       const item = createExercise({
         id: itemId,
-        now,
+        now: at,
         exercise: seeded.exercise,
         sets: [createSet(setId, { ...values, multiplier: seeded.doubled ? 2 : 1 })],
       });
-      return addExercise(w, item, now);
+      return addExercise(w, item, at);
     }, "Variante ajoutée");
     announce(`${variant.name} ajoutée à ${exercise.name}`);
   }
@@ -520,16 +527,16 @@ function WorkoutSession({
     firstSet: Partial<WorkoutSet>,
     doubled = firstSet.multiplier === 2,
   ) {
-    const now = isoNow();
+    const at = now();
     const sets = [createSet(uuid(), { ...firstSet, multiplier: doubled ? 2 : 1 })];
-    const item = createExercise({ id: uuid(), now, exercise, sets });
-    apply((w) => addExercise(w, item, now), "Exercice ajouté");
+    const item = createExercise({ id: uuid(), now: at, exercise, sets });
+    apply((w) => addExercise(w, item, at), "Exercice ajouté");
     setSheet(null);
     scrollToEnd();
   }
 
   function deleteExercise(exerciseId: string) {
-    const preview = removeExercise(workout, exerciseId, isoNow());
+    const preview = removeExercise(workout, exerciseId, now());
     if (preview.ok) stopTimerIfRemoved(preview.workout);
     const others = workout.items.filter(
       (item): item is ExerciseItem => item.type === "exercise" && item.id !== exerciseId,
@@ -539,7 +546,7 @@ function WorkoutSession({
     const neighbour = next ?? others.at(-1);
     undoFocus.current = [`exercise:${exerciseId}`];
     moveFocusTo(neighbour ? [`exercise:${neighbour.id}`] : []);
-    apply((w) => removeExercise(w, exerciseId, isoNow()), "Exercice supprimé");
+    apply((w) => removeExercise(w, exerciseId, now()), "Exercice supprimé");
   }
 
   function deleteSet(exerciseId: string, setId: string) {
@@ -548,7 +555,7 @@ function WorkoutSession({
     const neighbour = sets[index + 1] ?? sets[index - 1];
     undoFocus.current = [`set:${setId}`, `add-set:${exerciseId}`];
     moveFocusTo([...(neighbour ? [`set:${neighbour.id}`] : []), `add-set:${exerciseId}`]);
-    apply((w) => removeSet(w, exerciseId, setId, isoNow()), "Série supprimée");
+    apply((w) => removeSet(w, exerciseId, setId, now()), "Série supprimée");
   }
 
   /**
@@ -561,7 +568,7 @@ function WorkoutSession({
     setId: string,
     patch: Partial<Omit<WorkoutSet, "id">>,
   ) {
-    apply((w) => updateSet(w, exercise.id, setId, patch, isoNow()));
+    apply((w) => updateSet(w, exercise.id, setId, patch, now()));
     const index = exercise.sets.findIndex((set) => set.id === setId);
     const betweenExercises =
       index === exercise.sets.length - 1
@@ -596,18 +603,18 @@ function WorkoutSession({
     const before = workout.items[position - 1];
     undoFocus.current = [`rest:${restId}`];
     moveFocusTo([...(before ? [`exercise:${before.id}`] : []), "add-rest"]);
-    apply((w) => removeRest(w, restId, isoNow()), "Pause supprimée");
+    apply((w) => removeRest(w, restId, now()), "Pause supprimée");
   }
 
   /** Le bouton « Terminer » (ou « Reprendre ») disparaît : le focus passe à l'état qui le remplace. */
   function finish() {
     timer.stop();
-    apply((w) => finishWorkout(w, isoNow()));
+    apply((w) => finishWorkout(w, now()));
     moveFocusTo(["session-ended"]);
   }
 
   function resume() {
-    apply((w) => reopenWorkout(w, isoNow()));
+    apply((w) => reopenWorkout(w, now()));
     announce("Séance reprise");
     moveFocusTo(["finish"]);
   }
@@ -635,7 +642,7 @@ function WorkoutSession({
       workout,
       id: uuid(),
       name,
-      now: isoNow(),
+      now: now(),
       uuid,
     });
     repository.save(template).then(
@@ -666,7 +673,7 @@ function WorkoutSession({
         const updated = updateTemplateFromWorkout({
           template: current,
           workout,
-          now: isoNow(),
+          now: now(),
           uuid,
         });
         return repository.save(updated).then(
@@ -722,7 +729,7 @@ function WorkoutSession({
                       cablePositions,
                     },
                     chained,
-                    isoNow(),
+                    now(),
                   ),
                 "Série ajoutée",
               );
@@ -737,7 +744,7 @@ function WorkoutSession({
         const set = exercise?.sets[index];
         if (!exercise || !set) return null;
         const patch = (restSec: number | undefined) => {
-          apply((w) => updateSet(w, exercise.id, set.id, { restSec }, isoNow()), "Pause modifiée");
+          apply((w) => updateSet(w, exercise.id, set.id, { restSec }, now()), "Pause modifiée");
           setSheet(null);
         };
         return (
@@ -769,8 +776,7 @@ function WorkoutSession({
             onSubmit={({ label, cablePositions, chained }) => {
               const restSec = chained ? 0 : set.restSec ? set.restSec : undefined;
               apply(
-                (w) =>
-                  updateSet(w, exercise.id, set.id, { label, cablePositions, restSec }, isoNow()),
+                (w) => updateSet(w, exercise.id, set.id, { label, cablePositions, restSec }, now()),
                 "Série modifiée",
               );
               setSheet(null);
@@ -792,10 +798,10 @@ function WorkoutSession({
               const wasDoubled =
                 exercise.sets.length > 0 && exercise.sets.every((s) => s.multiplier === 2);
               apply((w) => {
-                const updated = updateExerciseRef(w, exercise.id, next, isoNow());
+                const updated = updateExerciseRef(w, exercise.id, next, now());
                 return doubled === wasDoubled || !updated.ok
                   ? updated
-                  : setExerciseMultiplier(updated.workout, exercise.id, doubled ? 2 : 1, isoNow());
+                  : setExerciseMultiplier(updated.workout, exercise.id, doubled ? 2 : 1, now());
               }, "Exercice modifié");
               setSheet(null);
             }}
@@ -848,14 +854,11 @@ function WorkoutSession({
             onAddExercise={openAddExercise}
             onSubmit={({ durationSec, afterId }) => {
               if (rest?.type === "rest") {
-                apply(
-                  (w) => updateRestDuration(w, rest.id, durationSec, isoNow()),
-                  "Pause modifiée",
-                );
+                apply((w) => updateRestDuration(w, rest.id, durationSec, now()), "Pause modifiée");
               } else if (afterId) {
-                const now = isoNow();
-                const item = createRest({ id: uuid(), now, durationSec });
-                apply((w) => insertRestAfter(w, afterId, item, now), "Pause ajoutée");
+                const at = now();
+                const item = createRest({ id: uuid(), now: at, durationSec });
+                apply((w) => insertRestAfter(w, afterId, item, at), "Pause ajoutée");
               }
               setSheet(null);
             }}
@@ -873,7 +876,7 @@ function WorkoutSession({
             showDate={!isTemplate}
             onSubmit={(info) => {
               apply(
-                (w) => updateWorkoutInfo(w, info, isoNow()),
+                (w) => updateWorkoutInfo(w, info, now()),
                 isTemplate ? "Routine modifiée" : "Séance modifiée",
               );
               setSheet(null);
@@ -1062,9 +1065,9 @@ function WorkoutSession({
           <ReorderList
             items={workout.items}
             announce={announce}
-            onMoveExercise={(id, toIndex) => apply((w) => moveExercise(w, id, toIndex, isoNow()))}
+            onMoveExercise={(id, toIndex) => apply((w) => moveExercise(w, id, toIndex, now()))}
             onMoveSet={(exerciseId, setId, toIndex) =>
-              apply((w) => moveSet(w, exerciseId, setId, toIndex, isoNow()))
+              apply((w) => moveSet(w, exerciseId, setId, toIndex, now()))
             }
           />
         ) : (
@@ -1107,7 +1110,7 @@ function WorkoutSession({
                     }
                     onSetRest={(setId) => open({ kind: "set-rest", exerciseId: item.id, setId })}
                     onDuplicateSet={(setId) =>
-                      apply((w) => duplicateSet(w, item.id, setId, uuid(), isoNow()))
+                      apply((w) => duplicateSet(w, item.id, setId, uuid(), now()))
                     }
                     onDeleteSet={(setId) => deleteSet(item.id, setId)}
                     onAddSet={() => open({ kind: "add-set", exerciseId: item.id })}

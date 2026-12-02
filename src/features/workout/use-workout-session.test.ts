@@ -282,6 +282,15 @@ describe("useWorkoutSession : changements", () => {
   });
 });
 
+describe("useWorkoutSession : horloge", () => {
+  it("donne l'heure de l'horloge injectée, celle qui date aussi les séances neuves", async () => {
+    const hook = render(setup());
+    const state = await ready(hook);
+    expect(hook.result.current.now()).toBe(NOW.toISOString());
+    expect(state.workout.createdAt).toBe(NOW.toISOString());
+  });
+});
+
 describe("useWorkoutSession : annulation", () => {
   async function withTwoExercises() {
     const repository = setup();
