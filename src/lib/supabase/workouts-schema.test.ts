@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { PgliteRemoteStore } from "@/test/pglite-remote-store";
 import { createSupabaseTestDatabase, type SupabaseTestDatabase } from "@/test/supabase-database";
 
 // Teste la migration `supabase/migrations/*_workouts.sql` sur un vrai Postgres (PGlite), avec les
@@ -72,6 +73,17 @@ const stored = async (sub: string, id: string) =>
       [id],
     )
   ).rows[0];
+
+/**
+ * Attend que l'horloge du serveur avance. Celle de PGlite s'arrête à la milliseconde : sans cette
+ * attente, deux écritures successives reçoivent souvent le même `synced_at` (#220).
+ */
+async function nextServerTick() {
+  const now = async () =>
+    (await db.query<{ now: Date }>("select clock_timestamp() as now")).rows[0]!.now.getTime();
+  const start = await now();
+  while ((await now()) <= start);
+}
 
 describe("sécurité par ligne", () => {
   it("un compte voit ses séances, et seulement les siennes", async () => {
@@ -167,6 +179,8 @@ describe("la plus récente gagne (côté serveur)", () => {
   it("une écriture du même instant est ignorée aussi", async () => {
     await save(ALICE, workout(W1, { updatedAt: T1 }));
     const before = await stored(ALICE, W1);
+    // Une écriture appliquée à tort recevrait une autre heure : sans attente, elle passerait inaperçue.
+    await nextServerTick();
     await save(ALICE, workout(W1, { updatedAt: T1 }));
     expect((await stored(ALICE, W1))?.synced_at).toEqual(before?.synced_at);
   });
@@ -222,8 +236,10 @@ describe("horloge du serveur (synced_at)", () => {
   it("avance à chaque écriture appliquée, pas à une écriture ignorée", async () => {
     await save(ALICE, workout(W1, { updatedAt: T0 }));
     const first = (await stored(ALICE, W1))?.synced_at.getTime() ?? 0;
+    await nextServerTick();
     await save(ALICE, workout(W1, { updatedAt: T1 }));
     const second = (await stored(ALICE, W1))?.synced_at.getTime() ?? 0;
+    await nextServerTick();
     await save(ALICE, workout(W1, { updatedAt: T0 }));
     const third = (await stored(ALICE, W1))?.synced_at.getTime() ?? 0;
     expect(second).toBeGreaterThan(first);
@@ -231,16 +247,21 @@ describe("horloge du serveur (synced_at)", () => {
   });
 
   it("permet la lecture incrémentale : seulement ce qui a changé depuis le curseur", async () => {
+    // Le curseur de l'application : l'heure, puis l'identifiant. W1 et W2 peuvent donc porter la même
+    // heure, W2 reste après le curseur.
+    const remote = new PgliteRemoteStore(server, ALICE);
     await save(ALICE, workout(W1));
     await save(ALICE, workout(W2));
-    const cursor = (await stored(ALICE, W1))?.synced_at.toISOString();
+    const cursor = (await remote.pull(null, 1)).last;
+    expect(cursor?.id).toBe(W1);
+    // À l'heure du curseur, la mise à jour de W1 ne serait plus après lui. L'application s'en protège
+    // autrement : elle relit un peu avant son curseur (`PULL_OVERLAP_MS`, testé dans `sync.test.ts`).
+    await nextServerTick();
     await save(ALICE, workout(W1, { updatedAt: T1 }));
-    const changed = await as<{ id: string }>(
-      ALICE,
-      "select id from public.workouts where synced_at > $1 order by synced_at",
-      [cursor],
-    );
-    expect(changed.rows.map((r) => r.id)).toEqual([W2, W1]);
+    const changed = await remote.pull(cursor, 10);
+    expect(changed.rows.map((row) => row.workout.id)).toEqual([W2, W1]);
+    // Rien de nouveau depuis : le curseur suivant ne relit aucune séance.
+    expect((await remote.pull(changed.last, 10)).rows).toEqual([]);
   });
 });
 
