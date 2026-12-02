@@ -33,6 +33,9 @@ export type SessionState =
       rejected: (WorkoutIssue | LockIssue)[] | null;
     };
 
+/** La séance une fois chargée. */
+export type ReadyState = Extract<SessionState, { status: "ready" }>;
+
 type Action =
   | { type: "loaded"; workout: Workout }
   | { type: "missing" }

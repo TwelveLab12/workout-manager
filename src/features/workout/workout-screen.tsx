@@ -35,6 +35,7 @@ import {
   type ExerciseVariant,
 } from "@/domain/exercise-library";
 import { DEFAULT_EQUIPMENT } from "@/domain/equipment";
+import type { Preferences } from "@/domain/preferences";
 import { restSlots } from "@/domain/rest-slots";
 import { countItemsSets } from "@/domain/set-count";
 import { restAfterExercise, restAfterSet } from "@/domain/set-rest";
@@ -92,7 +93,7 @@ import { useAnnouncer } from "./use-announcer";
 import { TimerBanner } from "./timer-banner";
 import { useRestTimer } from "./use-rest-timer";
 import { useWakeLock } from "./use-wake-lock";
-import { useWorkoutSession } from "./use-workout-session";
+import { useWorkoutSession, type ReadyState } from "./use-workout-session";
 
 type SheetState =
   | { kind: "add-set"; exerciseId: string }
@@ -172,17 +173,94 @@ export function WorkoutScreen({
   );
 }
 
+/** Titre d'une séance sans libellé. */
+const sessionLabel = (workoutId: string | null) => (workoutId ? "Séance passée" : "Séance du jour");
+
+/** Charge la séance et les réglages de l'appareil, puis passe la main à la séance prête. */
 function WorkoutSession({
   workoutId,
   newTemplate,
   repository,
   onNewSession,
 }: Required<WorkoutScreenProps> & { onNewSession: () => void }) {
-  const { state, saveError, apply, undo, dismissUndo, now } = useWorkoutSession({
-    repository,
-    workoutId,
-    newTemplate,
-  });
+  const { state, undo, ...commands } = useWorkoutSession({ repository, workoutId, newTemplate });
+  // Lus en même temps que la séance, pas après elle : un son coupé dans les réglages ne doit pas sonner
+  // parce qu'une série est validée juste après l'affichage.
+  const { preferences } = usePreferences();
+
+  if (state.status === "ready") {
+    return (
+      <ReadyWorkoutSession
+        {...commands}
+        workout={state.workout}
+        undo={state.undo}
+        rejected={state.rejected}
+        onUndo={undo}
+        repository={repository}
+        preferences={preferences}
+        workoutId={workoutId}
+        onNewSession={onNewSession}
+      />
+    );
+  }
+
+  return (
+    <>
+      <PageHeader
+        // Pendant le chargement d'une routine neuve, le bouton qui l'a ouverte.
+        title={newTemplate ? NEW_TEMPLATE_LABEL : sessionLabel(workoutId)}
+        current={workoutId ? null : undefined}
+      />
+      <main id="contenu" className="mx-auto w-full max-w-md flex-1 px-4 pb-10">
+        {state.status === "loading" && <LoadState status="loading" error="" />}
+        {state.status === "not-found" && (
+          <p>
+            Cette séance n&apos;existe pas sur cet appareil.{" "}
+            <Link href="/historique" className="font-semibold text-primary underline">
+              Voir l&apos;historique
+            </Link>
+          </p>
+        )}
+        {state.status === "error" && (
+          <LoadState
+            status="error"
+            error="Les séances n'ont pas pu être lues sur cet appareil."
+            onRetry={onNewSession}
+          />
+        )}
+      </main>
+    </>
+  );
+}
+
+type ReadyWorkoutSessionProps = Pick<ReadyState, "workout" | "undo" | "rejected"> &
+  Omit<ReturnType<typeof useWorkoutSession>, "state" | "undo"> & {
+    /** Annule le dernier changement annulable. */
+    onUndo: () => void;
+    repository: WorkoutRepository;
+    preferences: Preferences;
+    workoutId: string | null;
+    onNewSession: () => void;
+  };
+
+/**
+ * La séance chargée. Montée une fois prête, elle le reste : ses hooks n'ont pas à gérer l'absence de
+ * séance (`repository` et l'horloge ne changent pas pendant la vie de l'écran).
+ */
+function ReadyWorkoutSession({
+  workout,
+  undo: undoState,
+  rejected,
+  saveError,
+  apply,
+  onUndo,
+  dismissUndo,
+  now,
+  repository,
+  preferences,
+  workoutId,
+  onNewSession,
+}: ReadyWorkoutSessionProps) {
   const [sheet, setSheet] = useState<SheetState | null>(null);
   /** Mode « série par série » plein écran (#68). */
   const [fullscreen, setFullscreen] = useState(false);
@@ -211,9 +289,9 @@ function WorkoutSession({
    * « Enregistrer comme routine », comme une séance libre.
    */
   const [origin, setOrigin] = useState<{ template: Workout; variantName: string } | null>(null);
-  const isSession = state.status === "ready" && !state.workout.template;
-  const needsTemplateName = isSession && !state.workout.name;
-  const originId = isSession ? state.workout.templateId : undefined;
+  const isTemplate = Boolean(workout.template);
+  const needsTemplateName = !isTemplate && !workout.name;
+  const originId = isTemplate ? undefined : workout.templateId;
   useEffect(() => {
     if (!needsTemplateName && originId === undefined) return;
     let cancelled = false;
@@ -237,10 +315,12 @@ function WorkoutSession({
   const [globalDefaults, setGlobalDefaults] = useState<ExerciseDefaults>(APP_DEFAULTS);
   const { message: announcement, announce } = useAnnouncer();
   const returnFocus = useRef<HTMLElement | null>(null);
-  const reorderOpen = reordering && state.status === "ready" && !state.workout.endedAt;
+  const ended = Boolean(workout.endedAt);
+  // Terminer la séance sort du mode : une séance terminée n'est plus déplaçable.
+  const reorderActive = reordering && !ended;
   // Échap quitte le mode, sauf pendant un glissement au clavier (où il l'annule) ou sous un dialogue.
   useEffect(() => {
-    if (!reorderOpen) return;
+    if (!reorderActive) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       if (document.querySelector('[role="dialog"], [data-focus^="move:"][aria-pressed="true"]')) {
@@ -252,12 +332,11 @@ function WorkoutSession({
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [reorderOpen, announce]);
+  }, [reorderActive, announce]);
 
   /** Repères (`data-focus`) où poser le focus après une suppression, du plus au moins précis. */
   const pendingFocus = useRef<string[] | null>(null);
   const undoFocus = useRef<string[]>([]);
-  const { preferences } = usePreferences();
   // Le son vient de l'alerte programmée au départ du repos (il sonne écran verrouillé) ; ici, seuls
   // l'annonce et la vibration, pour quand l'application est au premier plan.
   const timer = useRestTimer(
@@ -286,14 +365,12 @@ function WorkoutSession({
     };
   }, []);
 
-  const readyWorkout = state.status === "ready" ? state.workout : null;
-  const readyDate = readyWorkout?.date;
   // Une séance passée ou un modèle a son propre titre de page (RGAA 8.6) ; la séance du jour garde
   // celui du site.
-  const pageTitle = readyWorkout?.template
-    ? `${templatePageTitle(readyWorkout)} | Workout Manager`
-    : workoutId && readyDate
-      ? `Séance du ${formatLongDate(readyDate)} | Workout Manager`
+  const pageTitle = isTemplate
+    ? `${templatePageTitle(workout)} | Workout Manager`
+    : workoutId
+      ? `Séance du ${formatLongDate(workout.date)} | Workout Manager`
       : null;
   useEffect(() => {
     if (!pageTitle) return;
@@ -305,47 +382,9 @@ function WorkoutSession({
   }, [pageTitle]);
 
   // Titre d'une routine sans nom : le libellé de sa carte (WCAG 3.2.4), repris en indice au renommage.
-  // Pendant le chargement d'une routine neuve, le bouton qui l'a ouverte.
-  const defaultTitle = readyWorkout?.template
-    ? UNNAMED_TEMPLATE
-    : newTemplate && !readyWorkout
-      ? NEW_TEMPLATE_LABEL
-      : workoutId
-        ? "Séance passée"
-        : "Séance du jour";
-  const title = readyWorkout?.name || defaultTitle;
+  const defaultTitle = isTemplate ? UNNAMED_TEMPLATE : sessionLabel(workoutId);
+  const title = workout.name || defaultTitle;
 
-  if (state.status !== "ready") {
-    return (
-      <>
-        <PageHeader title={defaultTitle} current={workoutId ? null : undefined} />
-        <main id="contenu" className="mx-auto w-full max-w-md flex-1 px-4 pb-10">
-          {state.status === "loading" && <LoadState status="loading" error="" />}
-          {state.status === "not-found" && (
-            <p>
-              Cette séance n&apos;existe pas sur cet appareil.{" "}
-              <Link href="/historique" className="font-semibold text-primary underline">
-                Voir l&apos;historique
-              </Link>
-            </p>
-          )}
-          {state.status === "error" && (
-            <LoadState
-              status="error"
-              error="Les séances n'ont pas pu être lues sur cet appareil."
-              onRetry={onNewSession}
-            />
-          )}
-        </main>
-      </>
-    );
-  }
-
-  const { workout, undo: undoState, rejected } = state;
-  const ended = Boolean(workout.endedAt);
-  // Terminer la séance sort du mode : une séance terminée n'est plus déplaçable.
-  const reorderActive = reordering && !ended;
-  const isTemplate = Boolean(workout.template);
   const doneSets = countItemsSets(workout.items, true);
   const exerciseIds = workout.items.filter((item) => item.type === "exercise").map((i) => i.id);
 
@@ -593,7 +632,7 @@ function WorkoutSession({
   function undoLast() {
     stopTimerIfRemoved(undoState?.snapshot ?? workout);
     const restored = undoFocus.current;
-    undo();
+    onUndo();
     moveFocusTo(restored);
   }
 
