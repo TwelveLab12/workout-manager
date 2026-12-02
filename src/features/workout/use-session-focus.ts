@@ -69,3 +69,5 @@ export function useSessionFocus({ sheetOpen }: { sheetOpen: boolean }) {
     getReturnFocus,
   };
 }
+
+export type SessionFocus = ReturnType<typeof useSessionFocus>;
