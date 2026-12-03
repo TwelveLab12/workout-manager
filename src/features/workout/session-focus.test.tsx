@@ -23,7 +23,7 @@ async function renderSession() {
       { name: "Tirage", sets: 1 },
       { name: "Curl", sets: 1 },
     ],
-    { restSec: 120 },
+    { restAfterFirstSec: 120 },
   );
   render(<WorkoutScreen workoutId={null} repository={repository} />);
   await screen.findByRole("heading", { name: "Squat" });

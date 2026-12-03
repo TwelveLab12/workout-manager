@@ -86,13 +86,13 @@ describe("séance terminée", () => {
 });
 
 describe("séance vide", () => {
-  const start = () => screen.getByText(/Ajoute ton premier exercice/);
-  const link = () => screen.queryByRole("link", { name: "Partir d'une routine" });
+  const emptyMessage = () => screen.getByText(/Ajoute ton premier exercice/);
+  const templatesLink = () => screen.queryByRole("link", { name: "Partir d'une routine" });
 
   it("propose de partir d'une routine", async () => {
     await renderSession([]);
-    expect(start()).toHaveTextContent(/pour commencer la séance\.$/);
-    expect(link()).toHaveAttribute("href", "/routines");
+    expect(emptyMessage()).toHaveTextContent(/pour commencer la séance\.$/);
+    expect(templatesLink()).toHaveAttribute("href", "/routines");
     expect(within(screen.getByRole("main")).queryByRole("list")).not.toBeInTheDocument();
   });
 
@@ -104,8 +104,8 @@ describe("séance vide", () => {
 
   it("une routine ne part pas d'une autre routine", async () => {
     await renderSession([], { template: true });
-    expect(start()).toHaveTextContent(/pour commencer la routine\.$/);
-    expect(link()).not.toBeInTheDocument();
+    expect(emptyMessage()).toHaveTextContent(/pour commencer la routine\.$/);
+    expect(templatesLink()).not.toBeInTheDocument();
   });
 });
 
@@ -117,39 +117,39 @@ it("le menu d'une routine ne propose pas de l'enregistrer comme routine", async 
 });
 
 describe("consigne sous la liste", () => {
-  const swipe = () => screen.queryByText(/^Glisse une série vers la gauche/);
-  const reorder = () => screen.queryByText(/^Glisse la poignée/);
+  const swipeHint = () => screen.queryByText(/^Glisse une série vers la gauche/);
+  const reorderHint = () => screen.queryByText(/^Glisse la poignée/);
 
   it("change pendant la réorganisation", async () => {
     const { user } = await renderSession();
-    expect(swipe()).toBeInTheDocument();
-    expect(reorder()).not.toBeInTheDocument();
+    expect(swipeHint()).toBeInTheDocument();
+    expect(reorderHint()).not.toBeInTheDocument();
     await openMenu(user);
     await user.click(await screen.findByRole("button", { name: "Réorganiser" }));
-    expect(reorder()).toBeInTheDocument();
-    expect(swipe()).not.toBeInTheDocument();
+    expect(reorderHint()).toBeInTheDocument();
+    expect(swipeHint()).not.toBeInTheDocument();
   });
 
   it("disparaît d'une séance terminée", async () => {
     const { user } = await renderSession();
     await user.click(button("Terminer"));
-    expect(swipe()).not.toBeInTheDocument();
+    expect(swipeHint()).not.toBeInTheDocument();
   });
 });
 
 describe("plein écran", () => {
-  const OPEN = "Mode série par série";
+  const FULLSCREEN = "Mode série par série";
 
   it("n'est pas proposé dans une routine", async () => {
     await renderSession(ALL, { template: true });
     expect(button("+ Repos")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: OPEN })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: FULLSCREEN })).not.toBeInTheDocument();
   });
 
   it("toutes les séries validées, le quitter annonce la dernière", async () => {
     const { user } = await renderSession(["Squat"]);
     await user.click(button("Valider la série 1 de Squat"));
-    await openDialog(user, OPEN);
+    await openDialog(user, FULLSCREEN);
     await user.keyboard("{Escape}");
     await waitFor(() =>
       expect(screen.getByText("Série 1 de Squat, dernière série")).toBeInTheDocument(),

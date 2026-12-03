@@ -5,18 +5,18 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const key = (element: HTMLElement | null) => element?.dataset["focus"];
+const focusKey = (element: HTMLElement | null) => element?.dataset["focus"];
 
 describe("findFocusTarget", () => {
   it("prend le premier repère présent dans la page", () => {
     document.body.innerHTML = `<button data-focus="b"></button><button data-focus="c"></button>`;
-    expect(key(findFocusTarget(["a", "b", "c"]))).toBe("b");
-    expect(key(findFocusTarget(["c", "b"]))).toBe("c");
+    expect(focusKey(findFocusTarget(["a", "b", "c"]))).toBe("b");
+    expect(focusKey(findFocusTarget(["c", "b"]))).toBe("c");
   });
 
   it("saute un bouton désactivé : il ne peut pas recevoir le focus", () => {
     document.body.innerHTML = `<button data-focus="a" disabled></button><section data-focus="b" tabindex="-1"></section>`;
-    expect(key(findFocusTarget(["a", "b"]))).toBe("b");
+    expect(focusKey(findFocusTarget(["a", "b"]))).toBe("b");
   });
 
   it("ne trouve rien quand aucun repère n'est utilisable", () => {

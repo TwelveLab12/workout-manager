@@ -21,13 +21,13 @@ async function renderSession() {
   return userEvent.setup();
 }
 
-const done = () => screen.queryByRole("button", { name: "Terminer la réorganisation" });
+const doneButton = () => screen.queryByRole("button", { name: "Terminer la réorganisation" });
 
 async function enterReorder() {
   const user = await renderSession();
   const menu = await openMenu(user);
   await user.click(within(menu).getByRole("button", { name: "Réorganiser" }));
-  await waitFor(() => expect(done()).toHaveFocus());
+  await waitFor(() => expect(doneButton()).toHaveFocus());
   return user;
 }
 
@@ -35,7 +35,7 @@ describe("mode Réorganiser", () => {
   it("annonce l'entrée, puis la sortie par le bouton", async () => {
     const user = await enterReorder();
     await waitFor(() => expect(announcements()).toEqual(["Réorganisation : mode activé"]));
-    await user.click(done()!);
+    await user.click(doneButton()!);
     await waitFor(() => expect(announcements()).toEqual(["Réorganisation terminée"]));
   });
 
@@ -47,7 +47,7 @@ describe("mode Réorganiser", () => {
 
     cleanup();
     const after = await enterReorder();
-    await after.click(done()!);
+    await after.click(doneButton()!);
     await waitFor(() => expect(announcements()).toEqual(["Réorganisation terminée"]));
     const add = button("+ Exercice");
     await waitFor(() => expect(button("Menu de l'application")).toHaveFocus());
@@ -63,10 +63,10 @@ describe("mode Réorganiser", () => {
     dialog.setAttribute("role", "dialog");
     document.body.append(dialog);
     await user.keyboard("{Escape}");
-    expect(done()).toBeInTheDocument();
+    expect(doneButton()).toBeInTheDocument();
     dialog.remove();
     await user.keyboard("{Escape}");
-    expect(done()).not.toBeInTheDocument();
+    expect(doneButton()).not.toBeInTheDocument();
   });
 
   it("laisse le mode ouvert quand un autre composant a déjà traité Échap", async () => {
@@ -75,6 +75,6 @@ describe("mode Réorganiser", () => {
     document.addEventListener("keydown", handle, true);
     await user.keyboard("{Escape}");
     document.removeEventListener("keydown", handle, true);
-    expect(done()).toBeInTheDocument();
+    expect(doneButton()).toBeInTheDocument();
   });
 });

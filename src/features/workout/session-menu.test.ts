@@ -23,16 +23,16 @@ describe("canReorder", () => {
 });
 
 describe("sessionMenu", () => {
-  const menu = (change: Partial<Parameters<typeof sessionMenu>[0]> = {}) =>
-    sessionMenu({
-      items: [exercise("a", 2)],
-      isTemplate: false,
-      ended: false,
-      reordering: false,
-      hasOrigin: false,
-      ...change,
-    });
-  const labels = (change?: Parameters<typeof menu>[0]) => menu(change).map((a) => a.label);
+  type MenuState = Parameters<typeof sessionMenu>[0];
+  const FREE_SESSION: MenuState = {
+    items: [exercise("a", 2)],
+    isTemplate: false,
+    ended: false,
+    reordering: false,
+    hasOrigin: false,
+  };
+  const menu = (change: Partial<MenuState> = {}) => sessionMenu({ ...FREE_SESSION, ...change });
+  const labels = (change?: Partial<MenuState>) => menu(change).map((a) => a.label);
 
   it("séance libre : réorganiser, puis enregistrer comme routine", () => {
     expect(labels()).toEqual(["Réorganiser", "Enregistrer comme routine"]);

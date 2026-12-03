@@ -27,7 +27,7 @@ async function renderSession({ sets = 2, set, restSec, changes }: Options = {}) 
       { name: "Squat", sets, set, restSec },
       { name: "Tirage", sets: 1 },
     ],
-    { restSec: 120 },
+    { restAfterFirstSec: 120 },
   );
   await repository.save({ ...seeded, ...changes });
   render(<WorkoutScreen workoutId={seeded.id} repository={repository} />);
@@ -35,7 +35,7 @@ async function renderSession({ sets = 2, set, restSec, changes }: Options = {}) 
   return userEvent.setup();
 }
 
-const chain = (dialog: HTMLElement) =>
+const chainCheckbox = (dialog: HTMLElement) =>
   within(dialog).queryByRole("checkbox", { name: /Enchaîner sans pause/ });
 /** Le message du bandeau « Annuler ». */
 const expectUndo = (message: string) =>
@@ -60,23 +60,24 @@ describe("ajouter une série", () => {
 
   it("ne propose d'enchaîner que s'il y a une série avant", async () => {
     const user = await renderSession({ sets: 1 });
-    expect(chain(await openDialog(user, /Série\s*: ajouter/))).toBeInTheDocument();
+    expect(chainCheckbox(await openDialog(user, /Série\s*: ajouter/))).toBeInTheDocument();
     await closeDialog(user);
     await user.click(button("Supprimer la série 1 de Squat"));
-    expect(chain(await openDialog(user, /Série\s*: ajouter/))).not.toBeInTheDocument();
+    expect(chainCheckbox(await openDialog(user, /Série\s*: ajouter/))).not.toBeInTheDocument();
   });
 });
 
 describe("pause après une série", () => {
   const PAUSE = "Pause après la série 1 de Squat";
   const RESET = "Reprendre la pause de l'exercice";
-  const pressed = (dialog: HTMLElement) => within(dialog).getByRole("button", { pressed: true });
+  const selectedDuration = (dialog: HTMLElement) =>
+    within(dialog).getByRole("button", { pressed: true });
 
   it("part de la pause de l'exercice, et son changement s'annule", async () => {
     const user = await renderSession({ restSec: 180 });
     const dialog = await openDialog(user, PAUSE);
     expect(within(dialog).getByRole("heading")).toHaveTextContent("Pause après la série 1");
-    expect(pressed(dialog)).toHaveAccessibleName("3:00");
+    expect(selectedDuration(dialog)).toHaveAccessibleName("3:00");
     expect(within(dialog).queryByRole("button", { name: RESET })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
     await expectUndo("Pause modifiée");
@@ -85,7 +86,7 @@ describe("pause après une série", () => {
   it("part de sa propre pause, et peut reprendre celle de l'exercice", async () => {
     const user = await renderSession({ restSec: 180, set: { restSec: 60 } });
     const dialog = await openDialog(user, PAUSE);
-    expect(pressed(dialog)).toHaveAccessibleName("1:00");
+    expect(selectedDuration(dialog)).toHaveAccessibleName("1:00");
     await user.click(within(dialog).getByRole("button", { name: RESET }));
     await waitFor(async () => expect((await storedSets())[0]?.restSec).toBeUndefined());
     expect((await storedSets())[1]?.restSec).toBe(60);
@@ -107,7 +108,7 @@ describe("modifier une série", () => {
   it("ne plus l'enchaîner lui rend la pause de l'exercice", async () => {
     const user = await renderSession({ restSec: 90, set: { restSec: 0 } });
     const dialog = await openDialog(user, "Modifier la série 1 de Squat");
-    await user.click(chain(dialog)!);
+    await user.click(chainCheckbox(dialog)!);
     await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
     expect(
       await screen.findByRole("group", { name: "Repos après la série 1" }),
@@ -117,7 +118,9 @@ describe("modifier une série", () => {
 
   it("la dernière ne s'enchaîne à rien", async () => {
     const user = await renderSession();
-    expect(chain(await openDialog(user, "Modifier la série 2 de Squat"))).not.toBeInTheDocument();
+    expect(
+      chainCheckbox(await openDialog(user, "Modifier la série 2 de Squat")),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -163,22 +166,25 @@ describe("pause entre exercices", () => {
 
 describe("renommer", () => {
   it.each([
-    { kind: "une séance", changes: {}, edit: /Modifier/, hint: "Séance passée", done: "Séance" },
+    { kind: "une séance", changes: {}, edit: /Modifier/, hint: "Séance passée", subject: "Séance" },
     {
       kind: "une routine",
       changes: { template: true as const },
       edit: "Renommer la routine",
       hint: "Routine sans nom",
-      done: "Routine",
+      subject: "Routine",
     },
-  ])("$kind : le nom par défaut en indice, et s'annule", async ({ changes, edit, hint, done }) => {
-    const user = await renderSession({ changes });
-    const banner = screen.getByRole("banner");
-    await user.click(within(banner).getByRole("button", { name: edit }));
-    const name = await screen.findByLabelText(/Libellé|Nom de la routine/);
-    expect(name).toHaveAttribute("placeholder", hint);
-    await user.type(name, "Jambes");
-    await user.click(button("Enregistrer"));
-    await expectUndo(`${done} modifiée`);
-  });
+  ])(
+    "$kind : le nom par défaut en indice, et s'annule",
+    async ({ changes, edit, hint, subject }) => {
+      const user = await renderSession({ changes });
+      const banner = screen.getByRole("banner");
+      await user.click(within(banner).getByRole("button", { name: edit }));
+      const name = await screen.findByLabelText(/Libellé|Nom de la routine/);
+      expect(name).toHaveAttribute("placeholder", hint);
+      await user.type(name, "Jambes");
+      await user.click(button("Enregistrer"));
+      await expectUndo(`${subject} modifiée`);
+    },
+  );
 });

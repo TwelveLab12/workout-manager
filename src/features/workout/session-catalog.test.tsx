@@ -41,7 +41,7 @@ async function renderSession() {
 }
 
 const openAddExercise = (user: UserEvent) => openDialog(user, "+ Exercice");
-const library = (exercise: Omit<Parameters<typeof createLibraryExercise>[0], "id" | "now">) =>
+const saveToLibrary = (exercise: Omit<Parameters<typeof createLibraryExercise>[0], "id" | "now">) =>
   saveLibraryExercise(
     database,
     createLibraryExercise({
@@ -51,7 +51,7 @@ const library = (exercise: Omit<Parameters<typeof createLibraryExercise>[0], "id
     }),
   );
 /** L'exercice `name` tel qu'il est enregistré. */
-const stored = async (name: string) =>
+const storedExercise = async (name: string) =>
   (await repository.list())[0]?.items.find(
     (item): item is ExerciseItem => item.type === "exercise" && item.exercise.name === name,
   );
@@ -127,7 +127,7 @@ describe("matériel proposé", () => {
 
 describe("ajout d'un exercice", () => {
   it("s'annule", async () => {
-    await library({ name: "Dips" });
+    await saveToLibrary({ name: "Dips" });
     const user = await renderSession();
     await openAddExercise(user);
     await user.click(await screen.findByRole("button", { name: /^Dips/ }));
@@ -137,7 +137,7 @@ describe("ajout d'un exercice", () => {
   });
 
   it("avec d'autres réglages garde ceux de la bibliothèque pour la première série", async () => {
-    await library({ name: "Dips", defaults: { reps: 12, weight: 7.5 } });
+    await saveToLibrary({ name: "Dips", defaults: { reps: 12, weight: 7.5 } });
     const user = await renderSession();
     await openAddExercise(user);
     await user.click(
@@ -145,14 +145,14 @@ describe("ajout d'un exercice", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Ajouter à la séance" }));
     await waitFor(async () =>
-      expect((await stored("Dips"))?.sets).toMatchObject([{ reps: 12, weight: 7.5 }]),
+      expect((await storedExercise("Dips"))?.sets).toMatchObject([{ reps: 12, weight: 7.5 }]),
     );
   });
 });
 
 describe("ajout d'une variante", () => {
   async function addVariant() {
-    await library({
+    await saveToLibrary({
       name: "Fly",
       defaults: { weight: 6, doubled: true },
       variants: [{ id: "v1", name: "Haute" }],
@@ -169,7 +169,7 @@ describe("ajout d'une variante", () => {
     await addVariant();
     expect(await screen.findByText("Haute ajoutée à Fly")).toBeInTheDocument();
     await waitFor(async () =>
-      expect((await stored("Fly"))?.sets).toMatchObject([
+      expect((await storedExercise("Fly"))?.sets).toMatchObject([
         { label: "Haute", weight: 6, multiplier: 2 },
       ]),
     );

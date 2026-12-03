@@ -33,14 +33,14 @@ const banner = () => screen.queryByRole("region", { name: "Chrono de repos" });
 const bannerButton = (name: string) => within(banner()!).getByRole("button", { name });
 
 /** Squat (2 séries, 1:30 entre elles), pause de 2:00, Tirage (1 série). */
-async function renderSession({ squatRest = 90, between = 120 } = {}) {
+async function renderSession({ squatRest = 90, restAfterFirstSec = 120 } = {}) {
   await seedSession(
     repository,
     [
       { name: "Squat", sets: 2, restSec: squatRest },
       { name: "Tirage", sets: 1 },
     ],
-    { restSec: between },
+    { restAfterFirstSec },
   );
   render(<WorkoutScreen workoutId={null} repository={repository} />);
   await screen.findByRole("heading", { name: "Squat" });
@@ -217,7 +217,7 @@ describe("arrêts silencieux", () => {
   });
 
   it("annuler l'ajout de la pause en cours arrête le chrono", async () => {
-    const user = await renderSession({ between: 0 });
+    const user = await renderSession({ restAfterFirstSec: 0 });
     await user.click(button("+ Repos"));
     await user.click(await screen.findByRole("button", { name: "Ajouter la pause" }));
     await user.click(await screen.findByRole("button", { name: "Lancer la pause" }));

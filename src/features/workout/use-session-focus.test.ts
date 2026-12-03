@@ -11,7 +11,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const at = (key: string) => document.querySelector<HTMLElement>(`[data-focus="${key}"]`)!;
+const focusTarget = (key: string) => document.querySelector<HTMLElement>(`[data-focus="${key}"]`)!;
 const setup = (sheetOpen = false) =>
   renderHook((props: { sheetOpen: boolean }) => useSessionFocus(props), {
     initialProps: { sheetOpen },
@@ -24,61 +24,61 @@ describe("sans feuille ouverte", () => {
     result.current.moveFocusTo(["absent", "b"]);
     expect(document.body).toHaveFocus();
     await frame();
-    expect(at("b")).toHaveFocus();
+    expect(focusTarget("b")).toHaveFocus();
 
     result.current.moveFocusTo(["absent"]);
     await frame();
-    expect(at("add-exercise")).toHaveFocus();
+    expect(focusTarget("add-exercise")).toHaveFocus();
   });
 
   it("annuler une suppression ramène à ce qui avait été supprimé", async () => {
     const { result } = setup();
     result.current.moveFocusAfterRemoval({ next: ["a"], undo: ["absent", "b"] });
     await frame();
-    expect(at("a")).toHaveFocus();
+    expect(focusTarget("a")).toHaveFocus();
     result.current.moveFocusAfterUndo();
     await frame();
-    expect(at("b")).toHaveFocus();
+    expect(focusTarget("b")).toHaveFocus();
   });
 
   it("une fois le focus posé, la feuille suivante rend le focus au bouton qui l'ouvre", async () => {
     const { result } = setup();
     result.current.moveFocusTo(["b"]);
     await frame();
-    at("a").focus();
+    focusTarget("a").focus();
     result.current.rememberOpener();
-    expect(result.current.getReturnFocus()).toBe(at("a"));
+    expect(result.current.getReturnFocus()).toBe(focusTarget("a"));
   });
 });
 
 describe("avec une feuille ouverte", () => {
   it("laisse le focus dans la feuille, puis le donne à sa fermeture, une seule fois", async () => {
     const { result, rerender } = setup();
-    at("a").focus();
+    focusTarget("a").focus();
     result.current.rememberOpener();
     rerender({ sheetOpen: true });
 
     result.current.moveFocusTo(["b"]);
     await frame();
-    expect(at("a")).toHaveFocus();
-    expect(result.current.getReturnFocus()).toBe(at("b"));
-    expect(result.current.getReturnFocus()).toBe(at("a"));
+    expect(focusTarget("a")).toHaveFocus();
+    expect(result.current.getReturnFocus()).toBe(focusTarget("b"));
+    expect(result.current.getReturnFocus()).toBe(focusTarget("a"));
   });
 
   it("retient le premier bouton quand une feuille en ouvre une autre", () => {
     const { result, rerender } = setup();
-    at("a").focus();
+    focusTarget("a").focus();
     result.current.rememberOpener();
     rerender({ sheetOpen: true });
-    at("b").focus();
+    focusTarget("b").focus();
     result.current.rememberOpener();
-    expect(result.current.getReturnFocus()).toBe(at("a"));
+    expect(result.current.getReturnFocus()).toBe(focusTarget("a"));
   });
 });
 
 it("une feuille ouverte depuis le menu rend le focus au bouton du menu", () => {
   const { result } = setup();
-  at("a").focus();
+  focusTarget("a").focus();
   result.current.rememberMenu();
-  expect(result.current.getReturnFocus()).toBe(at("app-menu"));
+  expect(result.current.getReturnFocus()).toBe(focusTarget("app-menu"));
 });
