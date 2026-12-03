@@ -2,6 +2,7 @@ import type { ExerciseItem, WorkoutSet } from "@/domain/workout";
 import { Button } from "@/components/ui/button";
 import { isChainedToNext, restAfterSet } from "@/domain/set-rest";
 import { formatCablePositions } from "@/domain/cable";
+import { isDoubled } from "@/domain/edit-exercise";
 import { formatClock } from "@/lib/format";
 import { SetRestRow } from "./set-rest-row";
 import { ReadOnlySetRow, REPS_LABEL, SetRow, weightLabel } from "./set-row";
@@ -40,8 +41,7 @@ export function ExerciseCard({
 }: ExerciseCardProps) {
   const { name, equipment, description } = exercise.exercise;
   const { sets } = exercise;
-  // Le nombre d'éléments chargés se règle par exercice : toutes les séries le portent.
-  const doubled = sets.length > 0 && sets.every((set) => set.multiplier === 2);
+  const doubled = isDoubled(exercise);
   const unilateral = Boolean(exercise.exercise.unilateral);
   const unit = sets[0]?.unit ?? "kg";
   const setDetails = (set: WorkoutSet) =>
