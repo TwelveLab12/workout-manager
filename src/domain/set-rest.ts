@@ -3,6 +3,9 @@ import type { ExerciseItem, RestItem, WorkoutItem } from "./workout";
 /** Durées proposées pour la pause entre deux séries, en secondes. */
 export const SET_REST_PRESETS: readonly number[] = [30, 45, 60, 90, 120, 180];
 
+/** Durée proposée, en secondes, quand ni la série ni l'exercice n'ont de pause. */
+export const DEFAULT_SET_REST_SEC = 90;
+
 /**
  * Pause à prendre après la série `index` d'un exercice (ADR 0014) : celle de la série, sinon celle
  * de l'exercice, sinon aucune (0). Après la dernière série, c'est la pause entre exercices (ADR
@@ -32,4 +35,35 @@ export function restAfterExercise(
   const index = items.findIndex((item) => item.id === exerciseId);
   const next = index >= 0 ? items[index + 1] : undefined;
   return next?.type === "rest" ? next : undefined;
+}
+
+/** Une pause à lancer : l'identifiant de sa série ou de sa pause entre exercices, et sa durée. */
+export interface RestToStart {
+  id: string;
+  seconds: number;
+}
+
+/**
+ * La pause que lance la validation d'une série : la sienne (ADR 0014), ou, après la dernière série, la
+ * pause entre exercices qui suit (ADR 0028). Aucune si rien n'est réglé.
+ */
+export function restToStart(
+  items: readonly WorkoutItem[],
+  exercise: ExerciseItem,
+  setId: string,
+): RestToStart | undefined {
+  const index = exercise.sets.findIndex((set) => set.id === setId);
+  const seconds = restAfterSet(exercise, index);
+  if (seconds > 0) return { id: setId, seconds };
+  if (index !== exercise.sets.length - 1) return undefined;
+  const between = restAfterExercise(items, exercise.id);
+  return between && { id: between.id, seconds: between.durationSec };
+}
+
+/** La pause `id` (celle d'une série, ou une pause entre exercices) est encore dans la séance. */
+export function hasRest(items: readonly WorkoutItem[], id: string): boolean {
+  return items.some(
+    (item) =>
+      item.id === id || (item.type === "exercise" && item.sets.some((set) => set.id === id)),
+  );
 }

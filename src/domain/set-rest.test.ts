@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createExercise, createRest, createSet } from "./operations";
-import { isChainedToNext, restAfterExercise, restAfterSet } from "./set-rest";
+import { hasRest, isChainedToNext, restAfterExercise, restAfterSet, restToStart } from "./set-rest";
 
 const NOW = "2026-10-08T10:00:00.000Z";
 const exercise = (restSec: number | undefined, overrides: (number | undefined)[]) =>
@@ -54,5 +54,46 @@ describe("restAfterExercise", () => {
     expect(restAfterExercise(items, "c")).toBeUndefined();
     expect(restAfterExercise(items, "zzz")).toBeUndefined();
     expect(restAfterExercise([], "a")).toBeUndefined();
+  });
+});
+
+describe("restToStart", () => {
+  const squat = exercise(90, [undefined, 150, 0, undefined]);
+  const between = createRest({ id: "r", now: NOW, durationSec: 120 });
+  const next = createExercise({ id: "f", now: NOW, exercise: { name: "Tirage" } });
+
+  it("lance la pause de la série, sinon celle de l'exercice", () => {
+    expect(restToStart([squat, between, next], squat, "s0")).toEqual({ id: "s0", seconds: 90 });
+    expect(restToStart([squat, between, next], squat, "s1")).toEqual({ id: "s1", seconds: 150 });
+  });
+
+  it("lance la pause entre exercices après la dernière série, et elle seule", () => {
+    expect(restToStart([squat, between, next], squat, "s3")).toEqual({ id: "r", seconds: 120 });
+    // Enchaînée sans pause : la pause entre exercices ne la remplace pas.
+    expect(restToStart([squat, between, next], squat, "s2")).toBeUndefined();
+  });
+
+  it("ne lance rien sans pause réglée, ni après le dernier exercice", () => {
+    const plain = exercise(undefined, [undefined, undefined]);
+    expect(restToStart([plain, between, next], plain, "s0")).toBeUndefined();
+    expect(restToStart([plain], plain, "s1")).toBeUndefined();
+  });
+
+  it("ne lance rien pour une série inconnue", () => {
+    expect(restToStart([squat, between, next], squat, "zzz")).toBeUndefined();
+  });
+});
+
+describe("hasRest", () => {
+  const items = [exercise(90, [undefined]), createRest({ id: "r", now: NOW, durationSec: 60 })];
+
+  it("reconnaît la pause d'une série et une pause entre exercices", () => {
+    expect(hasRest(items, "s0")).toBe(true);
+    expect(hasRest(items, "r")).toBe(true);
+  });
+
+  it("ne reconnaît plus une pause retirée", () => {
+    expect(hasRest(items, "s9")).toBe(false);
+    expect(hasRest([], "r")).toBe(false);
   });
 });

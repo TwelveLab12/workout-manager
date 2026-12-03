@@ -14,7 +14,7 @@ interface SessionInfoFormProps {
   /** Jour actuel, `YYYY-MM-DD`. */
   date: string;
   /** Titre affiché quand le libellé est vide, repris en indice du champ. */
-  defaultName: string;
+  fallbackTitle: string;
   onSubmit: (value: { name: string; date: string }) => void;
   /** Titre de la feuille ; « Modifier la séance » par défaut. */
   title?: string;
@@ -31,7 +31,7 @@ interface SessionInfoFormProps {
 export function SessionInfoForm({
   name: initialName,
   date: initialDate,
-  defaultName,
+  fallbackTitle,
   onSubmit,
   title = "Modifier la séance",
   nameLabel = "Libellé",
@@ -72,7 +72,7 @@ export function SessionInfoForm({
             value={name}
             maxLength={60}
             autoComplete="off"
-            placeholder={defaultName}
+            placeholder={fallbackTitle}
             onChange={(event) => setName(event.target.value)}
             className="h-12 border-input text-base md:text-base"
           />

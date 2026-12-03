@@ -2,9 +2,11 @@ import type { ExerciseItem, WorkoutSet } from "@/domain/workout";
 import { Button } from "@/components/ui/button";
 import { isChainedToNext, restAfterSet } from "@/domain/set-rest";
 import { formatCablePositions } from "@/domain/cable";
+import { isDoubled } from "@/domain/edit-exercise";
 import { formatClock } from "@/lib/format";
 import { SetRestRow } from "./set-rest-row";
 import { ReadOnlySetRow, REPS_LABEL, SetRow, weightLabel } from "./set-row";
+import type { RestTimerControls } from "./use-session-timer";
 
 interface ExerciseCardProps {
   exercise: ExerciseItem;
@@ -20,16 +22,8 @@ interface ExerciseCardProps {
   readOnly?: boolean;
   /** Modèle de séance : ni validation ni chrono, les pauses s'affichent en texte. */
   template?: boolean;
-  /** Chrono des pauses entre séries : une seule pause tourne à la fois, dans toute la séance. */
-  rest: {
-    runningId: string | null;
-    remaining: number;
-    paused: boolean;
-    onStart: (setId: string, seconds: number) => void;
-    onPause: () => void;
-    onResume: () => void;
-    onReset: () => void;
-  };
+  /** Chrono des pauses entre séries de cet exercice : il se remet à zéro, il ne s'arrête pas d'ici. */
+  rest: Omit<RestTimerControls, "onStop">;
 }
 
 export function ExerciseCard({
@@ -47,8 +41,7 @@ export function ExerciseCard({
 }: ExerciseCardProps) {
   const { name, equipment, description } = exercise.exercise;
   const { sets } = exercise;
-  // Le nombre d'éléments chargés se règle par exercice : toutes les séries le portent.
-  const doubled = sets.length > 0 && sets.every((set) => set.multiplier === 2);
+  const doubled = isDoubled(exercise);
   const unilateral = Boolean(exercise.exercise.unilateral);
   const unit = sets[0]?.unit ?? "kg";
   const setDetails = (set: WorkoutSet) =>

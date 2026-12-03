@@ -1,10 +1,7 @@
+import { isDoubled } from "@/domain/edit-exercise";
 import type { DefaultsOverride, ExerciseVariant, LibraryExercise } from "@/domain/exercise-library";
+import { normalize } from "@/domain/exercise-name";
 import type { ExerciseRef, Workout } from "@/domain/workout";
-
-/** Minuscules, sans accents ni espaces autour : « Soulevé » et « souleve » se valent. */
-export function normalize(text: string): string {
-  return text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
-}
 
 /** Un exercice du catalogue, avec ce qu'on en déduit de sa dernière séance. */
 export interface CatalogEntry extends ExerciseRef {
@@ -49,8 +46,7 @@ export function buildCatalog(workouts: readonly Workout[]): CatalogEntry[] {
       const key = normalize(item.exercise.name);
       if (!key || seen.has(key)) continue;
       seen.add(key);
-      const doubled = item.sets.length > 0 && item.sets.every((set) => set.multiplier === 2);
-      catalog.push(doubled ? { ...item.exercise, doubled } : item.exercise);
+      catalog.push(isDoubled(item) ? { ...item.exercise, doubled: true } : item.exercise);
     }
   }
   return catalog;

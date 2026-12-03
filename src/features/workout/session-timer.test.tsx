@@ -1,0 +1,281 @@
+import "fake-indexeddb/auto";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_PREFERENCES, type Preferences } from "@/domain/preferences";
+import { savePreferences } from "@/lib/preferences/preferences-store";
+import { database, repository, setupSessionDatabase } from "@/test/session-database";
+import { seedSession } from "@/test/session-fixture";
+import { announcements, button, openDialog, settle } from "@/test/session-screen";
+import { WorkoutScreen } from "./workout-screen";
+
+const alarm = vi.hoisted(() => ({ scheduleAlarm: vi.fn(), cancelAlarm: vi.fn() }));
+vi.mock("@/lib/audio/rest-alarm", () => alarm);
+
+vi.mock("@/lib/repositories/get-workout-repository", () => import("@/test/session-database"));
+
+const vibrate = vi.fn();
+
+setupSessionDatabase();
+beforeEach(() => {
+  Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
+});
+afterEach(() => {
+  // L'écran est démonté avant que ces API disparaissent : il les utilise encore.
+  cleanup();
+  Reflect.deleteProperty(navigator, "vibrate");
+  Reflect.deleteProperty(navigator, "wakeLock");
+  vi.clearAllMocks();
+});
+
+const SQUAT_REST = "Chrono du repos après la série 1";
+const banner = () => screen.queryByRole("region", { name: "Chrono de repos" });
+const bannerButton = (name: string) => within(banner()!).getByRole("button", { name });
+
+/** Squat (2 séries, 1:30 entre elles), pause de 2:00, Tirage (1 série). */
+async function renderSession({ squatRest = 90, restAfterFirstSec = 120 } = {}) {
+  await seedSession(
+    repository,
+    [
+      { name: "Squat", sets: 2, restSec: squatRest },
+      { name: "Tirage", sets: 1 },
+    ],
+    { restAfterFirstSec },
+  );
+  render(<WorkoutScreen workoutId={null} repository={repository} />);
+  await screen.findByRole("heading", { name: "Squat" });
+  return userEvent.setup();
+}
+
+const expectAnnounced = (text: string) =>
+  waitFor(() => expect(announcements()).toContain(text), { timeout: 2000 });
+
+async function expectSilent(action: () => Promise<void>) {
+  await settle();
+  const before = announcements();
+  await action();
+  await settle();
+  expect(announcements()).toEqual(before);
+}
+
+describe("bandeau du chrono", () => {
+  it("annonce la pause, la reprise et l'arrêt", async () => {
+    const user = await renderSession();
+    await user.click(button("Lancer la pause"));
+    await user.click(bannerButton("Pause du chrono"));
+    await expectAnnounced("Repos en pause");
+    await user.click(bannerButton("Pause du chrono"));
+    await expectAnnounced("Repos repris");
+    await user.click(bannerButton("Arrêter le chrono"));
+    await expectAnnounced("Repos arrêté");
+    expect(banner()).not.toBeInTheDocument();
+  });
+
+  it("à l'arrêt, rend le focus à la pause entre exercices", async () => {
+    const user = await renderSession();
+    await user.click(button("Lancer la pause"));
+    await user.click(bannerButton("Arrêter le chrono"));
+    await waitFor(() => expect(button("Modifier la durée de la pause, 2:00")).toHaveFocus());
+  });
+
+  it("à l'arrêt, rend le focus au repos de la série", async () => {
+    const user = await renderSession();
+    await user.click(button(SQUAT_REST));
+    await user.click(bannerButton("Arrêter le chrono"));
+    await waitFor(() => expect(button(SQUAT_REST)).toHaveFocus());
+  });
+});
+
+describe("carte d'exercice", () => {
+  it("annonce le lancement, la pause, la reprise et la remise à zéro", async () => {
+    const user = await renderSession();
+    await user.click(button(SQUAT_REST));
+    await expectAnnounced("Pause de 1:30 lancée");
+    await user.click(button(SQUAT_REST));
+    await expectAnnounced("Repos en pause");
+    await user.click(button(SQUAT_REST));
+    await expectAnnounced("Repos repris");
+    await user.click(button("Réinitialiser le repos après la série 1"));
+    await expectAnnounced("Repos réinitialisé");
+    expect(banner()).not.toBeInTheDocument();
+  });
+});
+
+describe("plein écran", () => {
+  async function openFullscreen() {
+    const user = await renderSession();
+    return { user, dialog: await openDialog(user, "Mode série par série") };
+  }
+
+  it("annonce et applique le lancement, la pause, la reprise et la remise à zéro", async () => {
+    const { user, dialog } = await openFullscreen();
+    const toggle = within(dialog).getByRole("button", { name: SQUAT_REST });
+    await user.click(toggle);
+    await expectAnnounced("Pause de 1:30 lancée");
+    await user.click(toggle);
+    await expectAnnounced("Repos en pause");
+    expect(bannerButton("Pause du chrono")).toHaveAttribute("aria-pressed", "true");
+    await user.click(toggle);
+    await expectAnnounced("Repos repris");
+    expect(bannerButton("Pause du chrono")).toHaveAttribute("aria-pressed", "false");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Réinitialiser le repos après la série 1" }),
+    );
+    await expectAnnounced("Repos réinitialisé");
+    expect(banner()).not.toBeInTheDocument();
+  });
+
+  it("à l'arrêt, l'annonce et garde le focus dans le dialogue", async () => {
+    const { user, dialog } = await openFullscreen();
+    const toggle = within(dialog).getByRole("button", { name: SQUAT_REST });
+    await user.click(toggle);
+    // L'écran, derrière le dialogue, ne doit pas prendre le focus, même un instant.
+    let escaped = 0;
+    const record = (event: FocusEvent) => {
+      if (!dialog.contains(event.target as Node)) escaped += 1;
+    };
+    document.addEventListener("focusin", record);
+    await user.click(bannerButton("Arrêter le chrono"));
+    await expectAnnounced("Repos arrêté");
+    await settle();
+    document.removeEventListener("focusin", record);
+    expect(toggle).toHaveFocus();
+    expect(escaped).toBe(0);
+  });
+});
+
+describe("pause entre exercices", () => {
+  it("se lance et s'arrête sans annonce", async () => {
+    const user = await renderSession();
+    await expectSilent(() => user.click(button("Lancer la pause")));
+    expect(banner()).toBeInTheDocument();
+    await expectSilent(() => user.click(button("Stop la pause")));
+    expect(banner()).not.toBeInTheDocument();
+  });
+});
+
+describe("pause lancée en validant une série", () => {
+  it("ne se lance pas quand on change seulement les répétitions", async () => {
+    const user = await renderSession();
+    const reps = screen.getByRole("textbox", { name: "Reps, série 1 de Squat" });
+    await user.clear(reps);
+    await user.type(reps, "8");
+    await user.tab();
+    await settle();
+    expect(banner()).not.toBeInTheDocument();
+  });
+
+  it("n'annonce rien quand un chrono tourne déjà", async () => {
+    const user = await renderSession();
+    await user.click(button("Lancer la pause"));
+    await expectSilent(() => user.click(button("Valider la série 1 de Squat")));
+    expect(button("Stop la pause")).toBeInTheDocument();
+  });
+
+  it("s'arrête sans annonce quand on dévalide la série", async () => {
+    const user = await renderSession();
+    await user.click(button("Valider la série 1 de Squat"));
+    await expectAnnounced("Pause de 1:30 lancée");
+    await expectSilent(() => user.click(button("Valider la série 1 de Squat")));
+    expect(banner()).not.toBeInTheDocument();
+  });
+
+  it("continue quand on dévalide une autre série", async () => {
+    const user = await renderSession();
+    await user.click(button("Valider la série 1 de Squat"));
+    await user.click(button("Valider la série 2 de Squat"));
+    await expectSilent(() => user.click(button("Valider la série 2 de Squat")));
+    expect(banner()).toBeInTheDocument();
+  });
+});
+
+describe("arrêts silencieux", () => {
+  it("terminer la séance arrête le chrono et sa sonnerie", async () => {
+    const user = await renderSession();
+    await user.click(button("Lancer la pause"));
+    await expectSilent(() => user.click(button("Terminer")));
+    expect(banner()).not.toBeInTheDocument();
+    expect(alarm.cancelAlarm).toHaveBeenCalled();
+  });
+
+  it("supprimer la pause en cours arrête le chrono", async () => {
+    const user = await renderSession();
+    await user.click(button("Lancer la pause"));
+    await expectSilent(() => user.click(button("Supprimer la pause")));
+    expect(banner()).not.toBeInTheDocument();
+  });
+
+  it("supprimer l'exercice en cours de repos arrête le chrono", async () => {
+    const user = await renderSession();
+    await user.click(button(SQUAT_REST));
+    await expectAnnounced("Pause de 1:30 lancée");
+    await expectSilent(async () => {
+      await user.click(button("Modifier l'exercice Squat"));
+      await user.click(await screen.findByRole("button", { name: "Supprimer l'exercice" }));
+      await waitFor(() => expect(banner()).not.toBeInTheDocument());
+    });
+  });
+
+  it("annuler l'ajout de la pause en cours arrête le chrono", async () => {
+    const user = await renderSession({ restAfterFirstSec: 0 });
+    await user.click(button("+ Repos"));
+    await user.click(await screen.findByRole("button", { name: "Ajouter la pause" }));
+    await user.click(await screen.findByRole("button", { name: "Lancer la pause" }));
+    expect(banner()).toBeInTheDocument();
+    await expectSilent(() => user.click(button("Annuler")));
+    expect(banner()).not.toBeInTheDocument();
+  });
+
+  it("supprimer puis rendre un autre exercice laisse le chrono tourner", async () => {
+    const user = await renderSession();
+    await user.click(button(SQUAT_REST));
+    await user.click(button("Modifier l'exercice Tirage"));
+    await user.click(await screen.findByRole("button", { name: "Supprimer l'exercice" }));
+    await user.click(await screen.findByRole("button", { name: "Annuler" }));
+    expect(await screen.findByRole("heading", { name: "Tirage" })).toBeInTheDocument();
+    expect(banner()).toBeInTheDocument();
+  });
+});
+
+describe("fin du repos", () => {
+  it("annonce et vibre, sans annuler la sonnerie", async () => {
+    const user = await renderSession({ squatRest: 1 });
+    await user.click(button(SQUAT_REST));
+    await expectAnnounced("Repos terminé");
+    expect(vibrate).toHaveBeenCalledExactlyOnceWith([200, 100, 200]);
+    expect(alarm.scheduleAlarm).toHaveBeenCalledExactlyOnceWith(1, "classic");
+    expect(alarm.cancelAlarm).not.toHaveBeenCalled();
+  });
+});
+
+describe("écran allumé pendant le repos", () => {
+  async function renderWith(preferences: Partial<Preferences>) {
+    const release = vi.fn(() => Promise.resolve());
+    const request = vi.fn(() => Promise.resolve({ release }));
+    Object.defineProperty(navigator, "wakeLock", { value: { request }, configurable: true });
+    await savePreferences(database, { ...DEFAULT_PREFERENCES, ...preferences });
+    const user = await renderSession();
+    await settle();
+    return { user, request, release };
+  }
+
+  it("garde l'écran allumé tant que le chrono tourne, pas en pause ni après l'arrêt", async () => {
+    const { user, request, release } = await renderWith({ keepScreenAwake: true });
+    expect(request).not.toHaveBeenCalled();
+    await user.click(button("Lancer la pause"));
+    expect(request).toHaveBeenCalledExactlyOnceWith("screen");
+    await user.click(bannerButton("Pause du chrono"));
+    expect(release).toHaveBeenCalledTimes(1);
+    await user.click(bannerButton("Pause du chrono"));
+    expect(request).toHaveBeenCalledTimes(2);
+    await user.click(bannerButton("Arrêter le chrono"));
+    expect(release).toHaveBeenCalledTimes(2);
+  });
+
+  it("ne demande rien quand le réglage est éteint", async () => {
+    const { user, request } = await renderWith({ keepScreenAwake: false });
+    await user.click(button("Lancer la pause"));
+    await settle();
+    expect(request).not.toHaveBeenCalled();
+  });
+});
