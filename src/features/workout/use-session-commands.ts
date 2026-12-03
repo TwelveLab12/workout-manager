@@ -13,24 +13,22 @@ import {
   updateSet,
 } from "@/domain/operations";
 import { hasRest, restToStart } from "@/domain/set-rest";
-import type { ExerciseItem, IsoDateTime, Workout, WorkoutSet } from "@/domain/workout";
+import type { ExerciseItem, Workout, WorkoutSet } from "@/domain/workout";
 import {
   focusKeysAfterExerciseRemoved,
   focusKeysAfterRestRemoved,
   focusKeysAfterSetRemoved,
 } from "./focus-targets";
+import type { EditableSession } from "./sheets/sheet-state";
 import type { SessionFocus } from "./use-session-focus";
 import type { SessionTimer } from "./use-session-timer";
-import type { Change, UndoState } from "./use-workout-session";
+import type { UndoState } from "./use-workout-session";
 
 interface SessionCommandsOptions {
-  session: {
-    workout: Workout;
+  session: EditableSession & {
     undo: UndoState | null;
-    apply: (change: Change, undoMessage?: string) => void;
     /** Annule le dernier changement annulable. */
     onUndo: () => void;
-    now: () => IsoDateTime;
   };
   focus: SessionFocus;
   timer: SessionTimer;

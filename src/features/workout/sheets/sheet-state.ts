@@ -36,7 +36,7 @@ export type ExerciseSheetState =
       firstSet?: Partial<WorkoutSet>;
     };
 
-/** La séance telle que la voit une feuille : ses données, et de quoi les changer. */
+/** La séance et de quoi la changer : ce que reçoivent les feuilles et les commandes. */
 export interface EditableSession {
   workout: Workout;
   apply: (change: Change, undoMessage?: string) => void;

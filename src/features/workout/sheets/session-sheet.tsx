@@ -72,18 +72,19 @@ export function SessionSheet({
         />
       );
     case "rest": {
-      const rest = sheet.restId ? workout.items.find((item) => item.id === sheet.restId) : null;
-      if (sheet.restId && rest?.type !== "rest") return null;
+      const rests = workout.items.filter((item) => item.type === "rest");
+      const rest = rests.find((item) => item.id === sheet.restId);
+      if (sheet.restId && !rest) return null;
       return (
         <RestForm
           mode={
-            rest?.type === "rest"
+            rest
               ? { kind: "edit", durationSec: rest.durationSec }
               : { kind: "add", slots: restSlots(workout.items) }
           }
           onAddExercise={onAddExercise}
           onSubmit={({ durationSec, afterId }) => {
-            if (rest?.type === "rest") {
+            if (rest) {
               apply((w) => updateRestDuration(w, rest.id, durationSec, now()), "Pause modifiée");
             } else if (afterId) {
               const at = now();
