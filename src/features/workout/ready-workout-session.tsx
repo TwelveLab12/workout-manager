@@ -91,7 +91,7 @@ export function ReadyWorkoutSession({
 
   const isEmpty = workout.items.length === 0;
   const doneSets = countItemsSets(workout.items, true);
-  const exerciseIds = workout.items.filter((item) => item.type === "exercise").map((i) => i.id);
+  const exerciseCount = workout.items.filter((item) => item.type === "exercise").length;
 
   function openSheet(next: SheetState) {
     focus.rememberOpener();
@@ -158,9 +158,7 @@ export function ReadyWorkoutSession({
         doneSets={doneSets}
         onFinish={ended || isTemplate ? undefined : commands.finish}
         template={
-          isTemplate
-            ? { exercises: exerciseIds.length, sets: countItemsSets(workout.items) }
-            : undefined
+          isTemplate ? { exercises: exerciseCount, sets: countItemsSets(workout.items) } : undefined
         }
         reordering={reorder.active}
         onEdit={() => openSheet({ kind: "edit-session" })}

@@ -43,11 +43,7 @@ export function SessionItems({
               exercise={item}
               readOnly={readOnly}
               onChangeSet={(setId, patch) => onChangeSet(item, setId, patch)}
-              rest={{
-                ...timer.controls,
-                // Le chrono est unique : une autre carte n'affiche pas son temps.
-                runningId: item.sets.some((set) => set.id === runningId) ? runningId : null,
-              }}
+              rest={timer.controls}
               onSetVariant={(setId) => onOpen({ kind: "set-variant", exerciseId: item.id, setId })}
               onSetRest={(setId) => onOpen({ kind: "set-rest", exerciseId: item.id, setId })}
               onDuplicateSet={(setId) => onDuplicateSet(item.id, setId)}

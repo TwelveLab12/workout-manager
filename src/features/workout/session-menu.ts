@@ -11,7 +11,7 @@ export function canReorder(items: readonly WorkoutItem[]): boolean {
 export type SessionCommand = "reorder" | "update-template" | "save-variant" | "save-template";
 
 /** Une action du menu, que l'écran relie à sa commande. */
-export type SessionMenuItem = Omit<MenuAction, "onSelect"> & { command: SessionCommand };
+type SessionMenuItem = Omit<MenuAction, "onSelect"> & { command: SessionCommand };
 
 interface SessionMenuState {
   items: readonly WorkoutItem[];

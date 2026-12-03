@@ -21,8 +21,9 @@ export interface VariantToAdd {
   defaults: ExerciseDefaults;
   /** Connu par l'historique ; absent = réglage par défaut. */
   doubled: boolean | undefined;
-  /** Identifiants à poser, s'il faut créer la série ou l'exercice. */
+  /** Identifiant de la série ajoutée. */
   setId: string;
+  /** Identifiant de l'exercice, s'il faut le créer. */
   itemId: string;
 }
 
