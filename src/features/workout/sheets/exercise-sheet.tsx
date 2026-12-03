@@ -5,7 +5,7 @@ import { editExercise, isDoubled } from "@/domain/edit-exercise";
 import type { ExerciseVariant } from "@/domain/exercise-library";
 import { addExercise, createExercise, createSet } from "@/domain/operations";
 import type { ExerciseRef, WorkoutSet } from "@/domain/workout";
-import { scrollBehavior } from "@/lib/motion";
+import { scrollToPageEnd } from "@/lib/scroll";
 import { splitEntry, type CatalogEntry, type PickOptions } from "../exercise-catalog";
 import type { ExerciseCatalog } from "../use-exercise-catalog";
 import { AddExercise } from "./add-exercise";
@@ -13,11 +13,6 @@ import { ExerciseForm } from "./exercise-form";
 import type { ExerciseSheetState, SheetSession, SheetState } from "./sheet-state";
 
 const uuid = () => crypto.randomUUID();
-
-function scrollToEnd() {
-  const behavior = scrollBehavior();
-  requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior }));
-}
 
 interface ExerciseSheetProps {
   sheet: ExerciseSheetState;
@@ -49,7 +44,7 @@ export function ExerciseSheet({
     const item = createExercise({ id: uuid(), now: at, exercise, sets });
     apply((w) => addExercise(w, item, at), "Exercice ajouté");
     onClose();
-    scrollToEnd();
+    scrollToPageEnd();
   }
 
   function pickExercise(exercise: ExerciseRef, options: PickOptions) {

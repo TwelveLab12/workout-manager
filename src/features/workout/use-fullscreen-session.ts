@@ -3,18 +3,8 @@
 import { useState } from "react";
 import type { ExerciseItem, WorkoutItem } from "@/domain/workout";
 import { findFocusTarget } from "@/lib/focus";
-import { scrollBehavior } from "@/lib/motion";
+import { revealAfterClose } from "@/lib/scroll";
 import { firstUnvalidatedSet, flattenSets } from "./fullscreen-session";
-
-/**
- * Le retour de focus d'un dialogue ne fait pas défiler la page (le focus se pose sans défilement,
- * puis le verrou de défilement du dialogue se relâche) : on amène l'élément à l'écran une fois le
- * dialogue refermé. Doux seulement sans `prefers-reduced-motion: reduce`.
- */
-function revealAfterClose(element: HTMLElement) {
-  const behavior = scrollBehavior();
-  window.setTimeout(() => element.scrollIntoView({ block: "center", behavior }), 0);
-}
 
 interface FullscreenSessionOptions {
   items: readonly WorkoutItem[];
