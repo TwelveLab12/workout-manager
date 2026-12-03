@@ -81,7 +81,10 @@ describe("séance terminée", () => {
     const { user } = await renderSession(ALL, {}, true);
     await user.click(button("Terminer"));
     expect(button("Nouvelle séance")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Voir l'historique" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voir l'historique" })).toHaveAttribute(
+      "href",
+      "/historique",
+    );
   });
 });
 

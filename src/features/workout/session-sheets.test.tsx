@@ -58,6 +58,15 @@ describe("ajouter une série", () => {
     );
   });
 
+  it("la première série d'un exercice est en kg, avec un seul élément", async () => {
+    const user = await renderSession({ sets: 0 });
+    await openDialog(user, /Série\s*: ajouter/);
+    await user.click(button("Ajouter la série"));
+    await waitFor(async () =>
+      expect(await storedSets()).toMatchObject([{ unit: "kg", multiplier: 1 }]),
+    );
+  });
+
   it("ne propose d'enchaîner que s'il y a une série avant", async () => {
     const user = await renderSession({ sets: 1 });
     expect(chainCheckbox(await openDialog(user, /Série\s*: ajouter/))).toBeInTheDocument();
