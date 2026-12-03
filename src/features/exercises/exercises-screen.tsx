@@ -12,6 +12,7 @@ import {
   createLibraryExercise,
   type ExerciseDefaults,
 } from "@/domain/exercise-library";
+import { normalize } from "@/domain/exercise-name";
 import {
   listLibrary,
   loadEquipment,
@@ -29,12 +30,7 @@ import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
 import { updateUrlSearch, useUrlSearch } from "@/lib/url-search";
 import { NAV_ITEMS } from "@/features/navigation/nav-items";
 import { PageHeader } from "@/features/navigation/page-header";
-import {
-  buildCatalog,
-  mergeCatalog,
-  normalize,
-  type CatalogEntry,
-} from "../workout/exercise-catalog";
+import { buildCatalog, mergeCatalog, type CatalogEntry } from "../workout/exercise-catalog";
 import { DefaultsFields } from "./defaults-fields";
 import { EquipmentSection } from "./equipment-section";
 import { ExerciseEditor } from "./exercise-editor";

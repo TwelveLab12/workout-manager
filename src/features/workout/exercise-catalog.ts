@@ -2,8 +2,6 @@ import type { DefaultsOverride, ExerciseVariant, LibraryExercise } from "@/domai
 import { normalize } from "@/domain/exercise-name";
 import type { ExerciseRef, Workout } from "@/domain/workout";
 
-export { normalize };
-
 /** Un exercice du catalogue, avec ce qu'on en déduit de sa dernière séance. */
 export interface CatalogEntry extends ExerciseRef {
   /** Fait avec 2 éléments chargés (toutes les séries en ×2) la dernière fois ; absent sinon. */

@@ -13,10 +13,11 @@ import {
   type ExerciseDefaults,
   type ExerciseVariant,
 } from "@/domain/exercise-library";
+import { normalize } from "@/domain/exercise-name";
 import { listLibrary, saveLibraryExercise } from "@/lib/exercise-library/exercise-library-store";
 import { getWorkoutDatabase } from "@/lib/repositories/get-workout-repository";
 import { Chip } from "../workout/chip";
-import { normalize, type CatalogEntry } from "../workout/exercise-catalog";
+import type { CatalogEntry } from "../workout/exercise-catalog";
 import { DefaultsFields } from "./defaults-fields";
 import { TAB_LIST, TAB_PANEL, TAB_TRIGGER } from "./tab-styles";
 import { VariantsSection } from "./variants-section";

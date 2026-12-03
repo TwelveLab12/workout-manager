@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createLibraryExercise } from "@/domain/exercise-library";
+import { normalize } from "@/domain/exercise-name";
 import { createExercise, createRest, createSet, createWorkout } from "@/domain/operations";
 import type { Workout, WorkoutItem } from "@/domain/workout";
 import {
   buildCatalog,
   MAX_SUGGESTIONS,
   mergeCatalog,
-  normalize,
   searchCatalog,
   splitEntry,
 } from "./exercise-catalog";
@@ -18,12 +18,6 @@ const workout = (date: string, items: WorkoutItem[], createdAt = T): Workout => 
   ...createWorkout({ id: crypto.randomUUID(), date, now: createdAt }),
   createdAt,
   items,
-});
-
-describe("normalize", () => {
-  it("ignore la casse, les accents et les espaces de bord", () => {
-    expect(normalize("  Soulevé de TERRE ")).toBe("souleve de terre");
-  });
 });
 
 describe("buildCatalog", () => {
