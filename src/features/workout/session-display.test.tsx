@@ -25,10 +25,12 @@ beforeEach(() => {
   repository = new DexieWorkoutRepository(database);
   window.scrollTo = vi.fn();
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  // Une lecture passe après les écritures en cours : aucune ne finit après la fin du fichier.
+  await repository.list();
   database.close();
 });
 
