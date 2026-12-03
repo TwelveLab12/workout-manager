@@ -17,7 +17,7 @@ const workout = (multipliers: (1 | 2)[]): Workout => ({
   ...createWorkout({ id: "w", date: "2026-10-08", now: T0 }),
   items: [exercise(multipliers)],
 });
-const edited = (from: (1 | 2)[], doubled: boolean) => {
+const exerciseAfterEditing = (from: (1 | 2)[], doubled: boolean) => {
   const result = editExercise(
     workout(from),
     "e",
@@ -40,20 +40,29 @@ describe("isDoubled", () => {
 
 describe("editExercise", () => {
   it("change la fiche et garde les multiplicateurs quand l'option ne change pas", () => {
-    expect(edited([2, 2], true)).toEqual({ name: "Curl marteau", multipliers: [2, 2] });
-    expect(edited([1, 1], false)).toEqual({ name: "Curl marteau", multipliers: [1, 1] });
+    expect(exerciseAfterEditing([2, 2], true)).toEqual({
+      name: "Curl marteau",
+      multipliers: [2, 2],
+    });
+    expect(exerciseAfterEditing([1, 1], false)).toEqual({
+      name: "Curl marteau",
+      multipliers: [1, 1],
+    });
     // Des séries mélangées ne comptent pas comme « 2 éléments » : décocher ne les touche pas.
-    expect(edited([2, 1], false)).toEqual({ name: "Curl marteau", multipliers: [2, 1] });
+    expect(exerciseAfterEditing([2, 1], false)).toEqual({
+      name: "Curl marteau",
+      multipliers: [2, 1],
+    });
   });
 
   it("règle toutes les séries quand l'option change", () => {
-    expect(edited([1, 1], true).multipliers).toEqual([2, 2]);
-    expect(edited([2, 2], false).multipliers).toEqual([1, 1]);
-    expect(edited([2, 1], true).multipliers).toEqual([2, 2]);
+    expect(exerciseAfterEditing([1, 1], true).multipliers).toEqual([2, 2]);
+    expect(exerciseAfterEditing([2, 2], false).multipliers).toEqual([1, 1]);
+    expect(exerciseAfterEditing([2, 1], true).multipliers).toEqual([2, 2]);
   });
 
   it("accepte un exercice sans série", () => {
-    expect(edited([], true)).toEqual({ name: "Curl marteau", multipliers: [] });
+    expect(exerciseAfterEditing([], true)).toEqual({ name: "Curl marteau", multipliers: [] });
   });
 
   it("rend le refus du domaine : séance terminée, exercice inconnu", () => {

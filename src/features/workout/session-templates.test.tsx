@@ -75,7 +75,7 @@ const close = async (user: UserEvent) => {
 };
 const submit = (user: UserEvent, name: string) => user.click(screen.getByRole("button", { name }));
 const nameField = () => screen.getByLabelText<HTMLInputElement>(/Nom de la routine/);
-const alert = () => screen.getByRole("alert");
+const alertRegion = () => screen.getByRole("alert");
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
 
 /** Les routines ne s'enregistrent plus ; `result` remplace l'écriture. */
@@ -171,18 +171,18 @@ describe("enregistrer comme routine, puis rouvrir", () => {
     failTemplates(reject);
     await submit(user, "Enregistrer");
     await waitFor(() =>
-      expect(alert()).toHaveTextContent("La routine n'a pas pu être enregistrée"),
+      expect(alertRegion()).toHaveTextContent("La routine n'a pas pu être enregistrée"),
     );
     failTemplates(pending);
     await submit(user, "Enregistrer");
-    await waitFor(() => expect(alert()).toBeEmptyDOMElement());
+    await waitFor(() => expect(alertRegion()).toBeEmptyDOMElement());
 
     failTemplates(reject);
     await submit(user, "Enregistrer");
-    await waitFor(() => expect(alert()).not.toBeEmptyDOMElement());
+    await waitFor(() => expect(alertRegion()).not.toBeEmptyDOMElement());
     await close(user);
     await openSheet(user, SAVE);
-    expect(alert()).toBeEmptyDOMElement();
+    expect(alertRegion()).toBeEmptyDOMElement();
   });
 });
 
@@ -203,10 +203,10 @@ describe("enregistrer comme variante, puis rouvrir", () => {
     await openSheet(user, VARIANT);
     failTemplates(reject);
     await submit(user, "Enregistrer");
-    await waitFor(() => expect(alert()).not.toBeEmptyDOMElement());
+    await waitFor(() => expect(alertRegion()).not.toBeEmptyDOMElement());
     await close(user);
     await openSheet(user, VARIANT);
-    expect(alert()).toBeEmptyDOMElement();
+    expect(alertRegion()).toBeEmptyDOMElement();
   });
 });
 
@@ -244,10 +244,10 @@ describe("mettre à jour la routine d'origine", () => {
     await openSheet(user, UPDATE);
     failTemplates(reject);
     await submit(user, "Mettre à jour");
-    await waitFor(() => expect(alert()).not.toBeEmptyDOMElement());
+    await waitFor(() => expect(alertRegion()).not.toBeEmptyDOMElement());
     await close(user);
     await openSheet(user, UPDATE);
-    expect(alert()).toBeEmptyDOMElement();
+    expect(alertRegion()).toBeEmptyDOMElement();
   });
 
   it("garde un renommage arrivé entre-temps, et le dit", async () => {
@@ -265,7 +265,7 @@ describe("mettre à jour la routine d'origine", () => {
     vi.spyOn(repository, "get").mockRejectedValue(new Error("illisible"));
     await submit(user, "Mettre à jour");
     await waitFor(() =>
-      expect(alert()).toHaveTextContent("La routine n'a pas pu être mise à jour"),
+      expect(alertRegion()).toHaveTextContent("La routine n'a pas pu être mise à jour"),
     );
   });
 
@@ -275,7 +275,7 @@ describe("mettre à jour la routine d'origine", () => {
     const { template: _template, ...session } = origin;
     await repository.save(session);
     await submit(user, "Mettre à jour");
-    await waitFor(() => expect(alert()).toHaveTextContent("n'existe plus sur cet appareil"));
+    await waitFor(() => expect(alertRegion()).toHaveTextContent("n'existe plus sur cet appareil"));
     await settle();
     expect(dialog).toHaveTextContent("Routine actuelle1 exercice · 1 série");
     expect((await repository.get(origin.id))?.items).toEqual(origin.items);
