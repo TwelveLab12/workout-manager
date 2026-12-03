@@ -11,11 +11,11 @@ import { splitEntry, type CatalogEntry, type PickOptions } from "../exercise-cat
 import type { ExerciseCatalog } from "../use-exercise-catalog";
 import { AddExercise } from "./add-exercise";
 import { ExerciseForm } from "./exercise-form";
-import type { ExerciseSheetState, SheetSession, SheetState } from "./sheet-state";
+import type { EditableSession, ExerciseSheetState, SheetState } from "./sheet-state";
 
 interface ExerciseSheetProps {
   sheet: ExerciseSheetState;
-  session: SheetSession;
+  session: EditableSession;
   catalog: ExerciseCatalog;
   announce: (text: string) => void;
   onOpen: (next: SheetState) => void;

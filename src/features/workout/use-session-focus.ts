@@ -42,10 +42,16 @@ export function useSessionFocus({ sheetOpen }: { sheetOpen: boolean }) {
     });
   }
 
-  /** Une suppression : le focus va à `next`, et ira à `undo` si elle est annulée. */
-  function moveFocusAfterRemoval({ next, undo }: { next: string[]; undo: string[] }) {
-    removed.current = undo;
-    moveFocusTo(next);
+  /** Une suppression : le focus va à `focusKeys`, et ira à `focusKeysIfUndone` si elle est annulée. */
+  function moveFocusAfterRemoval({
+    focusKeys,
+    focusKeysIfUndone,
+  }: {
+    focusKeys: string[];
+    focusKeysIfUndone: string[];
+  }) {
+    removed.current = focusKeysIfUndone;
+    moveFocusTo(focusKeys);
   }
 
   /** Une annulation : le focus va à ce qui avait été supprimé. */

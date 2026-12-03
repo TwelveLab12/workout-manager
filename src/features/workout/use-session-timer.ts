@@ -49,7 +49,7 @@ export function useSessionTimer({ announce, preferences }: SessionTimerOptions) 
       cancel: cancelAlarm,
     },
   );
-  const { runningId, remaining, paused, stop } = timer;
+  const { runningId, remaining, paused } = timer;
   useWakeLock(preferences.keepScreenAwake && runningId !== null && !paused);
 
   const announceStart = (seconds: number) => announce(`Pause de ${formatClock(seconds)} lancée`);
@@ -71,18 +71,18 @@ export function useSessionTimer({ announce, preferences }: SessionTimerOptions) 
       announce("Repos repris");
     },
     onReset: () => {
-      stop();
+      timer.stop();
       announce("Repos réinitialisé");
     },
     onStop: () => {
-      stop();
+      timer.stop();
       announce("Repos arrêté");
     },
   };
 
   /** Lance ou arrête le repos `id`, sans annonce : le bouton de la pause entre exercices. */
   function toggleRest(id: string, seconds: number) {
-    if (runningId === id) stop();
+    if (runningId === id) timer.stop();
     else timer.start(id, seconds);
   }
 
@@ -96,11 +96,11 @@ export function useSessionTimer({ announce, preferences }: SessionTimerOptions) 
     if (done === true) {
       if (timer.startIfIdle(rest.id, rest.seconds)) announceStart(rest.seconds);
     } else if (done === false && runningId === rest.id) {
-      stop();
+      timer.stop();
     }
   }
 
-  return { controls, toggleRest, afterSetChange, stop };
+  return { controls, toggleRest, afterSetChange, stop: timer.stop };
 }
 
 export type SessionTimer = ReturnType<typeof useSessionTimer>;

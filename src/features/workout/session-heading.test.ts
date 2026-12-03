@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatLongDate } from "@/lib/format";
-import { backLink, defaultTitle, documentTitle, sessionLabel } from "./session-heading";
+import { backLink, documentTitle, sessionFallbackTitle, sessionLabel } from "./session-heading";
 
 const DATE = "2026-10-07";
 
@@ -8,9 +8,9 @@ describe("titre de la séance", () => {
   it("distingue la séance du jour, une séance passée et une routine sans nom", () => {
     expect(sessionLabel(null)).toBe("Séance du jour");
     expect(sessionLabel("id")).toBe("Séance passée");
-    expect(defaultTitle(false, null)).toBe("Séance du jour");
-    expect(defaultTitle(false, "id")).toBe("Séance passée");
-    expect(defaultTitle(true, "id")).toBe("Routine sans nom");
+    expect(sessionFallbackTitle(false, null)).toBe("Séance du jour");
+    expect(sessionFallbackTitle(false, "id")).toBe("Séance passée");
+    expect(sessionFallbackTitle(true, "id")).toBe("Routine sans nom");
   });
 });
 

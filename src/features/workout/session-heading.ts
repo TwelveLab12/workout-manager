@@ -11,7 +11,7 @@ export function sessionLabel(workoutId: string | null): string {
 }
 
 /** Titre d'une séance ou d'une routine sans nom : le libellé de sa carte (WCAG 3.2.4). */
-export function defaultTitle(isTemplate: boolean, workoutId: string | null): string {
+export function sessionFallbackTitle(isTemplate: boolean, workoutId: string | null): string {
   return isTemplate ? UNNAMED_TEMPLATE : sessionLabel(workoutId);
 }
 

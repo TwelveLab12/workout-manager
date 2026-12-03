@@ -33,7 +33,7 @@ describe("sans feuille ouverte", () => {
 
   it("annuler une suppression ramène à ce qui avait été supprimé", async () => {
     const { result } = setup();
-    result.current.moveFocusAfterRemoval({ next: ["a"], undo: ["absent", "b"] });
+    result.current.moveFocusAfterRemoval({ focusKeys: ["a"], focusKeysIfUndone: ["absent", "b"] });
     await frame();
     expect(focusTarget("a")).toHaveFocus();
     result.current.moveFocusAfterUndo();

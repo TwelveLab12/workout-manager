@@ -50,7 +50,7 @@ function WorkoutSession({
   repository,
   onNewSession,
 }: Required<WorkoutScreenProps> & { onNewSession: () => void }) {
-  const { state, undo, ...commands } = useWorkoutSession({ repository, workoutId, newTemplate });
+  const { state, undo, ...session } = useWorkoutSession({ repository, workoutId, newTemplate });
   // Lus en même temps que la séance, pas après elle : un son coupé dans les réglages ne doit pas sonner
   // parce qu'une série est validée juste après l'affichage.
   const { preferences } = usePreferences();
@@ -58,7 +58,7 @@ function WorkoutSession({
   if (state.status === "ready") {
     return (
       <ReadyWorkoutSession
-        {...commands}
+        {...session}
         workout={state.workout}
         undo={state.undo}
         rejected={state.rejected}

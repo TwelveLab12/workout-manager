@@ -5,11 +5,11 @@ import { addSetWith, createSet, updateSet } from "@/domain/operations";
 import { DEFAULT_SET_REST_SEC } from "@/domain/set-rest";
 import { RestForm } from "./rest-form";
 import { SetVariantForm } from "./set-variant-form";
-import type { SetSheetState, SheetSession } from "./sheet-state";
+import type { EditableSession, SetSheetState } from "./sheet-state";
 
 interface SetSheetProps {
   sheet: SetSheetState;
-  session: SheetSession;
+  session: EditableSession;
   onClose: () => void;
   onAddExercise: () => void;
 }

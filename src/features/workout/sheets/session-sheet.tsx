@@ -15,15 +15,15 @@ import { ExerciseSheet } from "./exercise-sheet";
 import { RestForm } from "./rest-form";
 import { SessionInfoForm } from "./session-info-form";
 import { SetSheet } from "./set-sheet";
-import type { SheetSession, SheetState } from "./sheet-state";
+import type { EditableSession, SheetState } from "./sheet-state";
 import { TemplateForm } from "./template-form";
 import { UpdateTemplateForm } from "./update-template-form";
 
 interface SessionSheetProps {
   sheet: SheetState;
-  session: SheetSession;
+  session: EditableSession;
   /** Titre de la séance quand elle n'a pas de nom. */
-  untitled: string;
+  fallbackTitle: string;
   catalog: ExerciseCatalog;
   templates: TemplateActions;
   announce: (text: string) => void;
@@ -38,7 +38,7 @@ interface SessionSheetProps {
 export function SessionSheet({
   sheet,
   session,
-  untitled,
+  fallbackTitle,
   catalog,
   templates,
   announce,
@@ -100,7 +100,7 @@ export function SessionSheet({
         <SessionInfoForm
           name={workout.name ?? ""}
           date={workout.date}
-          defaultName={untitled}
+          fallbackTitle={fallbackTitle}
           title={isTemplate ? "Renommer la routine" : undefined}
           nameLabel={isTemplate ? "Nom de la routine" : undefined}
           showDate={!isTemplate}

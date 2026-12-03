@@ -8,7 +8,7 @@ import { templateName } from "@/features/templates/template-name";
 import { templateSummary } from "@/features/templates/template-preview";
 import { BottomBar, ReorderBar } from "./bottom-bar";
 import { FullscreenSession } from "./fullscreen-session";
-import { backLink, defaultTitle, documentTitle } from "./session-heading";
+import { backLink, documentTitle, sessionFallbackTitle } from "./session-heading";
 import { SessionHeader } from "./session-header";
 import { sessionMenu, type SessionCommand } from "./session-menu";
 import { EmptySession } from "./empty-session";
@@ -86,33 +86,33 @@ export function ReadyWorkoutSession({
     };
   }, [pageTitle]);
 
-  const untitled = defaultTitle(isTemplate, workoutId);
-  const title = workout.name || untitled;
+  const fallbackTitle = sessionFallbackTitle(isTemplate, workoutId);
+  const title = workout.name || fallbackTitle;
 
   const isEmpty = workout.items.length === 0;
   const doneSets = countItemsSets(workout.items, true);
   const exerciseIds = workout.items.filter((item) => item.type === "exercise").map((i) => i.id);
 
-  function open(next: SheetState) {
+  function openSheet(next: SheetState) {
     focus.rememberOpener();
     setSheet(next);
   }
 
-  function openFromMenu(next: SheetState) {
+  function openSheetFromMenu(next: SheetState) {
     focus.rememberMenu();
     setSheet(next);
   }
 
   function openSaveTemplate() {
     templates.resetSave();
-    openFromMenu({ kind: "save-template", defaultName: templates.proposedName });
+    openSheetFromMenu({ kind: "save-template", defaultName: templates.proposedName });
   }
 
   /** « Enregistrer comme variante » propose « <routine d'origine> (variante) ». */
   function openSaveVariant() {
     if (!templates.origin) return;
     templates.resetSave();
-    openFromMenu({ kind: "save-variant", defaultName: templates.origin.variantName });
+    openSheetFromMenu({ kind: "save-variant", defaultName: templates.origin.variantName });
   }
 
   /**
@@ -123,7 +123,7 @@ export function ReadyWorkoutSession({
     if (!templates.origin) return;
     const { template } = templates.origin;
     templates.resetUpdate();
-    openFromMenu({
+    openSheetFromMenu({
       kind: "update-template",
       templateId: template.id,
       name: templateName(template),
@@ -132,7 +132,7 @@ export function ReadyWorkoutSession({
   }
 
   function openAddExercise() {
-    open({ kind: "add-exercise" });
+    openSheet({ kind: "add-exercise" });
     catalog.reload();
   }
 
@@ -163,7 +163,7 @@ export function ReadyWorkoutSession({
             : undefined
         }
         reordering={reorder.active}
-        onEdit={() => open({ kind: "edit-session" })}
+        onEdit={() => openSheet({ kind: "edit-session" })}
         menuActions={menuActions}
         back={backLink(isTemplate, workoutId)}
       />
@@ -214,7 +214,7 @@ export function ReadyWorkoutSession({
           <SessionItems
             workout={workout}
             timer={timer}
-            onOpen={open}
+            onOpen={openSheet}
             onChangeSet={commands.changeSet}
             onDuplicateSet={commands.duplicateSet}
             onDeleteSet={commands.deleteSet}
@@ -237,7 +237,7 @@ export function ReadyWorkoutSession({
       {!ended && !reorder.active && (
         <BottomBar
           onAddExercise={openAddExercise}
-          onAddRest={() => open({ kind: "rest", restId: null })}
+          onAddRest={() => openSheet({ kind: "rest", restId: null })}
           onFullscreen={!isTemplate && fullscreen.available ? fullscreen.enter : undefined}
         />
       )}
@@ -263,11 +263,11 @@ export function ReadyWorkoutSession({
           <SessionSheet
             sheet={sheet}
             session={{ workout, apply, now }}
-            untitled={untitled}
+            fallbackTitle={fallbackTitle}
             catalog={catalog}
             templates={templates}
             announce={announce}
-            onOpen={open}
+            onOpen={openSheet}
             onClose={() => setSheet(null)}
             onAddExercise={openAddExercise}
             onDeleteExercise={commands.deleteExercise}

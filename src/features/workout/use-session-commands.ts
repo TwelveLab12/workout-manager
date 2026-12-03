@@ -14,7 +14,11 @@ import {
 } from "@/domain/operations";
 import { hasRest, restToStart } from "@/domain/set-rest";
 import type { ExerciseItem, IsoDateTime, Workout, WorkoutSet } from "@/domain/workout";
-import { afterExerciseRemoved, afterRestRemoved, afterSetRemoved } from "./focus-targets";
+import {
+  focusKeysAfterExerciseRemoved,
+  focusKeysAfterRestRemoved,
+  focusKeysAfterSetRemoved,
+} from "./focus-targets";
 import type { SessionFocus } from "./use-session-focus";
 import type { SessionTimer } from "./use-session-timer";
 import type { Change, UndoState } from "./use-workout-session";
@@ -52,8 +56,8 @@ export function useSessionCommands({ session, focus, timer, announce }: SessionC
     const preview = removeExercise(workout, exerciseId, now());
     if (preview.ok) stopTimerIfRemoved(preview.workout);
     focus.moveFocusAfterRemoval({
-      next: afterExerciseRemoved(workout.items, exerciseId),
-      undo: [`exercise:${exerciseId}`],
+      focusKeys: focusKeysAfterExerciseRemoved(workout.items, exerciseId),
+      focusKeysIfUndone: [`exercise:${exerciseId}`],
     });
     apply((w) => removeExercise(w, exerciseId, now()), "Exercice supprimé");
   }
@@ -61,8 +65,8 @@ export function useSessionCommands({ session, focus, timer, announce }: SessionC
   function deleteSet(exerciseId: string, setId: string) {
     const sets = findExercise(workout.items, exerciseId)?.sets ?? [];
     focus.moveFocusAfterRemoval({
-      next: afterSetRemoved({ id: exerciseId, sets }, setId),
-      undo: [`set:${setId}`, `add-set:${exerciseId}`],
+      focusKeys: focusKeysAfterSetRemoved({ id: exerciseId, sets }, setId),
+      focusKeysIfUndone: [`set:${setId}`, `add-set:${exerciseId}`],
     });
     apply((w) => removeSet(w, exerciseId, setId, now()), "Série supprimée");
   }
@@ -84,8 +88,8 @@ export function useSessionCommands({ session, focus, timer, announce }: SessionC
   function deleteRest(restId: string) {
     if (runningId === restId) timer.stop();
     focus.moveFocusAfterRemoval({
-      next: afterRestRemoved(workout.items, restId),
-      undo: [`rest:${restId}`],
+      focusKeys: focusKeysAfterRestRemoved(workout.items, restId),
+      focusKeysIfUndone: [`rest:${restId}`],
     });
     apply((w) => removeRest(w, restId, now()), "Pause supprimée");
   }

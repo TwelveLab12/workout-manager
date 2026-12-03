@@ -37,7 +37,7 @@ export type ExerciseSheetState =
     };
 
 /** La séance telle que la voit une feuille : ses données, et de quoi les changer. */
-export interface SheetSession {
+export interface EditableSession {
   workout: Workout;
   apply: (change: Change, undoMessage?: string) => void;
   now: () => IsoDateTime;
