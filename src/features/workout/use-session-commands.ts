@@ -1,5 +1,6 @@
 "use client";
 
+import { findExercise } from "@/domain/find-exercise";
 import {
   duplicateSet,
   finishWorkout,
@@ -58,8 +59,7 @@ export function useSessionCommands({ session, focus, timer, announce }: SessionC
   }
 
   function deleteSet(exerciseId: string, setId: string) {
-    const exercise = workout.items.find((item) => item.id === exerciseId);
-    const sets = exercise?.type === "exercise" ? exercise.sets : [];
+    const sets = findExercise(workout.items, exerciseId)?.sets ?? [];
     focus.moveFocusAfterRemoval({
       next: afterSetRemoved({ id: exerciseId, sets }, setId),
       undo: [`set:${setId}`, `add-set:${exerciseId}`],

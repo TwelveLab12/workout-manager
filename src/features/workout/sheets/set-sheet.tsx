@@ -1,5 +1,6 @@
 "use client";
 
+import { findExercise } from "@/domain/find-exercise";
 import { addSetWith, createSet, updateSet } from "@/domain/operations";
 import { DEFAULT_SET_REST_SEC } from "@/domain/set-rest";
 import { RestForm } from "./rest-form";
@@ -16,8 +17,8 @@ interface SetSheetProps {
 /** Les feuilles d'une série : l'ajouter, régler sa pause ou sa variante. */
 export function SetSheet({ sheet, session, onClose, onAddExercise }: SetSheetProps) {
   const { workout, apply, now } = session;
-  const exercise = workout.items.find((item) => item.id === sheet.exerciseId);
-  if (exercise?.type !== "exercise") return null;
+  const exercise = findExercise(workout.items, sheet.exerciseId);
+  if (!exercise) return null;
 
   if (sheet.kind === "add-set") {
     const model = exercise.sets.at(-1) ?? createSet("modele");

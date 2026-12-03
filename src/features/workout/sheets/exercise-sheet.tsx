@@ -3,6 +3,7 @@
 import { addVariant, type VariantToAdd } from "@/domain/add-variant";
 import { editExercise, isDoubled } from "@/domain/edit-exercise";
 import type { ExerciseVariant } from "@/domain/exercise-library";
+import { findExercise } from "@/domain/find-exercise";
 import { addExercise, createExercise, createSet } from "@/domain/operations";
 import type { ExerciseRef, WorkoutSet } from "@/domain/workout";
 import { scrollToPageEnd } from "@/lib/scroll";
@@ -72,8 +73,8 @@ export function ExerciseSheet({
 
   switch (sheet.kind) {
     case "edit-exercise": {
-      const exercise = workout.items.find((item) => item.id === sheet.exerciseId);
-      if (exercise?.type !== "exercise") return null;
+      const exercise = findExercise(workout.items, sheet.exerciseId);
+      if (!exercise) return null;
       return (
         <ExerciseForm
           title="Modifier l'exercice"

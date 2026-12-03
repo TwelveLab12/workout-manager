@@ -1,3 +1,4 @@
+import { findExercise } from "./find-exercise";
 import { setExerciseMultiplier, updateExerciseRef, type OperationResult } from "./operations";
 import type { ExerciseItem, ExerciseRef, IsoDateTime, Workout } from "./workout";
 
@@ -17,8 +18,8 @@ export function editExercise(
   next: { exercise: ExerciseRef; doubled: boolean },
   now: IsoDateTime,
 ): OperationResult {
-  const current = workout.items.find((item) => item.id === exerciseId);
-  const wasDoubled = current?.type === "exercise" && isDoubled(current);
+  const current = findExercise(workout.items, exerciseId);
+  const wasDoubled = current !== undefined && isDoubled(current);
   const updated = updateExerciseRef(workout, exerciseId, next.exercise, now);
   if (!updated.ok || next.doubled === wasDoubled) return updated;
   return setExerciseMultiplier(updated.workout, exerciseId, next.doubled ? 2 : 1, now);
