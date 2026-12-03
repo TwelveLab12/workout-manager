@@ -1,34 +1,17 @@
 import "fake-indexeddb/auto";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  DexieWorkoutRepository,
-  WorkoutDatabase,
-} from "@/lib/repositories/dexie-workout-repository";
+import { describe, expect, it, vi } from "vitest";
+import { repository, setupSessionDatabase } from "@/test/session-database";
 import { seedSession } from "@/test/session-fixture";
+import { announcements, button, openMenu, settle } from "@/test/session-screen";
 import { WorkoutScreen } from "./workout-screen";
 
-const holder = vi.hoisted(() => ({ database: undefined as unknown }));
-vi.mock("@/lib/repositories/get-workout-repository", () => ({
-  getWorkoutRepository: () => new DexieWorkoutRepository(holder.database as WorkoutDatabase),
-  getWorkoutDatabase: () => holder.database,
-}));
+vi.mock("@/lib/repositories/get-workout-repository", () => import("@/test/session-database"));
 
-let database: WorkoutDatabase;
-
-beforeEach(() => {
-  database = new WorkoutDatabase(crypto.randomUUID());
-  holder.database = database;
-  window.scrollTo = vi.fn();
-});
-afterEach(() => {
-  cleanup();
-  database.close();
-});
+setupSessionDatabase();
 
 async function renderSession() {
-  const repository = new DexieWorkoutRepository(database);
   await seedSession(repository, [
     { name: "Squat", sets: 2 },
     { name: "Tirage", sets: 1 },
@@ -42,43 +25,32 @@ const done = () => screen.queryByRole("button", { name: "Terminer la réorganisa
 
 async function enterReorder() {
   const user = await renderSession();
-  await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
-  const dialog = await screen.findByRole("dialog");
-  await user.click(within(dialog).getByRole("button", { name: "Réorganiser" }));
+  const menu = await openMenu(user);
+  await user.click(within(menu).getByRole("button", { name: "Réorganiser" }));
   await waitFor(() => expect(done()).toHaveFocus());
   return user;
 }
 
-const announced = () =>
-  screen
-    .getAllByRole("status", { hidden: true })
-    .map((region) => region.textContent)
-    .filter(Boolean);
-/** Une annonce arrive 60 ms après l'action : avant ce délai, un silence ne prouve rien. */
-const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
-
 describe("mode Réorganiser", () => {
   it("annonce l'entrée, puis la sortie par le bouton", async () => {
     const user = await enterReorder();
-    await waitFor(() => expect(announced()).toEqual(["Réorganisation : mode activé"]));
+    await waitFor(() => expect(announcements()).toEqual(["Réorganisation : mode activé"]));
     await user.click(done()!);
-    await waitFor(() => expect(announced()).toEqual(["Réorganisation terminée"]));
+    await waitFor(() => expect(announcements()).toEqual(["Réorganisation terminée"]));
   });
 
   it("Échap ne fait rien hors du mode, ni avant ni après", async () => {
     const user = await renderSession();
     await user.keyboard("{Escape}");
     await settle();
-    expect(announced()).toEqual([]);
+    expect(announcements()).toEqual([]);
 
     cleanup();
     const after = await enterReorder();
     await after.click(done()!);
-    await waitFor(() => expect(announced()).toEqual(["Réorganisation terminée"]));
-    const add = screen.getByRole("button", { name: "+ Exercice" });
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Menu de l'application" })).toHaveFocus(),
-    );
+    await waitFor(() => expect(announcements()).toEqual(["Réorganisation terminée"]));
+    const add = button("+ Exercice");
+    await waitFor(() => expect(button("Menu de l'application")).toHaveFocus());
     add.focus();
     await after.keyboard("{Escape}");
     await settle();

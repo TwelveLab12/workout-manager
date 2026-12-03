@@ -1,34 +1,16 @@
 import "fake-indexeddb/auto";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import type { Workout, WorkoutSet } from "@/domain/workout";
-import {
-  DexieWorkoutRepository,
-  WorkoutDatabase,
-} from "@/lib/repositories/dexie-workout-repository";
+import { repository, setupSessionDatabase } from "@/test/session-database";
 import { seedSession } from "@/test/session-fixture";
+import { button, closeDialog, openDialog } from "@/test/session-screen";
 import { WorkoutScreen } from "./workout-screen";
 
-const holder = vi.hoisted(() => ({ database: undefined as unknown }));
-vi.mock("@/lib/repositories/get-workout-repository", () => ({
-  getWorkoutRepository: () => new DexieWorkoutRepository(holder.database as WorkoutDatabase),
-  getWorkoutDatabase: () => holder.database,
-}));
+vi.mock("@/lib/repositories/get-workout-repository", () => import("@/test/session-database"));
 
-let database: WorkoutDatabase;
-let repository: DexieWorkoutRepository;
-
-beforeEach(() => {
-  database = new WorkoutDatabase(crypto.randomUUID());
-  holder.database = database;
-  repository = new DexieWorkoutRepository(database);
-  window.scrollTo = vi.fn();
-});
-afterEach(() => {
-  cleanup();
-  database.close();
-});
+setupSessionDatabase();
 
 interface Options {
   sets?: number;
@@ -53,11 +35,6 @@ async function renderSession({ sets = 2, set, restSec, changes }: Options = {}) 
   return userEvent.setup();
 }
 
-const button = (name: string | RegExp) => screen.getByRole("button", { name });
-async function open(user: UserEvent, name: string | RegExp) {
-  await user.click(screen.getAllByRole("button", { name })[0]!);
-  return screen.findByRole("dialog");
-}
 const chain = (dialog: HTMLElement) =>
   within(dialog).queryByRole("checkbox", { name: /Enchaîner sans pause/ });
 /** Le message du bandeau « Annuler ». */
@@ -73,7 +50,7 @@ const storedSets = async () => {
 describe("ajouter une série", () => {
   it("garde l'unité et le nombre d'éléments de la dernière, et s'annule", async () => {
     const user = await renderSession({ set: { unit: "lb", multiplier: 2 } });
-    await open(user, /Série\s*: ajouter/);
+    await openDialog(user, /Série\s*: ajouter/);
     await user.click(button("Ajouter la série"));
     await expectUndo("Série ajoutée");
     await waitFor(async () =>
@@ -83,11 +60,10 @@ describe("ajouter une série", () => {
 
   it("ne propose d'enchaîner que s'il y a une série avant", async () => {
     const user = await renderSession({ sets: 1 });
-    expect(chain(await open(user, /Série\s*: ajouter/))).toBeInTheDocument();
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(chain(await openDialog(user, /Série\s*: ajouter/))).toBeInTheDocument();
+    await closeDialog(user);
     await user.click(button("Supprimer la série 1 de Squat"));
-    expect(chain(await open(user, /Série\s*: ajouter/))).not.toBeInTheDocument();
+    expect(chain(await openDialog(user, /Série\s*: ajouter/))).not.toBeInTheDocument();
   });
 });
 
@@ -98,7 +74,7 @@ describe("pause après une série", () => {
 
   it("part de la pause de l'exercice, et son changement s'annule", async () => {
     const user = await renderSession({ restSec: 180 });
-    const dialog = await open(user, PAUSE);
+    const dialog = await openDialog(user, PAUSE);
     expect(within(dialog).getByRole("heading")).toHaveTextContent("Pause après la série 1");
     expect(pressed(dialog)).toHaveAccessibleName("3:00");
     expect(within(dialog).queryByRole("button", { name: RESET })).not.toBeInTheDocument();
@@ -108,7 +84,7 @@ describe("pause après une série", () => {
 
   it("part de sa propre pause, et peut reprendre celle de l'exercice", async () => {
     const user = await renderSession({ restSec: 180, set: { restSec: 60 } });
-    const dialog = await open(user, PAUSE);
+    const dialog = await openDialog(user, PAUSE);
     expect(pressed(dialog)).toHaveAccessibleName("1:00");
     await user.click(within(dialog).getByRole("button", { name: RESET }));
     await waitFor(async () => expect((await storedSets())[0]?.restSec).toBeUndefined());
@@ -119,7 +95,7 @@ describe("pause après une série", () => {
 describe("modifier une série", () => {
   it("garde sa propre pause, et s'annule", async () => {
     const user = await renderSession({ set: { restSec: 60 } });
-    const dialog = await open(user, "Modifier la série 1 de Squat");
+    const dialog = await openDialog(user, "Modifier la série 1 de Squat");
     await user.type(within(dialog).getByRole("textbox", { name: /Variante/ }), "Lente");
     await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
     await expectUndo("Série modifiée");
@@ -130,7 +106,7 @@ describe("modifier une série", () => {
 
   it("ne plus l'enchaîner lui rend la pause de l'exercice", async () => {
     const user = await renderSession({ restSec: 90, set: { restSec: 0 } });
-    const dialog = await open(user, "Modifier la série 1 de Squat");
+    const dialog = await openDialog(user, "Modifier la série 1 de Squat");
     await user.click(chain(dialog)!);
     await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
     expect(
@@ -141,14 +117,14 @@ describe("modifier une série", () => {
 
   it("la dernière ne s'enchaîne à rien", async () => {
     const user = await renderSession();
-    expect(chain(await open(user, "Modifier la série 2 de Squat"))).not.toBeInTheDocument();
+    expect(chain(await openDialog(user, "Modifier la série 2 de Squat"))).not.toBeInTheDocument();
   });
 });
 
 describe("modifier un exercice", () => {
   it("coche « 2 éléments chargés » quand toutes ses séries le sont, et s'annule", async () => {
     const user = await renderSession({ set: { multiplier: 2 } });
-    const dialog = await open(user, "Modifier l'exercice Squat");
+    const dialog = await openDialog(user, "Modifier l'exercice Squat");
     expect(within(dialog).getByRole("checkbox", { name: /2 éléments chargés/ })).toBeChecked();
     await user.type(within(dialog).getByLabelText(/Nom/), " avant");
     await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
@@ -159,7 +135,7 @@ describe("modifier un exercice", () => {
 describe("pause entre exercices", () => {
   it("son changement s'annule", async () => {
     const user = await renderSession();
-    const dialog = await open(user, "Modifier la durée de la pause, 2:00");
+    const dialog = await openDialog(user, "Modifier la durée de la pause, 2:00");
     await user.click(within(dialog).getByRole("button", { name: "3:00" }));
     await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
     await expectUndo("Pause modifiée");
@@ -168,7 +144,7 @@ describe("pause entre exercices", () => {
   it("son ajout s'annule", async () => {
     const user = await renderSession();
     await user.click(button("Supprimer la pause"));
-    const dialog = await open(user, "+ Repos");
+    const dialog = await openDialog(user, "+ Repos");
     await user.click(within(dialog).getByRole("button", { name: "Ajouter la pause" }));
     await expectUndo("Pause ajoutée");
   });
@@ -178,7 +154,7 @@ describe("pause entre exercices", () => {
     render(<WorkoutScreen workoutId={null} repository={repository} />);
     await screen.findByRole("heading", { name: "Squat" });
     const user = userEvent.setup();
-    await open(user, "+ Repos");
+    await openDialog(user, "+ Repos");
     await user.click(button("+ Ajouter un exercice"));
     expect(await screen.findByRole("dialog", { name: "Ajouter un exercice" })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: /^Squat/ })).toBeInTheDocument();

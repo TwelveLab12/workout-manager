@@ -1,39 +1,20 @@
 import "fake-indexeddb/auto";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  DexieWorkoutRepository,
-  WorkoutDatabase,
-} from "@/lib/repositories/dexie-workout-repository";
+import { describe, expect, it, vi } from "vitest";
+import { repository, setupSessionDatabase } from "@/test/session-database";
 import { seedSession } from "@/test/session-fixture";
+import { openDialog, openMenu } from "@/test/session-screen";
 import { WorkoutScreen, WorkoutScreenFallback } from "./workout-screen";
 
-const holder = vi.hoisted(() => ({ database: undefined as unknown }));
-vi.mock("@/lib/repositories/get-workout-repository", () => ({
-  getWorkoutRepository: () => new DexieWorkoutRepository(holder.database as WorkoutDatabase),
-  getWorkoutDatabase: () => holder.database,
-}));
+vi.mock("@/lib/repositories/get-workout-repository", () => import("@/test/session-database"));
 // L'écran de séance est la page d'accueil.
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   usePathname: () => "/",
 }));
 
-let database: WorkoutDatabase;
-let repository: DexieWorkoutRepository;
-
-beforeEach(() => {
-  database = new WorkoutDatabase(crypto.randomUUID());
-  holder.database = database;
-  repository = new DexieWorkoutRepository(database);
-  window.scrollTo = vi.fn();
-});
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-  database.close();
-});
+setupSessionDatabase();
 
 /** La lecture des séances ne répond jamais : l'écran reste en chargement. */
 function neverRead() {
@@ -46,8 +27,7 @@ const expectLoading = () =>
   expect(within(main()).getByRole("status")).toHaveTextContent("Chargement…");
 /** La destination marquée « page courante » dans le menu, s'il y en a une. */
 async function currentPage() {
-  await userEvent.click(screen.getByRole("button", { name: "Menu de l'application" }));
-  const menu = await screen.findByRole("dialog");
+  const menu = await openMenu(userEvent.setup());
   const link = within(menu)
     .getAllByRole("link")
     .find((candidate) => candidate.getAttribute("aria-current") === "page");
@@ -102,8 +82,8 @@ describe("changer de séance", () => {
     const first = await seedSession(repository, [{ name: "Squat", sets: 1 }]);
     const second = await seedSession(repository, [{ name: "Tirage", sets: 1 }]);
     const { rerender } = render(<WorkoutScreen workoutId={first.id} repository={repository} />);
-    await userEvent.click(await screen.findByRole("button", { name: "Modifier l'exercice Squat" }));
-    await screen.findByRole("dialog");
+    await screen.findByRole("heading", { name: "Squat" });
+    await openDialog(userEvent.setup(), "Modifier l'exercice Squat");
     rerender(<WorkoutScreen workoutId={second.id} repository={repository} />);
     expectLoading();
     expect(await screen.findByRole("heading", { name: "Tirage" })).toBeInTheDocument();

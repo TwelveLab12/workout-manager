@@ -1,38 +1,16 @@
 import "fake-indexeddb/auto";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import type { Workout } from "@/domain/workout";
-import {
-  DexieWorkoutRepository,
-  WorkoutDatabase,
-} from "@/lib/repositories/dexie-workout-repository";
+import { repository, setupSessionDatabase } from "@/test/session-database";
 import { seedSession } from "@/test/session-fixture";
+import { button, openDialog, openMenu } from "@/test/session-screen";
 import { WorkoutScreen } from "./workout-screen";
 
-const holder = vi.hoisted(() => ({ database: undefined as unknown }));
-vi.mock("@/lib/repositories/get-workout-repository", () => ({
-  getWorkoutRepository: () => new DexieWorkoutRepository(holder.database as WorkoutDatabase),
-  getWorkoutDatabase: () => holder.database,
-}));
+vi.mock("@/lib/repositories/get-workout-repository", () => import("@/test/session-database"));
 
-let database: WorkoutDatabase;
-let repository: DexieWorkoutRepository;
-
-beforeEach(() => {
-  database = new WorkoutDatabase(crypto.randomUUID());
-  holder.database = database;
-  repository = new DexieWorkoutRepository(database);
-  window.scrollTo = vi.fn();
-});
-afterEach(async () => {
-  cleanup();
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  // Une lecture passe après les écritures en cours : aucune ne finit après la fin du fichier.
-  await repository.list();
-  database.close();
-});
+setupSessionDatabase();
 
 const ALL = ["Squat", "Tirage", "Gainage"];
 
@@ -50,14 +28,9 @@ async function renderSession(names = ALL, changes: Partial<Workout> = {}, today 
   return { ...view, user: userEvent.setup() };
 }
 
-const button = (name: string | RegExp) => screen.getByRole("button", { name });
 /** Chaque champ de saisie a aussi sa zone d'alerte, vide : on cherche par le texte. */
 const expectAlert = async (text: RegExp) =>
   expect(await screen.findByText(text)).toHaveAttribute("role", "alert");
-async function open(user: UserEvent, name: string) {
-  await user.click(button(name));
-  return screen.findByRole("dialog");
-}
 /** « Terminer » pendant qu'une feuille est ouverte : elle cache le reste de l'écran. */
 const finishBehindSheet = () => fireEvent.click(screen.getByText("Terminer"));
 
@@ -71,7 +44,7 @@ describe("messages d'erreur", () => {
 
   it("dit qu'une séance terminée ne se modifie plus", async () => {
     const { user } = await renderSession();
-    const dialog = await open(user, "Modifier l'exercice Squat");
+    const dialog = await openDialog(user, "Modifier l'exercice Squat");
     finishBehindSheet();
     await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
     await expectAlert(/^Cette séance est terminée/);
@@ -79,9 +52,9 @@ describe("messages d'erreur", () => {
 
   it("dit qu'une pause doit rester entre deux exercices", async () => {
     const { user } = await renderSession(["Squat", "Tirage"]);
-    const add = await open(user, "+ Exercice");
+    const add = await openDialog(user, "+ Exercice");
     await user.click(await within(add).findByRole("button", { name: /^Squat/ }));
-    const dialog = await open(user, "+ Repos");
+    const dialog = await openDialog(user, "+ Repos");
     await user.click(within(dialog).getByRole("radio", { name: "Tirage → Squat" }));
     // Le raccourci retire le deuxième Squat derrière la feuille, qui propose une pause juste avant.
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
@@ -138,7 +111,7 @@ describe("séance vide", () => {
 
 it("le menu d'une routine ne propose pas de l'enregistrer comme routine", async () => {
   const { user } = await renderSession(ALL, { template: true });
-  const menu = await open(user, "Menu de l'application");
+  const menu = await openMenu(user);
   expect(within(menu).getByRole("button", { name: "Réorganiser" })).toBeInTheDocument();
   expect(within(menu).queryByRole("button", { name: /Enregistrer/ })).not.toBeInTheDocument();
 });
@@ -151,7 +124,7 @@ describe("consigne sous la liste", () => {
     const { user } = await renderSession();
     expect(swipe()).toBeInTheDocument();
     expect(reorder()).not.toBeInTheDocument();
-    await user.click(button("Menu de l'application"));
+    await openMenu(user);
     await user.click(await screen.findByRole("button", { name: "Réorganiser" }));
     expect(reorder()).toBeInTheDocument();
     expect(swipe()).not.toBeInTheDocument();
@@ -176,7 +149,7 @@ describe("plein écran", () => {
   it("toutes les séries validées, le quitter annonce la dernière", async () => {
     const { user } = await renderSession(["Squat"]);
     await user.click(button("Valider la série 1 de Squat"));
-    await open(user, OPEN);
+    await openDialog(user, OPEN);
     await user.keyboard("{Escape}");
     await waitFor(() =>
       expect(screen.getByText("Série 1 de Squat, dernière série")).toBeInTheDocument(),

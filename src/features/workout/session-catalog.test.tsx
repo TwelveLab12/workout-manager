@@ -1,22 +1,17 @@
 import "fake-indexeddb/auto";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createLibraryExercise } from "@/domain/exercise-library";
 import type { ExerciseItem } from "@/domain/workout";
 import { saveEquipment, saveLibraryExercise } from "@/lib/exercise-library/exercise-library-store";
-import {
-  DexieWorkoutRepository,
-  WorkoutDatabase,
-} from "@/lib/repositories/dexie-workout-repository";
+import type { WorkoutDatabase } from "@/lib/repositories/dexie-workout-repository";
+import { database, repository, setupSessionDatabase } from "@/test/session-database";
 import { seedSession } from "@/test/session-fixture";
+import { closeDialog, openDialog } from "@/test/session-screen";
 import { WorkoutScreen } from "./workout-screen";
 
-const holder = vi.hoisted(() => ({ database: undefined as unknown }));
-vi.mock("@/lib/repositories/get-workout-repository", () => ({
-  getWorkoutRepository: () => new DexieWorkoutRepository(holder.database as WorkoutDatabase),
-  getWorkoutDatabase: () => holder.database,
-}));
+vi.mock("@/lib/repositories/get-workout-repository", () => import("@/test/session-database"));
 
 /** Lectures de la bibliothèque qui échouent. */
 const unreadable = vi.hoisted(() => new Set<string>());
@@ -35,21 +30,8 @@ vi.mock("@/lib/exercise-library/exercise-library-store", async (importOriginal) 
   };
 });
 
-let database: WorkoutDatabase;
-let repository: DexieWorkoutRepository;
-
-beforeEach(() => {
-  database = new WorkoutDatabase(crypto.randomUUID());
-  holder.database = database;
-  repository = new DexieWorkoutRepository(database);
-  window.scrollTo = vi.fn();
-});
-afterEach(() => {
-  cleanup();
-  unreadable.clear();
-  vi.restoreAllMocks();
-  database.close();
-});
+setupSessionDatabase();
+afterEach(() => unreadable.clear());
 
 async function renderSession() {
   await seedSession(repository, [{ name: "Squat", sets: 1 }]);
@@ -58,14 +40,7 @@ async function renderSession() {
   return userEvent.setup();
 }
 
-const openAdd = async (user: UserEvent) => {
-  await user.click(screen.getByRole("button", { name: "+ Exercice" }));
-  return screen.findByRole("dialog");
-};
-const close = async (user: UserEvent) => {
-  await user.keyboard("{Escape}");
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-};
+const openAddExercise = (user: UserEvent) => openDialog(user, "+ Exercice");
 const library = (exercise: Omit<Parameters<typeof createLibraryExercise>[0], "id" | "now">) =>
   saveLibraryExercise(
     database,
@@ -84,12 +59,12 @@ const stored = async (name: string) =>
 describe("lecture du catalogue", () => {
   it("repart du chargement à chaque ouverture", async () => {
     const user = await renderSession();
-    await openAdd(user);
+    await openAddExercise(user);
     await screen.findByRole("button", { name: /^Squat/ });
-    await close(user);
+    await closeDialog(user);
 
     vi.spyOn(repository, "list").mockReturnValue(new Promise(() => {}));
-    await openAdd(user);
+    await openAddExercise(user);
     expect(screen.getByText("Chargement des exercices…")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Squat/ })).not.toBeInTheDocument();
   });
@@ -99,7 +74,7 @@ describe("lecture du catalogue", () => {
     async (name) => {
       const user = await renderSession();
       unreadable.add(name);
-      await openAdd(user);
+      await openAddExercise(user);
       expect(await screen.findByRole("button", { name: /^Squat/ })).toBeInTheDocument();
     },
   );
@@ -107,7 +82,7 @@ describe("lecture du catalogue", () => {
   it("permet de créer un exercice même si l'historique est illisible", async () => {
     const user = await renderSession();
     vi.spyOn(repository, "list").mockRejectedValue(new Error("illisible"));
-    await openAdd(user);
+    await openAddExercise(user);
     expect(
       await screen.findByText("Aucun exercice enregistré pour le moment."),
     ).toBeInTheDocument();
@@ -123,7 +98,7 @@ describe("lecture du catalogue", () => {
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     await screen.findByRole("heading", { name: "Fentes" });
 
-    await openAdd(user);
+    await openAddExercise(user);
     expect(await screen.findByRole("button", { name: /^Fentes/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Squat/ })).not.toBeInTheDocument();
   });
@@ -141,7 +116,7 @@ describe("matériel proposé", () => {
   it("est relu à chaque ouverture de « + Exercice »", async () => {
     const user = await renderSession();
     await saveEquipment(database, ["Landmine"]);
-    const dialog = await openAdd(user);
+    const dialog = await openAddExercise(user);
     await screen.findByRole("button", { name: /^Squat/ });
     await user.type(within(dialog).getByLabelText("Nom de l'exercice"), "Curl");
     await user.click(screen.getByRole("button", { name: /Créer « Curl »/ }));
@@ -154,7 +129,7 @@ describe("ajout d'un exercice", () => {
   it("s'annule", async () => {
     await library({ name: "Dips" });
     const user = await renderSession();
-    await openAdd(user);
+    await openAddExercise(user);
     await user.click(await screen.findByRole("button", { name: /^Dips/ }));
     expect(await screen.findByText("Exercice ajouté")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Annuler" }));
@@ -164,7 +139,7 @@ describe("ajout d'un exercice", () => {
   it("avec d'autres réglages garde ceux de la bibliothèque pour la première série", async () => {
     await library({ name: "Dips", defaults: { reps: 12, weight: 7.5 } });
     const user = await renderSession();
-    await openAdd(user);
+    await openAddExercise(user);
     await user.click(
       await screen.findByRole("button", { name: "Ajouter Dips avec d'autres réglages" }),
     );
@@ -183,7 +158,7 @@ describe("ajout d'une variante", () => {
       variants: [{ id: "v1", name: "Haute" }],
     });
     const user = await renderSession();
-    await openAdd(user);
+    await openAddExercise(user);
     await user.click(
       await screen.findByRole("button", { name: "Ajouter la variante Haute de Fly" }),
     );
@@ -202,7 +177,7 @@ describe("ajout d'une variante", () => {
 
   it("s'annule", async () => {
     const user = await addVariant();
-    await close(user);
+    await closeDialog(user);
     expect(await screen.findByText("Variante ajoutée")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Annuler" }));
     expect(screen.queryByRole("heading", { name: "Fly" })).not.toBeInTheDocument();

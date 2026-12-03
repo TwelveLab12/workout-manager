@@ -1,50 +1,39 @@
 import "fake-indexeddb/auto";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES, type Preferences } from "@/domain/preferences";
 import { savePreferences } from "@/lib/preferences/preferences-store";
-import {
-  DexieWorkoutRepository,
-  WorkoutDatabase,
-} from "@/lib/repositories/dexie-workout-repository";
+import { database, repository, setupSessionDatabase } from "@/test/session-database";
 import { seedSession } from "@/test/session-fixture";
+import { announcements, button, openDialog, settle } from "@/test/session-screen";
 import { WorkoutScreen } from "./workout-screen";
 
 const alarm = vi.hoisted(() => ({ scheduleAlarm: vi.fn(), cancelAlarm: vi.fn() }));
 vi.mock("@/lib/audio/rest-alarm", () => alarm);
 
-const holder = vi.hoisted(() => ({ database: undefined as unknown }));
-vi.mock("@/lib/repositories/get-workout-repository", () => ({
-  getWorkoutRepository: () => new DexieWorkoutRepository(holder.database as WorkoutDatabase),
-  getWorkoutDatabase: () => holder.database,
-}));
+vi.mock("@/lib/repositories/get-workout-repository", () => import("@/test/session-database"));
 
 const vibrate = vi.fn();
-let database: WorkoutDatabase;
 
+setupSessionDatabase();
 beforeEach(() => {
-  database = new WorkoutDatabase(crypto.randomUUID());
-  holder.database = database;
-  window.scrollTo = vi.fn();
   Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
 });
 afterEach(() => {
+  // L'écran est démonté avant que ces API disparaissent : il les utilise encore.
   cleanup();
   Reflect.deleteProperty(navigator, "vibrate");
   Reflect.deleteProperty(navigator, "wakeLock");
   vi.clearAllMocks();
-  database.close();
 });
 
 const SQUAT_REST = "Chrono du repos après la série 1";
-const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const banner = () => screen.queryByRole("region", { name: "Chrono de repos" });
 const bannerButton = (name: string) => within(banner()!).getByRole("button", { name });
 
 /** Squat (2 séries, 1:30 entre elles), pause de 2:00, Tirage (1 série). */
 async function renderSession({ squatRest = 90, between = 120 } = {}) {
-  const repository = new DexieWorkoutRepository(database);
   await seedSession(
     repository,
     [
@@ -58,18 +47,8 @@ async function renderSession({ squatRest = 90, between = 120 } = {}) {
   return userEvent.setup();
 }
 
-/** Ce que disent les régions d'annonce : celle de l'écran, et sa copie en plein écran. */
-const announcements = () =>
-  screen
-    .getAllByRole("status", { hidden: true })
-    .filter((region) => region.tagName === "P")
-    .map((region) => region.textContent);
-
 const expectAnnounced = (text: string) =>
   waitFor(() => expect(announcements()).toContain(text), { timeout: 2000 });
-
-/** Une annonce arrive 60 ms après l'action : avant ce délai, un silence ne prouve rien. */
-const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
 
 async function expectSilent(action: () => Promise<void>) {
   await settle();
@@ -125,8 +104,7 @@ describe("carte d'exercice", () => {
 describe("plein écran", () => {
   async function openFullscreen() {
     const user = await renderSession();
-    await user.click(button("Mode série par série"));
-    return { user, dialog: await screen.findByRole("dialog") };
+    return { user, dialog: await openDialog(user, "Mode série par série") };
   }
 
   it("annonce et applique le lancement, la pause, la reprise et la remise à zéro", async () => {

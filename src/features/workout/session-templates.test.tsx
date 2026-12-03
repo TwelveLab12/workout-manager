@@ -1,37 +1,19 @@
 import "fake-indexeddb/auto";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createTemplate } from "@/domain/operations";
 import type { Workout } from "@/domain/workout";
-import {
-  DexieWorkoutRepository,
-  WorkoutDatabase,
-} from "@/lib/repositories/dexie-workout-repository";
+import { DexieWorkoutRepository } from "@/lib/repositories/dexie-workout-repository";
+import { repository, setupSessionDatabase } from "@/test/session-database";
 import { seedSession } from "@/test/session-fixture";
+import { button, closeDialog, openMenu, settle } from "@/test/session-screen";
 import { WorkoutScreen } from "./workout-screen";
 
-const holder = vi.hoisted(() => ({ database: undefined as unknown }));
-vi.mock("@/lib/repositories/get-workout-repository", () => ({
-  getWorkoutRepository: () => new DexieWorkoutRepository(holder.database as WorkoutDatabase),
-  getWorkoutDatabase: () => holder.database,
-}));
+vi.mock("@/lib/repositories/get-workout-repository", () => import("@/test/session-database"));
 
 const T = "2026-10-07T12:00:00.000Z";
-let database: WorkoutDatabase;
-let repository: DexieWorkoutRepository;
-
-beforeEach(() => {
-  database = new WorkoutDatabase(crypto.randomUUID());
-  holder.database = database;
-  repository = new DexieWorkoutRepository(database);
-  window.scrollTo = vi.fn();
-});
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-  database.close();
-});
+setupSessionDatabase();
 
 const UPDATE = "Mettre à jour la routine";
 const VARIANT = "Enregistrer comme variante";
@@ -59,24 +41,15 @@ async function renderLinked() {
   return { origin, user: await renderSession({ name: "Push", templateId: origin.id }) };
 }
 
-async function openMenu(user: UserEvent) {
-  await user.click(screen.getByRole("button", { name: "Menu de l'application" }));
-  return screen.findByRole("dialog");
-}
 /** Ouvre la feuille par son entrée de menu. */
 async function openSheet(user: UserEvent, name: string | RegExp) {
   await openMenu(user);
   await user.click(await screen.findByRole("button", { name }));
   return screen.findByRole("dialog", { name });
 }
-const close = async (user: UserEvent) => {
-  await user.keyboard("{Escape}");
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-};
-const submit = (user: UserEvent, name: string) => user.click(screen.getByRole("button", { name }));
+const submit = (user: UserEvent, name: string) => user.click(button(name));
 const nameField = () => screen.getByLabelText<HTMLInputElement>(/Nom de la routine/);
 const alertRegion = () => screen.getByRole("alert");
-const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
 
 /** Les routines ne s'enregistrent plus ; `result` remplace l'écriture. */
 function failTemplates(result: () => Promise<void>) {
@@ -128,7 +101,7 @@ describe("lecture des routines", () => {
     await screen.findByText("La routine « Jambes » est enregistrée.");
     await settle();
     await act(async () => answerLate([]));
-    await close(user);
+    await closeDialog(user);
     await openSheet(user, SAVE);
     expect(nameField()).toHaveValue("Routine 2");
   });
@@ -143,7 +116,7 @@ describe("enregistrer comme routine, puis rouvrir", () => {
     await submit(user, "Enregistrer");
     await screen.findByText("La routine « Routine 1 » est enregistrée.");
     await settle();
-    await close(user);
+    await closeDialog(user);
     await openSheet(user, SAVE);
     expect(nameField()).toHaveValue("Routine 2");
   });
@@ -155,12 +128,12 @@ describe("enregistrer comme routine, puis rouvrir", () => {
     await submit(user, "Enregistrer");
     await screen.findByText("La routine « Routine 1 » est enregistrée.");
     await settle();
-    await close(user);
+    await closeDialog(user);
     const other = await seedSession(repository, [{ name: "Curl", sets: 1 }]);
     await repository.save({ ...other, template: true, name: "Routine 2" });
     await openSheet(user, SAVE);
     await settle();
-    await close(user);
+    await closeDialog(user);
     await openSheet(user, SAVE);
     expect(nameField()).toHaveValue("Routine 3");
   });
@@ -180,7 +153,7 @@ describe("enregistrer comme routine, puis rouvrir", () => {
     failTemplates(reject);
     await submit(user, "Enregistrer");
     await waitFor(() => expect(alertRegion()).not.toBeEmptyDOMElement());
-    await close(user);
+    await closeDialog(user);
     await openSheet(user, SAVE);
     expect(alertRegion()).toBeEmptyDOMElement();
   });
@@ -193,7 +166,7 @@ describe("enregistrer comme variante, puis rouvrir", () => {
     await submit(user, "Enregistrer");
     await screen.findByText("La routine « Push (variante) » est enregistrée.");
     await settle();
-    await close(user);
+    await closeDialog(user);
     await openSheet(user, VARIANT);
     expect(nameField()).toHaveValue("Push (variante 2)");
   });
@@ -204,7 +177,7 @@ describe("enregistrer comme variante, puis rouvrir", () => {
     failTemplates(reject);
     await submit(user, "Enregistrer");
     await waitFor(() => expect(alertRegion()).not.toBeEmptyDOMElement());
-    await close(user);
+    await closeDialog(user);
     await openSheet(user, VARIANT);
     expect(alertRegion()).toBeEmptyDOMElement();
   });
@@ -217,7 +190,7 @@ describe("mettre à jour la routine d'origine", () => {
     await submit(user, "Mettre à jour");
     await screen.findByText("La routine « Push » est mise à jour.");
     await settle();
-    await close(user);
+    await closeDialog(user);
     expect(await openSheet(user, UPDATE)).toHaveTextContent(
       "Routine actuelle1 exercice · 2 séries",
     );
@@ -229,11 +202,11 @@ describe("mettre à jour la routine d'origine", () => {
     await submit(user, "Mettre à jour");
     await screen.findByText("La routine « Push » est mise à jour.");
     await settle();
-    await close(user);
+    await closeDialog(user);
     await repository.delete(origin.id, new Date().toISOString());
     await openSheet(user, UPDATE);
     await settle();
-    await close(user);
+    await closeDialog(user);
     const menu = await openMenu(user);
     expect(within(menu).getByRole("button", { name: SAVE })).toBeInTheDocument();
     expect(within(menu).queryByRole("button", { name: UPDATE })).toBeNull();
@@ -245,7 +218,7 @@ describe("mettre à jour la routine d'origine", () => {
     failTemplates(reject);
     await submit(user, "Mettre à jour");
     await waitFor(() => expect(alertRegion()).not.toBeEmptyDOMElement());
-    await close(user);
+    await closeDialog(user);
     await openSheet(user, UPDATE);
     expect(alertRegion()).toBeEmptyDOMElement();
   });
