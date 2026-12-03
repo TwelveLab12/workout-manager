@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Workout } from "@/domain/workout";
 import {
   DexieWorkoutRepository,
@@ -66,6 +66,13 @@ const frames = () =>
   );
 
 const noDialog = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+async function addExercise(user: UserEvent, name: string) {
+  await user.click(button("+ Exercice"));
+  await user.type(await screen.findByLabelText("Nom de l'exercice"), name);
+  await user.click(await screen.findByRole("button", { name: new RegExp(`Créer « ${name} »`) }));
+  await user.click(await screen.findByRole("button", { name: "Ajouter à la séance" }));
+}
 
 async function deleteExercise(user: UserEvent, name: string) {
   await user.click(button(`Modifier l'exercice ${name}`));
@@ -195,6 +202,35 @@ describe("annonces qui accompagnent un déplacement de focus", () => {
   });
 });
 
+describe("défilement", () => {
+  it("jusqu'en bas de la page, l'exercice ajouté compris", async () => {
+    // jsdom ne calcule aucune hauteur : 100 par exercice affiché.
+    const height = vi
+      .spyOn(Element.prototype, "scrollHeight", "get")
+      .mockImplementation(() => 100 * document.querySelectorAll("main h2").length);
+    onTestFinished(() => height.mockRestore());
+    const { user } = await renderSession();
+    await addExercise(user, "Fentes");
+    await waitFor(() =>
+      expect(window.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 400 })),
+    );
+    expect(window.scrollTo).toHaveBeenCalledOnce();
+  });
+
+  it("jusqu'à la série visée, une fois que le plein écran lui a rendu le focus", async () => {
+    const { user, sets } = await renderSession();
+    const focusedWhenScrolling: unknown[] = [];
+    vi.mocked(Element.prototype.scrollIntoView).mockImplementation(() =>
+      focusedWhenScrolling.push(focusKey()),
+    );
+    onTestFinished(() => void vi.mocked(Element.prototype.scrollIntoView).mockReset());
+    await user.click(button("Mode série par série"));
+    await screen.findByRole("dialog");
+    await user.click(button("Quitter le mode série par série"));
+    await waitFor(() => expect(focusedWhenScrolling).toEqual([`validate:${sets[0]}`]));
+  });
+});
+
 describe.each([
   { reduce: true, behavior: "auto" },
   { reduce: false, behavior: "smooth" },
@@ -209,10 +245,7 @@ describe.each([
 
   it("jusqu'à l'exercice ajouté", async () => {
     const { user } = await renderSession();
-    await user.click(button("+ Exercice"));
-    await user.type(await screen.findByLabelText("Nom de l'exercice"), "Fentes");
-    await user.click(await screen.findByRole("button", { name: /Créer « Fentes »/ }));
-    await user.click(await screen.findByRole("button", { name: "Ajouter à la séance" }));
+    await addExercise(user, "Fentes");
     await waitFor(() =>
       expect(window.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior })),
     );
