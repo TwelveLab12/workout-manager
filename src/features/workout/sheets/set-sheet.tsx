@@ -20,12 +20,12 @@ export function SetSheet({ sheet, session, onClose, onAddExercise }: SetSheetPro
   if (exercise?.type !== "exercise") return null;
 
   if (sheet.kind === "add-set") {
-    const last = exercise.sets.at(-1);
+    const model = exercise.sets.at(-1) ?? createSet("modele");
     return (
       <SetVariantForm
         mode="add"
         setNumber={exercise.sets.length + 1}
-        set={last ?? createSet("modele")}
+        set={model}
         exercise={exercise.exercise}
         canChain={exercise.sets.length > 0}
         onSubmit={({ chained, ...values }) => {
@@ -33,8 +33,8 @@ export function SetSheet({ sheet, session, onClose, onAddExercise }: SetSheetPro
           const added = {
             reps,
             weight,
-            unit: last?.unit ?? ("kg" as const),
-            multiplier: last?.multiplier ?? 1,
+            unit: model.unit,
+            multiplier: model.multiplier,
             label,
             cablePositions,
           };
