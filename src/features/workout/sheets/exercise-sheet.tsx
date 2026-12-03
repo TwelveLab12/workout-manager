@@ -12,8 +12,6 @@ import { AddExercise } from "./add-exercise";
 import { ExerciseForm } from "./exercise-form";
 import type { ExerciseSheetState, SheetSession, SheetState } from "./sheet-state";
 
-const uuid = () => crypto.randomUUID();
-
 interface ExerciseSheetProps {
   sheet: ExerciseSheetState;
   session: SheetSession;
@@ -40,8 +38,8 @@ export function ExerciseSheet({
     const at = now();
     // Calculé ici, pas en valeur par défaut du paramètre : React Compiler renoncerait à tout le composant.
     const multiplier = (doubled ?? firstSet.multiplier === 2) ? 2 : 1;
-    const sets = [createSet(uuid(), { ...firstSet, multiplier })];
-    const item = createExercise({ id: uuid(), now: at, exercise, sets });
+    const sets = [createSet(crypto.randomUUID(), { ...firstSet, multiplier })];
+    const item = createExercise({ id: crypto.randomUUID(), now: at, exercise, sets });
     apply((w) => addExercise(w, item, at), "Exercice ajouté");
     onClose();
     scrollToPageEnd();
@@ -64,8 +62,8 @@ export function ExerciseSheet({
       variant,
       defaults: catalog.defaultsFor(options.defaults),
       doubled: options.doubled,
-      setId: uuid(),
-      itemId: uuid(),
+      setId: crypto.randomUUID(),
+      itemId: crypto.randomUUID(),
     };
     const at = now();
     apply((w) => addVariant(w, toAdd, at), "Variante ajoutée");

@@ -17,8 +17,6 @@ interface TemplateActionsOptions {
   now: () => IsoDateTime;
 }
 
-const uuid = () => crypto.randomUUID();
-
 /**
  * Les routines vues d'une séance (ADR 0027, 0045, 0047) : l'enregistrer comme routine ou comme
  * variante, et mettre à jour sa routine d'origine. La séance n'est jamais modifiée.
@@ -86,7 +84,13 @@ export function useTemplateActions({ workout, repository, now }: TemplateActions
   function save(name: string) {
     // L'alerte se vide d'abord : un même échec répété est annoncé de nouveau (WCAG 4.1.3).
     setSaveFailed(false);
-    const template = createTemplate({ workout, id: uuid(), name, now: now(), uuid });
+    const template = createTemplate({
+      workout,
+      id: crypto.randomUUID(),
+      name,
+      now: now(),
+      uuid: () => crypto.randomUUID(),
+    });
     repository.save(template).then(
       () => {
         setSaveFailed(false);
@@ -113,7 +117,12 @@ export function useTemplateActions({ workout, repository, now }: TemplateActions
           reload();
           return;
         }
-        const updated = updateTemplateFromWorkout({ template: current, workout, now: now(), uuid });
+        const updated = updateTemplateFromWorkout({
+          template: current,
+          workout,
+          now: now(),
+          uuid: () => crypto.randomUUID(),
+        });
         return repository.save(updated).then(
           () => {
             setUpdatedName(templateName(updated));
