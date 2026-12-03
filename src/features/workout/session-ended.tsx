@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NAV_ITEMS } from "@/features/navigation/nav-items";
 
 interface SessionEndedProps {
   /** Séance passée, ouverte depuis l'historique : elle y retourne, au lieu d'en démarrer une autre. */
@@ -27,7 +28,7 @@ export function SessionEnded({ past, onResume, onNewSession }: SessionEndedProps
         </button>
         {past ? (
           <Link
-            href="/historique"
+            href={NAV_ITEMS.history.href}
             className="inline-flex h-12 items-center justify-center rounded-xl bg-primary font-semibold text-primary-foreground"
           >
             Historique
@@ -43,7 +44,7 @@ export function SessionEnded({ past, onResume, onNewSession }: SessionEndedProps
         )}
       </div>
       {!past && (
-        <Link href="/historique" className="font-semibold text-primary underline">
+        <Link href={NAV_ITEMS.history.href} className="font-semibold text-primary underline">
           Voir l&apos;historique
         </Link>
       )}

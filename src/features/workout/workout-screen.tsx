@@ -83,7 +83,7 @@ function WorkoutSession({
         {state.status === "not-found" && (
           <p>
             Cette séance n&apos;existe pas sur cet appareil.{" "}
-            <Link href="/historique" className="font-semibold text-primary underline">
+            <Link href={NAV_ITEMS.history.href} className="font-semibold text-primary underline">
               Voir l&apos;historique
             </Link>
           </p>
