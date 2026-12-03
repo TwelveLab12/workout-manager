@@ -1,11 +1,11 @@
 import "fake-indexeddb/auto";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Workout, WorkoutSet } from "@/domain/workout";
 import { repository, setupSessionDatabase } from "@/test/session-database";
 import { seedSession } from "@/test/session-fixture";
-import { button, closeDialog, openDialog } from "@/test/session-screen";
+import { button, closeDialog, expectNoDialog, openDialog } from "@/test/session-screen";
 import { WorkoutScreen } from "./workout-screen";
 
 vi.mock("@/lib/repositories/get-workout-repository", () => import("@/test/session-database"));
@@ -42,9 +42,9 @@ const expectUndo = (message: string) =>
   waitFor(() =>
     expect(button("Annuler").parentElement).toHaveTextContent(new RegExp(`^${message}`)),
   );
-const storedSets = async () => {
-  const squat = (await repository.list())[0]?.items[0];
-  return squat?.type === "exercise" ? squat.sets : [];
+const storedSets = async (name = "Squat") => {
+  const exercises = (await repository.list())[0]?.items.filter((item) => item.type === "exercise");
+  return exercises?.find((exercise) => exercise.exercise.name === name)?.sets ?? [];
 };
 
 describe("ajouter une série", () => {
@@ -114,6 +114,17 @@ describe("modifier une série", () => {
     );
   });
 
+  it("change la série de son exercice, pas celle d'un autre", async () => {
+    const user = await renderSession();
+    const dialog = await openDialog(user, "Modifier la série 1 de Tirage");
+    await user.type(within(dialog).getByRole("textbox", { name: /Variante/ }), "Lente");
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+    await waitFor(async () =>
+      expect(await storedSets("Tirage")).toMatchObject([{ label: "Lente" }]),
+    );
+    expect((await storedSets())[0]?.label).toBeUndefined();
+  });
+
   it("ne plus l'enchaîner lui rend la pause de l'exercice", async () => {
     const user = await renderSession({ restSec: 90, set: { restSec: 0 } });
     const dialog = await openDialog(user, "Modifier la série 1 de Squat");
@@ -171,6 +182,26 @@ describe("pause entre exercices", () => {
     expect(await screen.findByRole("dialog", { name: "Ajouter un exercice" })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: /^Squat/ })).toBeInTheDocument();
   });
+});
+
+describe("exercice retiré pendant que sa feuille est ouverte", () => {
+  it.each(["Modifier l'exercice Curl", "Modifier la série 1 de Curl"])(
+    "« %s » : la feuille se vide, la séance reste",
+    async (name) => {
+      const user = await renderSession();
+      await openDialog(user, "+ Exercice");
+      await user.type(await screen.findByLabelText("Nom de l'exercice"), "Curl");
+      await user.click(await screen.findByRole("button", { name: /Créer « Curl »/ }));
+      await user.click(await screen.findByRole("button", { name: "Ajouter à la séance" }));
+      await expectNoDialog();
+      const dialog = await openDialog(user, name);
+      expect(within(dialog).getByRole("heading")).toBeInTheDocument();
+      fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+      await waitFor(() => expect(screen.queryByText("Curl")).not.toBeInTheDocument());
+      expect(within(dialog).queryByRole("heading")).not.toBeInTheDocument();
+      expect(screen.getByText("Squat")).toBeInTheDocument();
+    },
+  );
 });
 
 describe("renommer", () => {

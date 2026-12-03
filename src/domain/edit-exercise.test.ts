@@ -61,6 +61,20 @@ describe("editExercise", () => {
     expect(exerciseAfterEditing([2, 1], true).multipliers).toEqual([2, 2]);
   });
 
+  it("regarde les séries de cet exercice, pas celles d'un autre", () => {
+    const doubledFirst = { ...exercise([2]), id: "autre" };
+    const result = editExercise(
+      { ...workout([]), items: [doubledFirst, exercise([1, 1])] },
+      "e",
+      { exercise: { name: "Curl" }, doubled: true },
+      T1,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      workout: { items: [{}, { sets: [{ multiplier: 2 }, { multiplier: 2 }] }] },
+    });
+  });
+
   it("accepte un exercice sans série", () => {
     expect(exerciseAfterEditing([], true)).toEqual({ name: "Curl marteau", multipliers: [] });
   });
