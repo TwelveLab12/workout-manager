@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { createRest, insertRestAfter } from "@/domain/operations";
 import type { Workout, WorkoutSet } from "@/domain/workout";
 import { repository, setupSessionDatabase } from "@/test/session-database";
 import { seedSession } from "@/test/session-fixture";
@@ -162,6 +163,41 @@ describe("pause entre exercices", () => {
     await user.click(within(dialog).getByRole("button", { name: "3:00" }));
     await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
     await expectUndo("Pause modifiée");
+  });
+
+  it("change la bonne, quand il y en a plusieurs", async () => {
+    const seeded = await seedSession(
+      repository,
+      ["Squat", "Tirage", "Curl"].map((name) => ({ name, sets: 1 })),
+      { restAfterFirstSec: 120 },
+    );
+    const now = seeded.createdAt;
+    const secondRest = createRest({ id: crypto.randomUUID(), now, durationSec: 60 });
+    const inserted = insertRestAfter(seeded, seeded.items[2]!.id, secondRest, now);
+    if (!inserted.ok) throw new Error("fixture");
+    await repository.save(inserted.workout);
+    render(<WorkoutScreen workoutId={seeded.id} repository={repository} />);
+    await screen.findByRole("heading", { name: "Squat" });
+    const user = userEvent.setup();
+    const dialog = await openDialog(user, "Modifier la durée de la pause, 1:00");
+    await user.click(within(dialog).getByRole("button", { name: "3:00" }));
+    await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+    await expectNoDialog();
+    expect(button("Modifier la durée de la pause, 2:00")).toBeInTheDocument();
+    expect(button("Modifier la durée de la pause, 3:00")).toBeInTheDocument();
+  });
+
+  it("retirée pendant que sa feuille est ouverte : la feuille se vide, la séance reste", async () => {
+    const user = await renderSession();
+    await user.click(button("Supprimer la pause"));
+    const adding = await openDialog(user, "+ Repos");
+    await user.click(within(adding).getByRole("button", { name: "Ajouter la pause" }));
+    await expectNoDialog();
+    const dialog = await openDialog(user, /^Modifier la durée de la pause/);
+    expect(within(dialog).getByRole("heading")).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+    await waitFor(() => expect(within(dialog).queryByRole("heading")).not.toBeInTheDocument());
+    expect(screen.getByText("Squat")).toBeInTheDocument();
   });
 
   it("son ajout s'annule", async () => {

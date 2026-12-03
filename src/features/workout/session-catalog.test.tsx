@@ -136,6 +136,22 @@ describe("ajout d'un exercice", () => {
     expect(screen.queryByRole("heading", { name: "Dips" })).not.toBeInTheDocument();
   });
 
+  it("décocher « 2 éléments chargés » l'emporte sur les réglages de la bibliothèque", async () => {
+    await saveToLibrary({ name: "Dips", defaults: { doubled: true } });
+    const user = await renderSession();
+    await openAddExercise(user);
+    await user.click(
+      await screen.findByRole("button", { name: "Ajouter Dips avec d'autres réglages" }),
+    );
+    const doubled = await screen.findByRole("checkbox", { name: /2 éléments chargés/ });
+    expect(doubled).toBeChecked();
+    await user.click(doubled);
+    await user.click(screen.getByRole("button", { name: "Ajouter à la séance" }));
+    await waitFor(async () =>
+      expect((await storedExercise("Dips"))?.sets).toMatchObject([{ multiplier: 1 }]),
+    );
+  });
+
   it("avec d'autres réglages garde ceux de la bibliothèque pour la première série", async () => {
     await saveToLibrary({ name: "Dips", defaults: { reps: 12, weight: 7.5 } });
     const user = await renderSession();
