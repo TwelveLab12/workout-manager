@@ -72,6 +72,8 @@ export function SetSheet({ sheet, session, onClose, onAddExercise }: SetSheetPro
     );
   }
 
+  // Une nouvelle feuille de série oubliée ici ne compile pas.
+  sheet.kind satisfies "set-variant";
   return (
     <SetVariantForm
       mode="edit"
