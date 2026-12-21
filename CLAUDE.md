@@ -39,6 +39,7 @@ Maquette de départ : `docs/mockups/session.html` (écran de séance).
 @.claude/kit/vitest.md
 @.claude/kit/playwright.md
 @.claude/kit/a11y.md
+@.claude/kit/supabase.md
 @.claude/kit/docs-adr.md
 @.claude/kit/github-ci.md
 @.claude/kit/vercel-check.md

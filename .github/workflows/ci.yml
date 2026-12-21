@@ -81,3 +81,73 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" --silent \
             -f context="$VERCEL_CHECK" -f state="$state" -f description="Job build : $JOB_STATUS" \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+  # Base Supabase locale et jetable (module supabase) : types de la base comparés aux migrations,
+  # puis e2e @supabase sur un build qui la vise. Le job build teste l'application sans Supabase.
+  # Ne bloque le merge qu'une fois déclaré obligatoire dans la protection de branche GitHub.
+  supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Seuls la base, l'API, l'auth, leur passerelle et Mailpit servent aux tests. L'auth envoie
+      # ses e-mails à Mailpit, où un e2e lit le lien ou le code reçu.
+      - name: Supabase local
+        run: pnpm exec supabase start -x studio,postgres-meta,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,supavisor
+
+      # Les types se déduisent des migrations que cette base vient d'appliquer : db:types ne doit
+      # rien changer. git status voit aussi un fichier de types jamais committé.
+      - name: Types de la base à jour
+        run: |
+          pnpm db:types
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            echo "::error::Types de la base périmés ou absents : pnpm db:start, pnpm db:types, puis committer le résultat."
+            exit 1
+          fi
+
+      # Clés locales publiques, les mêmes pour toute base locale. Sans URL ni clé, les tests
+      # @supabase seraient sautés et le job resterait vert : l'étape échoue plutôt.
+      - name: Variables de la base locale
+        run: |
+          eval "$(pnpm exec supabase status -o env)"
+          if [ -z "${API_URL:-}" ] || [ -z "${PUBLISHABLE_KEY:-}" ]; then
+            echo "::error::supabase status -o env ne fournit pas API_URL et PUBLISHABLE_KEY : les tests @supabase seraient sautés."
+            exit 1
+          fi
+          echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+
+      - run: pnpm build
+
+      - name: Version de Playwright
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm test:e2e --grep @supabase
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: supabase-report
+          path: playwright-report/
+          retention-days: 7
