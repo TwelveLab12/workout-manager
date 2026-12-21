@@ -61,6 +61,8 @@ export function useSessionCommands({ session, focus, timer, announce }: SessionC
   }
 
   function deleteSet(exerciseId: string, setId: string) {
+    const preview = removeSet(workout, exerciseId, setId, now());
+    if (preview.ok) stopTimerIfRemoved(preview.workout);
     const sets = findExercise(workout.items, exerciseId)?.sets ?? [];
     focus.moveFocusAfterRemoval({
       focusKeys: focusKeysAfterSetRemoved({ id: exerciseId, sets }, setId),
