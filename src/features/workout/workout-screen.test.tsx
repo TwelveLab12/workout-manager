@@ -2006,6 +2006,19 @@ describe("alerte sonore de fin de repos", () => {
     expect(alarm.cancelAlarm).toHaveBeenCalled();
   });
 
+  it("supprimer la série dont le repos tourne arrête le chrono et annule la sonnerie (#253)", async () => {
+    await seedToday();
+    const user = await renderToday();
+    await startRestOfSet1(user);
+    expect(await screen.findByRole("region", { name: "Chrono de repos" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Supprimer la série 1 de Squat" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Chrono de repos" })).not.toBeInTheDocument(),
+    );
+    expect(alarm.cancelAlarm).toHaveBeenCalled();
+  });
+
   it("ne programme rien quand le son est coupé dans les réglages", async () => {
     await seedToday();
     await savePreferences(holder.database as WorkoutDatabase, {
