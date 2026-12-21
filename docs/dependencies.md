@@ -22,7 +22,7 @@ d'ajouter ou d'évaluer une nouvelle dépendance, et à tenir à jour dans la m�
 ## `devDependencies`
 
 - **@axe-core/playwright** : Audit d'accessibilité automatisé dans les tests e2e.
-- **@electric-sql/pglite** : Postgres en mémoire (WebAssembly) pour tester la migration Supabase et ses règles d'accès sous Vitest, sans Docker (`src/lib/supabase`).
+- **@electric-sql/pglite** : Postgres en mémoire (WebAssembly) : applique les migrations Supabase sous Vitest, sans Docker (`src/test/supabase-database.ts`), pour tester la sécurité par ligne et les règles d'accès.
 - **@next/env** : Charge les fichiers `.env*` comme Next dans `playwright.config.ts`, pour que les specs voient la configuration de l'application testée (ADR 0041). Même version que `next`.
 - **@playwright/test** : Tests end-to-end dans un vrai navigateur.
 - **@serwist/turbopack** : Génère et sert le service worker hors ligne au build (`src/app/serwist/[path]`) et l'enregistre côté client (ADR 0009).
@@ -48,7 +48,7 @@ d'ajouter ou d'évaluer une nouvelle dépendance, et à tenir à jour dans la m�
 - **lint-staged** : Lance Prettier/ESLint sur les seuls fichiers stagés.
 - **prettier** : Formatage.
 - **prettier-plugin-tailwindcss** : Tri automatique des classes Tailwind.
-- **supabase** : CLI Supabase v3, version exacte et stable seulement (tag npm `latest`, jamais `beta` ni `next`, ADR 0048) : base locale jetable pour le développement et les e2e (`pnpm db:start`, ADR 0041), migrations, types générés depuis la base locale. Une commande vers le projet hébergé porte `--remote` et se lance à la main (`docs/supabase.md`).
+- **supabase** : CLI Supabase v3, version exacte et stable seulement (tag npm `latest`, jamais `beta` ni `next`, ADR 0048), montée par sa propre PR Dependabot (module `supabase` du kit, ADR 0049) : base locale jetable pour le développement et les e2e (`pnpm db:start`, ADR 0041), migrations, types générés depuis la base locale. Une commande vers le projet hébergé porte `--remote` et se lance à la main (`docs/supabase.md`).
 - **serwist** : Moteur du service worker (précache, stratégies de cache, repli hors ligne), embarqué dans `src/sw/sw.ts`.
 - **tailwindcss** : Tailwind CSS v4 (tokens `@theme` dans `globals.css`, pas de `tailwind.config.js`).
 - **typescript** : TypeScript strict, voir `tsconfig.json`.

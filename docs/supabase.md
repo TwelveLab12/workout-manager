@@ -11,13 +11,19 @@ local. Elle s'applique soit par l'intégration GitHub de Supabase, soit à la ma
   déclencheurs « la plus récente gagne »). Chaque fichier est appliqué une fois, dans l'ordre. Ne jamais modifier
   une migration déjà appliquée : en ajouter une nouvelle.
 - `supabase/config.toml` : configuration de la CLI Supabase et de la base locale (services inutiles
-  désactivés, URLs de redirection de `localhost:3000`).
-- `src/lib/supabase/workouts-schema.test.ts` : teste la migration sur un Postgres en mémoire
-  (PGlite), avec des rôles et `auth.uid()` simulés. Lancé par `pnpm test`, sans Docker ni compte.
-  PGlite embarque sa propre version de Postgres, fixée par `@electric-sql/pglite` et parfois plus
-  récente que celle de Supabase (`major_version` de `supabase/config.toml`) : une migration qui
-  passe ici peut échouer sur Supabase. Le workflow `e2e-supabase`, qui applique les migrations sur
-  un vrai Supabase local (ADR [0041](adr/0041-tests-sur-supabase-local.md)), fait foi.
+  désactivés, URLs de redirection de `localhost:3000`, ports sous 32768). Ses ports sont ceux de la
+  CLI moins 30000 (API 24321, base 24322, Studio 24323, boîte mail 24324) :
+  `src/test/supabase-ports.test.ts` fait échouer `pnpm test` si l'un d'eux passe à 32768 ou plus,
+  la plage où Linux choisit les ports des connexions sortantes.
+- `src/test/supabase-database.ts` : un Postgres en mémoire (PGlite) équipé comme Supabase (rôles,
+  `auth.uid()` lu dans les claims du JWT), puis les migrations du dépôt. Il sert à
+  `src/test/supabase-rls.test.ts`, qui échoue si une table de `public` n'a pas la sécurité par
+  ligne, et à `src/lib/supabase/workouts-schema.test.ts`, qui teste les politiques et les
+  déclencheurs. Lancés par `pnpm test`, sans Docker ni compte. PGlite embarque sa propre version de
+  Postgres, fixée par `@electric-sql/pglite` et parfois plus récente que celle de Supabase
+  (`major_version` de `supabase/config.toml`) : une migration qui passe ici peut échouer sur
+  Supabase. Le job `supabase` de `ci.yml`, qui applique les migrations sur un vrai Supabase local
+  (ADR [0041](adr/0041-tests-sur-supabase-local.md)), fait foi.
 
 ## Créer le projet
 
@@ -159,8 +165,8 @@ automatique de Resend, branchée sur Cloudflare, qui gère les DNS du domaine. L
 | Username                  | `resend`                                                           |
 | Password                  | une clé d'API Resend (Resend › API keys), collée **ici seulement** |
 
-La clé d'API est un secret : elle ne va ni dans le dépôt, ni dans `.env.local`, ni dans Vercel (rien dans
-l'application ne la lit). Une clé limitée à l'envoi (_Sending access_) et restreinte au domaine suffit ;
+La clé d'API est un secret : elle ne va ni dans le dépôt, ni dans un fichier `.env*`, ni dans Vercel
+(rien dans l'application ne la lit). Une clé limitée à l'envoi (_Sending access_) et restreinte au domaine suffit ;
 en cas de fuite, la révoquer dans Resend et coller la nouvelle dans Supabase.
 
 **3. Limite horaire** : avec un SMTP personnel, Supabase retient 30 e-mails par heure pour le projet.
@@ -277,10 +283,10 @@ supprime dans Authentication › Users.
 L'application n'a besoin que de deux valeurs, **publiques par conception** (la sécurité repose sur
 les politiques RLS, pas sur le secret de ces valeurs) :
 
-| Valeur           | Noms acceptés                                          | Où la trouver                                                                                                                        |
-| ---------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| URL du projet    | `SUPABASE_URL` ou `NEXT_PUBLIC_SUPABASE_URL`           | Page d'accueil du projet, sous son nom (bouton **Copy**)                                                                             |
-| Clé **publique** | `SUPABASE_ANON_KEY` ou `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Tuile **API Keys** de la page d'accueil, ou Project Settings › **API Keys** : clé **Publishable** (`sb_publishable_…`) ou clé `anon` |
+| Valeur           | Noms acceptés                                                        | Où la trouver                                                                                                          |
+| ---------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| URL du projet    | `SUPABASE_URL` ou `NEXT_PUBLIC_SUPABASE_URL`                         | Page d'accueil du projet, sous son nom (bouton **Copy**)                                                               |
+| Clé **publique** | `SUPABASE_PUBLISHABLE_KEY` ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Tuile **API Keys** de la page d'accueil, ou Project Settings › **API Keys** : clé **Publishable** (`sb_publishable_…`) |
 
 **Pourquoi deux noms.** Next n'envoie au navigateur que les variables préfixées `NEXT_PUBLIC_`, et
 Vercel affiche un avertissement sur ce préfixe quand le nom contient « KEY » (prudence par défaut : un
@@ -300,6 +306,10 @@ Projet `workout-manager` › **Settings** › **Environment Variables** : ajoute
 intégrées au code **au moment du build** : après les avoir ajoutées ou modifiées, **redéployer** pour
 qu'elles prennent effet. Une variable marquée « sensitive » reste utilisable au build.
 
+La clé se nomme `…_PUBLISHABLE_KEY` depuis #265 (ADR
+[0049](adr/0049-module-supabase-du-kit.md)) : une variable sous l'ancien nom n'est plus lue. Avec
+l'URL seule, le build s'arrête (configuration incomplète).
+
 ### En local
 
 En local, l'application parle à un **Supabase local et jetable** (ADR
@@ -308,16 +318,23 @@ dans WSL (`docker run --rm hello-world` doit fonctionner).
 
 ```bash
 pnpm db:start    # démarre la base, l'API et l'auth, applique les migrations du dépôt
-pnpm db:status   # URL, clés locales, Studio (http://127.0.0.1:54323), boîte mail (http://127.0.0.1:54324)
+pnpm db:status   # URL, clés locales, Studio (http://127.0.0.1:24323), boîte mail (http://127.0.0.1:24324)
 pnpm db:reset    # repart d'une base vide, migrations rejouées
+pnpm db:types    # régénère les types de la base (voir « Types de la base »)
 pnpm db:stop     # arrête les conteneurs
 ```
 
-Copier `.env.example` en `.env.local` et y reporter `API_URL` et `ANON_KEY`, affichées par
-`pnpm db:status -o env`. L'affichage par défaut de `pnpm db:status` les nomme « Project URL » et
-« Publishable » ; la clé publishable marche aussi. Ces valeurs locales sont publiques et identiques
-pour toute base locale. Les liens magiques ne partent pas : ils arrivent dans la boîte mail locale.
-La connexion Google et les e-mails réels (Resend) ne se testent qu'en production.
+Copier `.env.example` en `.env.development.local` et y reporter `API_URL` et `PUBLISHABLE_KEY`,
+affichées par `pnpm db:status -o env` (« Project URL » et « Publishable » dans l'affichage par
+défaut). Pas dans `.env.local` : `next build` le lit, et `pnpm test:e2e:ci` testerait une autre
+application que le job `build` de la CI. Ces valeurs locales sont publiques et identiques pour toute
+base locale. Les liens magiques ne partent pas : ils arrivent dans la boîte mail locale. La
+connexion Google et les e-mails réels (Resend) ne se testent qu'en production.
+
+Les ports de la base locale (2432x) sont ceux du kit, comme dans les autres projets : deux bases
+locales ne tournent pas en même temps sur le poste. Arrêter l'autre (`pnpm db:stop` dans son dossier)
+ou décaler ses ports, toujours sous 32768 (`.claude/kit/supabase.md`). Après un changement de
+ports, l'URL de `.env.development.local` suit.
 
 La CLI lit aussi `.env.local`, ainsi que `.env` et les mêmes fichiers dans `supabase/`. Une
 variable `SUPABASE_*` qui y figure l'emporte sur `supabase/config.toml` (ADR 0048). Les deux
@@ -334,21 +351,22 @@ erreur. Une seule des deux, ou une URL invalide, arrête le démarrage.
 
 ### Tests e2e
 
-- `pnpm test:e2e:ci` teste l'application **configurée** si `.env.local` pointe vers la base locale
-  (démarrée) : `e2e/synchro.spec.ts` crée ses propres comptes et vérifie la synchro entre deux
-  navigateurs. Il refuse de tourner contre une base qui n'est pas locale.
-- Pour tester l'application **sans** Supabase, comme `ci.yml` :
-  `NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_ANON_KEY= pnpm test:e2e:ci`.
-- En CI, `ci.yml` teste l'application sans Supabase ; le workflow « E2E Supabase »
-  (`.github/workflows/e2e-supabase.yml`) démarre une base locale et lance les tests étiquetés
-  `@supabase`. Un nouveau test qui a besoin de la base porte cette étiquette.
-- Le workflow échoue si la base locale ne fournit pas d'URL ou de clé : `synchro.spec.ts` se
-  sauterait sinon, et un vert ne prouverait rien.
+- `pnpm test:e2e` (serveur de dev) lit `.env.development.local` : base locale démarrée,
+  `e2e/synchro.spec.ts` crée ses propres comptes et vérifie la synchro entre deux navigateurs. Il
+  refuse de tourner contre une base qui n'est pas locale.
+- `pnpm test:e2e:ci` teste l'application **sans** Supabase, comme le job `build` de `ci.yml` :
+  `next build` ne lit pas `.env.development.local`.
+- Pour rejouer le job `supabase` en local (build de production sur la base locale) :
+  `(eval "$(pnpm exec supabase status -o env)" && NEXT_PUBLIC_SUPABASE_URL=$API_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY pnpm test:e2e:ci --grep @supabase)`.
+- En CI, le job `build` de `ci.yml` teste l'application sans Supabase ; le job `supabase` démarre
+  une base locale et lance les tests étiquetés `@supabase`. Un nouveau test qui a besoin de la base
+  porte cette étiquette et reprend la garde de `e2e/supabase.spec.ts`.
+- Le job échoue si la base locale ne fournit pas d'URL ou de clé : `synchro.spec.ts` se sauterait
+  sinon, et un vert ne prouverait rien.
 - Il échoue aussi si les types de la base ne correspondent plus aux migrations (voir « Types de la
   base »).
-- Ce workflow est **bloquant par convention** : une PR ne se merge pas s'il est rouge, comme
-  `ci.yml`. Il n'est pas encore déclaré obligatoire dans GitHub ni dans Vercel ; il le deviendra en
-  passant dans le `ci.yml` du kit (TwelveLab12/claude-kit#57).
+- Le job `supabase` ne bloque le merge qu'une fois déclaré obligatoire dans la protection de `main`
+  (réglage GitHub, hors du dépôt). Le Deployment Check Vercel ne suit que le job `build`.
 
 ## Types de la base
 
@@ -359,13 +377,12 @@ diff. La commande réécrit tout le fichier, c'est pourquoi il n'a pas d'en-têt
 
 ```bash
 pnpm db:start
-pnpm exec supabase gen types typescript > src/lib/supabase/database.types.ts
-pnpm exec prettier --write src/lib/supabase/database.types.ts
+pnpm db:types    # supabase gen types typescript, puis Prettier
 ```
 
-Le workflow « E2E Supabase » lance ces mêmes commandes sur sa base locale, qui vient d'appliquer les
-migrations, et échoue si le résultat diffère du fichier du dépôt : une migration ajoutée sans
-régénérer les types ne passe pas la CI.
+Le job `supabase` de `ci.yml` lance `pnpm db:types` sur sa base locale, qui vient d'appliquer les
+migrations, et échoue si le résultat diffère du fichier du dépôt (`git status --porcelain`) : une
+migration ajoutée sans régénérer les types ne passe pas la CI.
 
 `--remote` (le projet lié) ne sert qu'à comparer avec la production, par exemple pour repérer une
 migration qui n'y est pas encore appliquée. `--linked`, l'ancienne écriture, est déprécié depuis la

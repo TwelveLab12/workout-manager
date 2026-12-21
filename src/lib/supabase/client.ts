@@ -13,7 +13,7 @@ let instance: AppSupabaseClient | null | undefined;
 export function getSupabaseClient(): AppSupabaseClient | null {
   if (instance !== undefined) return instance;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   instance = url && key ? createClient<Database>(url, key) : null;
   return instance;
 }

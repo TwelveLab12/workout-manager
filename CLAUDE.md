@@ -20,9 +20,9 @@ Maquette de départ : `docs/mockups/session.html` (écran de séance).
   d'au moins 44 px.
 - Offline-first : l'état local (stockage sur l'appareil, service worker) est la source de vérité de
   l'UI ; le réseau n'est qu'une synchronisation différée. Choix techniques à consigner en ADR.
-- Supabase : en local, toujours la base locale jetable (`pnpm db:start`, `.env.local`), jamais la
-  production (ADR 0041, `docs/supabase.md`). Un e2e qui a besoin de la base porte l'étiquette
-  `@supabase` et refuse de tourner contre une base non locale.
+- Supabase : en local, toujours la base locale jetable (`pnpm db:start`, `.env.development.local`),
+  jamais la production (ADR 0041 et 0049, `docs/supabase.md`). Un e2e qui a besoin de la base porte
+  l'étiquette `@supabase` et refuse de tourner contre une base non locale.
 - CLI Supabase v3 (ADR 0048) : ce checkout est lié au projet de production. Un agent ne lance
   jamais de commande `--remote` (ni `--linked`, `--project-ref`, `--db-url`), ni `--yes`, ni
   `config push`, `functions deploy` ou `secrets set` : une commande vers la production se donne à
@@ -39,6 +39,7 @@ Maquette de départ : `docs/mockups/session.html` (écran de séance).
 @.claude/kit/vitest.md
 @.claude/kit/playwright.md
 @.claude/kit/a11y.md
+@.claude/kit/supabase.md
 @.claude/kit/docs-adr.md
 @.claude/kit/github-ci.md
 @.claude/kit/vercel-check.md

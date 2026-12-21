@@ -80,7 +80,7 @@ describe("delete_my_account", () => {
     await expect(
       server.db.transaction(async (tx) => {
         await tx.exec("set local role authenticated");
-        await tx.query("select set_config('request.jwt.claim.sub', '', true)");
+        await tx.query(`select set_config('request.jwt.claims', '{"role":"authenticated"}', true)`);
         await tx.query("select public.delete_my_account()");
       }),
     ).rejects.toThrow(/connecté/);

@@ -1,5 +1,5 @@
 {
-  "kitVersion": "0.16.0",
+  "kitVersion": "0.17.3",
   "modules": [
     "core",
     "tailwind-shadcn",
@@ -9,6 +9,7 @@
     "vitest",
     "playwright",
     "a11y",
+    "supabase",
     "docs-adr",
     "github-ci",
     "vercel-check",
