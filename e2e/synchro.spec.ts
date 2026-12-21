@@ -2,10 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { addExercise, freezeTransitions, openToday } from "./support";
 
 // Synchro réelle entre deux appareils, contre un Supabase LOCAL (ADR 0041) : `pnpm db:start` en
-// local, démarré par le workflow en CI. La configuration vient des fichiers `.env*`, chargés comme
-// Next par playwright.config.ts. Sans elle, le test se saute (build « compte facultatif »).
+// local, démarré par le job `supabase` de ci.yml en CI. La configuration vient des fichiers `.env*`,
+// chargés comme Next par playwright.config.ts. Sans elle, le test se saute (build « compte
+// facultatif »).
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
+const key =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
 
 test.skip(!url || !key, "ce test suppose un Supabase configuré (en local : pnpm db:start)");
 
@@ -46,7 +48,7 @@ async function expectSynced(page: Page) {
   await expect(page.getByText(/^À jour, dernière synchronisation à/)).toBeVisible();
 }
 
-// Étiquette `@supabase` : le workflow « E2E Supabase » ne lance que ces tests.
+// Étiquette `@supabase` : le job `supabase` de ci.yml ne lance que ces tests.
 test(
   "une séance saisie sur un appareil se retrouve sur un autre, une fois connecté",
   { tag: "@supabase" },
