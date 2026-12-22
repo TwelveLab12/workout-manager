@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import { Minimize2 } from "lucide-react";
 import { cn } from "cn";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -13,7 +13,7 @@ import { formatNumber } from "@/lib/format";
 import { SetRestRow } from "./set-rest-row";
 import { REPS_LABEL, weightLabel } from "./set-row";
 import { TimerBanner } from "./timer-banner";
-import type { RestTimerControls } from "./use-session-timer";
+import type { EndedRest, RestTimerControls } from "./use-session-timer";
 
 /** Distance horizontale (px) à partir de laquelle un glissement change de série. */
 const SWIPE_THRESHOLD = 60;
@@ -73,6 +73,10 @@ interface FullscreenSessionProps {
   ) => void;
   /** Chrono des pauses : le même que celui de l'écran de séance. */
   timer: RestTimerControls;
+  /** Le bandeau du chrono : l'écran de séance y cherche le focus quand un repos finit. */
+  bannerRef?: Ref<HTMLElement>;
+  /** Le dernier repos fini alors que ce bandeau avait le focus. */
+  endedRest?: EndedRest | null;
 }
 
 /**
@@ -89,6 +93,8 @@ export function FullscreenSession({
   items,
   onChangeSet,
   timer,
+  bannerRef,
+  endedRest = null,
 }: FullscreenSessionProps) {
   const exercises = useMemo(
     () => items.filter((item): item is ExerciseItem => item.type === "exercise"),
@@ -137,17 +143,29 @@ export function FullscreenSession({
     );
   }
 
-  /** « Arrêter » disparaît avec le bandeau : le focus passe au chrono du repos affiché, sinon au titre. */
+  /**
+   * Le bandeau disparaît avec le chrono : le focus passe au chrono de ce repos (série ou pause entre
+   * exercices) s'il est affiché, sinon au titre.
+   */
+  function focusRest(id: string, options?: FocusOptions) {
+    const toggle = container.current?.querySelector<HTMLElement>(`[data-focus="set-rest:${id}"]`);
+    (toggle ?? heading.current)?.focus(options);
+  }
+
   function stopTimer() {
-    // Le chrono qui tourne peut être celui d'une série ou d'une pause entre exercices.
-    const toggle = timer.runningId
-      ? container.current?.querySelector<HTMLElement>(`[data-focus="set-rest:${timer.runningId}"]`)
-      : null;
     // Le focus part avant l'arrêt : le bouton « Arrêter » disparaît au rendu suivant, et déplacer le
     // focus après risquerait de le laisser tomber sur <body> (WCAG 2.4.3).
-    (toggle ?? heading.current)?.focus();
+    if (timer.runningId !== null) focusRest(timer.runningId);
     timer.onStop();
   }
+
+  // Dès que le bandeau est retiré, avant que le dialogue ne ramène à lui un focus qu'il croit perdu.
+  const focusEndedRest = useEffectEvent((rest: EndedRest) =>
+    focusRest(rest.id, { preventScroll: rest.preventScroll }),
+  );
+  useLayoutEffect(() => {
+    if (endedRest) focusEndedRest(endedRest);
+  }, [endedRest]);
 
   function onPointerDown(event: React.PointerEvent) {
     // Un second doigt (pincement) ne démarre pas un autre glissement.
@@ -180,6 +198,7 @@ export function FullscreenSession({
       >
         {timer.runningId !== null && (
           <TimerBanner
+            ref={bannerRef}
             remaining={timer.remaining}
             paused={timer.paused}
             onPause={timer.onPause}

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { a11yViolations } from "@/test/a11y";
@@ -63,8 +63,28 @@ describe("SetRestRow", () => {
     expect(onResume).toHaveBeenCalledTimes(1);
   });
 
-  it("garde un nom constant pour le bouton du chrono et désactive « Réinitialiser » à l'arrêt", () => {
-    setup();
-    expect(screen.getByRole("button", { name: /Réinitialiser le repos/ })).toBeDisabled();
+  it("à l'arrêt, « Réinitialiser » est annoncé désactivé, sans effet, et hors de la tabulation", async () => {
+    const { user, onReset } = setup();
+    const reset = screen.getByRole("button", { name: /Réinitialiser le repos/ });
+    expect(reset).toHaveAttribute("aria-disabled", "true");
+    await user.click(reset);
+    expect(onReset).not.toHaveBeenCalled();
+
+    act(() => reset.blur());
+    await user.tab();
+    await user.tab();
+    expect(reset).not.toHaveFocus();
+  });
+
+  it("en cours, « Réinitialiser » se rejoint au clavier et rend le focus au bouton du chrono", async () => {
+    const { user, onReset } = setup({ running: true, remaining: 72 });
+    const reset = screen.getByRole("button", { name: /Réinitialiser le repos/ });
+    expect(reset).toHaveAttribute("aria-disabled", "false");
+    await user.tab();
+    await user.tab();
+    expect(reset).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(onReset).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: /Chrono du repos/ })).toHaveFocus();
   });
 });

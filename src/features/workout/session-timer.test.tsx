@@ -449,7 +449,7 @@ describe("fin du repos", () => {
     expect(alarm.cancelAlarm).not.toHaveBeenCalled();
   });
 
-  describe("focus (#295)", () => {
+  describe("focus (#295, #297)", () => {
     /** Amène le repos à zéro sans l'attendre, puis laisse passer le déplacement de focus qui suit. */
     async function endRest() {
       const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 10 * 60_000);
@@ -526,6 +526,38 @@ describe("fin du repos", () => {
       expect(name).toHaveFocus();
       await closeDialog(user);
       await waitFor(() => expect(button("Modifier l'exercice Squat")).toHaveFocus());
+    });
+
+    it("sur « Réinitialiser », il y reste : le bouton ne se désactive pas pour le navigateur", async () => {
+      const user = await renderSession();
+      await user.click(button(SQUAT_REST));
+      const reset = button("Réinitialiser le repos après la série 1");
+      act(() => reset.focus());
+      await endRest();
+      expect(reset).toHaveFocus();
+      // jsdom laisse le focus sur un bouton `disabled` ; un navigateur le fait tomber sur <body>.
+      expect(reset).toBeEnabled();
+      expect(reset).toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("sur le bandeau du plein écran, il va au repos affiché", async () => {
+      const user = await renderSession();
+      const dialog = await openDialog(user, "Mode série par série");
+      const toggle = within(dialog).getByRole("button", { name: SQUAT_REST });
+      await user.click(toggle);
+      focusBanner();
+      await endRest();
+      expect(toggle).toHaveFocus();
+    });
+
+    it("sur le bandeau du plein écran, il va au titre si ce repos n'est plus affiché", async () => {
+      const user = await renderSession();
+      const dialog = await openDialog(user, "Mode série par série");
+      await user.click(within(dialog).getByRole("button", { name: SQUAT_REST }));
+      await user.click(within(dialog).getByRole("button", { name: "Série suivante" }));
+      focusBanner();
+      await endRest();
+      expect(within(dialog).getByRole("heading", { name: "Série 2 / 3" })).toHaveFocus();
     });
 
     it("en plein écran, hors du bandeau, il ne bouge pas", async () => {
