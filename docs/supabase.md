@@ -18,12 +18,12 @@ local. Elle s'applique soit par l'intégration GitHub de Supabase, soit à la ma
 - `src/test/supabase-database.ts` : un Postgres en mémoire (PGlite) équipé comme Supabase (rôles,
   `auth.uid()` lu dans les claims du JWT), puis les migrations du dépôt. Il sert à
   `src/test/supabase-rls.test.ts`, qui échoue si une table de `public` n'a pas la sécurité par
-  ligne, et à `src/lib/supabase/workouts-schema.test.ts`, qui teste les politiques et les
-  déclencheurs. Lancés par `pnpm test`, sans Docker ni compte. PGlite embarque sa propre version de
-  Postgres, fixée par `@electric-sql/pglite` et parfois plus récente que celle de Supabase
-  (`major_version` de `supabase/config.toml`) : une migration qui passe ici peut échouer sur
-  Supabase. Le job `supabase` de `ci.yml`, qui applique les migrations sur un vrai Supabase local
-  (ADR [0041](adr/0041-tests-sur-supabase-local.md)), fait foi.
+  ligne, et à `src/lib/supabase/workouts-schema.test.ts` et `library-schema.test.ts`, qui testent
+  les politiques, les déclencheurs et les contraintes de forme. Lancés par `pnpm test`, sans Docker
+  ni compte. PGlite embarque sa propre version de Postgres, fixée par `@electric-sql/pglite` et
+  parfois plus récente que celle de Supabase (`major_version` de `supabase/config.toml`) : une
+  migration qui passe ici peut échouer sur Supabase. Le job `supabase` de `ci.yml`, qui applique les
+  migrations sur un vrai Supabase local (ADR [0041](adr/0041-tests-sur-supabase-local.md)), fait foi.
 
 ## Créer le projet
 
