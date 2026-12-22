@@ -10,6 +10,7 @@ import { NumberField } from "@/components/number-field";
 import { totalWeight } from "@/domain/weight-step";
 import type { ExerciseItem, RestItem, WorkoutItem, WorkoutSet } from "@/domain/workout";
 import { formatNumber } from "@/lib/format";
+import { INERT_LOOK } from "./inert-look";
 import { SetRestRow } from "./set-rest-row";
 import { REPS_LABEL, weightLabel } from "./set-row";
 import { TimerBanner } from "./timer-banner";
@@ -331,7 +332,10 @@ function NavButton({
       title={label}
       aria-disabled={disabled}
       onClick={() => !disabled && onClick()}
-      className="grid min-h-14 place-items-center rounded-xl border border-input bg-card hover:bg-secondary aria-disabled:opacity-50"
+      className={cn(
+        "grid min-h-14 place-items-center rounded-xl border border-input bg-card aria-disabled:border-input/50",
+        INERT_LOOK,
+      )}
     >
       <svg
         width="24"

@@ -2,8 +2,10 @@
 
 import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
+import { cn } from "cn";
 import type { ExerciseItem, WorkoutItem, WorkoutSet } from "@/domain/workout";
 import { formatClock, formatNumber } from "@/lib/format";
+import { INERT_LOOK } from "./inert-look";
 import { GripIcon, SortableItem, SortableList } from "./sortable";
 
 interface ReorderListProps {
@@ -136,7 +138,10 @@ function MoveButton({
       aria-disabled={blocked}
       data-focus={focusKey}
       onClick={() => (blocked ? onBlocked() : onClick())}
-      className="grid size-11 shrink-0 place-items-center rounded-[10px] border border-border bg-card hover:bg-secondary aria-disabled:opacity-50"
+      className={cn(
+        "grid size-11 shrink-0 place-items-center rounded-[10px] border border-border bg-card aria-disabled:border-border/50",
+        INERT_LOOK,
+      )}
     >
       <Icon size={20} aria-hidden="true" />
     </button>

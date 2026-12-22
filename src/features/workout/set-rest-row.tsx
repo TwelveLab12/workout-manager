@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { cn } from "cn";
 import { formatClock } from "@/lib/format";
+import { INERT_LOOK } from "./inert-look";
 import type { RestTimerControls } from "./use-session-timer";
 
 interface SetRestRowProps extends Pick<
@@ -81,9 +82,7 @@ export function SetRestRow({
         {ticking ? <PauseIcon /> : <PlayIcon />}
       </button>
       {/* `aria-disabled` et non `disabled` : le repos peut finir seul pendant que ce bouton a le focus,
-          qui tomberait sur <body> (WCAG 2.4.3). À l'arrêt, il reste hors de la tabulation. Ce sont ses
-          couleurs qui pâlissent, pas son opacité : elle affaiblirait aussi l'anneau de focus. Le
-          contraste élevé de Windows remplace ces couleurs, d'où `GrayText`. */}
+          qui tomberait sur <body> (WCAG 2.4.3). À l'arrêt, il reste hors de la tabulation. */}
       <button
         type="button"
         onClick={() => {
@@ -94,7 +93,10 @@ export function SetRestRow({
         aria-disabled={idle}
         tabIndex={idle ? -1 : undefined}
         aria-label={`Réinitialiser le repos ${where}`}
-        className="grid size-11 place-items-center rounded-full border border-input bg-card text-foreground not-aria-disabled:hover:bg-secondary aria-disabled:border-input/50 aria-disabled:bg-card/50 aria-disabled:text-foreground/50 forced-colors:aria-disabled:border-[GrayText] forced-colors:aria-disabled:text-[GrayText]"
+        className={cn(
+          "grid size-11 place-items-center rounded-full border border-input bg-card text-foreground aria-disabled:border-input/50",
+          INERT_LOOK,
+        )}
       >
         <ResetIcon />
       </button>
