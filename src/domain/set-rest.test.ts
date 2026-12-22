@@ -85,7 +85,8 @@ describe("restToStart", () => {
 });
 
 describe("hasRest", () => {
-  const items = [exercise(90, [undefined]), createRest({ id: "r", now: NOW, durationSec: 60 })];
+  const between = createRest({ id: "r", now: NOW, durationSec: 60 });
+  const items = [exercise(90, [undefined, 0, undefined]), between];
 
   it("reconnaît la pause d'une série et une pause entre exercices", () => {
     expect(hasRest(items, "s0")).toBe(true);
@@ -95,5 +96,11 @@ describe("hasRest", () => {
   it("ne reconnaît plus une pause retirée", () => {
     expect(hasRest(items, "s9")).toBe(false);
     expect(hasRest([], "r")).toBe(false);
+  });
+
+  it("ne donne pas de pause à la dernière série, ni à une série sans pause réglée ou enchaînée", () => {
+    expect(hasRest(items, "s2")).toBe(false);
+    expect(hasRest(items, "s1")).toBe(false);
+    expect(hasRest([exercise(undefined, [undefined, undefined])], "s0")).toBe(false);
   });
 });
