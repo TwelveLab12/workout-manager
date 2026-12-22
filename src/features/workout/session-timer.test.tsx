@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { DEFAULT_PREFERENCES, type Preferences } from "@/domain/preferences";
 import type { WorkoutSet } from "@/domain/workout";
 import { savePreferences } from "@/lib/preferences/preferences-store";
@@ -10,6 +10,7 @@ import { seedSession } from "@/test/session-fixture";
 import {
   announcements,
   button,
+  closeDialog,
   expectNoDialog,
   openDialog,
   openMenu,
@@ -39,6 +40,15 @@ afterEach(() => {
 const SQUAT_REST = "Chrono du repos après la série 1";
 const banner = () => screen.queryByRole("region", { name: "Chrono de repos" });
 const bannerButton = (name: string) => within(banner()!).getByRole("button", { name });
+
+/** Passe en mode « Réorganiser » ; renvoie « Terminer la réorganisation », qui y prend le focus. */
+async function enterReorder(user: UserEvent) {
+  const menu = await openMenu(user);
+  await user.click(within(menu).getByRole("button", { name: "Réorganiser" }));
+  const done = await screen.findByRole("button", { name: "Terminer la réorganisation" });
+  await waitFor(() => expect(done).toHaveFocus());
+  return done;
+}
 
 interface SessionOptions {
   squatSets?: number;
@@ -104,6 +114,14 @@ describe("bandeau du chrono", () => {
     await user.click(button(SQUAT_REST));
     await user.click(bannerButton("Arrêter le chrono"));
     await waitFor(() => expect(button(SQUAT_REST)).toHaveFocus());
+  });
+
+  it("à l'arrêt en mode « Réorganiser », sans ligne de repos, rend le focus à la barre du bas", async () => {
+    const user = await renderSession();
+    await user.click(button(SQUAT_REST));
+    const done = await enterReorder(user);
+    await user.click(bannerButton("Arrêter le chrono"));
+    await waitFor(() => expect(done).toHaveFocus());
   });
 });
 
@@ -429,6 +447,109 @@ describe("fin du repos", () => {
     expect(vibrate).toHaveBeenCalledExactlyOnceWith([200, 100, 200]);
     expect(alarm.scheduleAlarm).toHaveBeenCalledExactlyOnceWith(1, "classic");
     expect(alarm.cancelAlarm).not.toHaveBeenCalled();
+  });
+
+  describe("focus (#295)", () => {
+    /** Amène le repos à zéro sans l'attendre, puis laisse passer le déplacement de focus qui suit. */
+    async function endRest() {
+      const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 10 * 60_000);
+      onTestFinished(() => clock.mockRestore());
+      await expectAnnounced("Repos terminé");
+      await settle();
+      expect(banner()).not.toBeInTheDocument();
+    }
+
+    const focusBanner = (name = "Pause du chrono") => act(() => bannerButton(name).focus());
+
+    it.each(["Pause du chrono", "Arrêter le chrono"])(
+      "sur « %s », il va au repos de la série",
+      async (name) => {
+        const user = await renderSession();
+        await user.click(button(SQUAT_REST));
+        focusBanner(name);
+        await endRest();
+        expect(button(SQUAT_REST)).toHaveFocus();
+      },
+    );
+
+    it("sur le bandeau, il va à la pause entre exercices", async () => {
+      const user = await renderSession();
+      await user.click(button("Lancer la pause"));
+      focusBanner();
+      await endRest();
+      expect(button("Modifier la durée de la pause, 2:00")).toHaveFocus();
+    });
+
+    it("sur le bandeau en mode « Réorganiser », sans ligne de repos, il va à la barre du bas", async () => {
+      const user = await renderSession();
+      await user.click(button(SQUAT_REST));
+      const done = await enterReorder(user);
+      focusBanner();
+      await endRest();
+      expect(done).toHaveFocus();
+    });
+
+    it.each([
+      { how: "au clavier, la page défile jusqu'à la ligne", visible: true },
+      { how: "au doigt, la page ne saute pas à la ligne", visible: false },
+    ])("sur le bandeau, $how", async ({ visible }) => {
+      const user = await renderSession();
+      await user.click(button(SQUAT_REST));
+      focusBanner();
+      // jsdom ne sait pas si le focus vient du clavier ou du doigt : on le lui dit.
+      const pause = bannerButton("Pause du chrono");
+      const matches = pause.matches.bind(pause);
+      vi.spyOn(pause, "matches").mockImplementation((selector) =>
+        selector === ":focus-visible" ? visible : matches(selector),
+      );
+      const focus = vi.spyOn(button(SQUAT_REST), "focus");
+      await endRest();
+      expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: !visible });
+    });
+
+    it("dans un champ, il ne bouge pas", async () => {
+      const user = await renderSession();
+      await user.click(button(SQUAT_REST));
+      const reps = screen.getByRole("textbox", { name: "Reps, série 1 de Squat" });
+      await user.click(reps);
+      await endRest();
+      expect(reps).toHaveFocus();
+    });
+
+    it("dans une feuille, il ne bouge pas, puis revient au bouton qui l'a ouverte", async () => {
+      const user = await renderSession();
+      await user.click(button(SQUAT_REST));
+      const sheet = await openDialog(user, "Modifier l'exercice Squat");
+      const name = within(sheet).getAllByRole("textbox")[0]!;
+      await user.click(name);
+      await endRest();
+      expect(name).toHaveFocus();
+      await closeDialog(user);
+      await waitFor(() => expect(button("Modifier l'exercice Squat")).toHaveFocus());
+    });
+
+    it("en plein écran, hors du bandeau, il ne bouge pas", async () => {
+      const user = await renderSession();
+      const dialog = await openDialog(user, "Mode série par série");
+      await user.click(within(dialog).getByRole("button", { name: SQUAT_REST }));
+      const next = within(dialog).getByRole("button", { name: "Série suivante" });
+      act(() => next.focus());
+      await endRest();
+      expect(next).toHaveFocus();
+    });
+
+    it("sur le bandeau, il va à la pause même si une image passe avant le rendu", async () => {
+      const user = await renderSession();
+      await user.click(button("Lancer la pause"));
+      focusBanner();
+      vi.stubGlobal("requestAnimationFrame", (draw: FrameRequestCallback) => {
+        queueMicrotask(() => draw(0));
+        return 0;
+      });
+      onTestFinished(() => void vi.unstubAllGlobals());
+      await endRest();
+      expect(button("Modifier la durée de la pause, 2:00")).toHaveFocus();
+    });
   });
 });
 

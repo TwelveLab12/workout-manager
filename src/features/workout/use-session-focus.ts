@@ -30,15 +30,16 @@ export function useSessionFocus({ sheetOpen }: { sheetOpen: boolean }) {
   /**
    * Après une suppression, l'élément qui avait le focus quitte la page : on le pose sur le voisin.
    * Si une feuille est ouverte, c'est elle qui le fait en se refermant (voir `getReturnFocus`).
+   * `preventScroll` : sans faire défiler la page, quand rien n'a été demandé à cet instant.
    */
-  function moveFocusTo(requested: string[]) {
+  function moveFocusTo(requested: string[], { preventScroll = false } = {}) {
     // « + Exercice » est toujours là : dernier recours quand plus aucun voisin n'existe.
     const keys = [...requested, "add-exercise"];
     pending.current = keys;
     if (sheetOpen) return;
     requestAnimationFrame(() => {
       pending.current = null;
-      findFocusTarget(keys)?.focus();
+      findFocusTarget(keys)?.focus({ preventScroll });
     });
   }
 

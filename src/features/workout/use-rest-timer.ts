@@ -20,9 +20,10 @@ export interface RestAlarm {
  * En pause, le temps restant est figé ; à la reprise, l'échéance repart de ce reste.
  *
  * L'alerte sonore (`alarm`) est programmée au départ et à la reprise, annulée à l'arrêt et en pause.
- * À l'échéance elle n'est pas annulée : c'est elle qui sonne.
+ * À l'échéance elle n'est pas annulée : c'est elle qui sonne. `onFinish` reçoit alors le repos qui
+ * vient de finir, avant le rendu qui l'efface.
  */
-export function useRestTimer(onFinish?: () => void, alarm?: RestAlarm) {
+export function useRestTimer(onFinish?: (id: string) => void, alarm?: RestAlarm) {
   const [running, setRunning] = useState<Running | null>(null);
   // Miroir synchrone de `running` : les actions y lisent l'état courant sans effet de bord dans un updater.
   const current = useRef<Running | null>(null);
@@ -49,7 +50,7 @@ export function useRestTimer(onFinish?: () => void, alarm?: RestAlarm) {
         // Coupé tout de suite : l'effet ne se nettoie qu'après le prochain rendu.
         clearInterval(timer);
         update(null);
-        finish.current?.();
+        finish.current?.(runningId);
       } else if (current.current && current.current.remaining !== remaining) {
         update({ ...current.current, remaining });
       }

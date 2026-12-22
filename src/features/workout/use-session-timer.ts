@@ -28,19 +28,23 @@ export interface RestTimerControls {
 interface SessionTimerOptions {
   announce: (text: string) => void;
   preferences: Preferences;
+  /** Le repos `id` arrive à zéro : ses boutons vont disparaître, mais sont encore dans la page. */
+  onFinish: (id: string) => void;
 }
 
 /**
  * Le chrono de la séance : repos, sonnerie, annonces, vibration et écran allumé. Il ignore le focus :
- * c'est à celui qui fait disparaître un bouton de déplacer le focus, avant d'appeler le chrono.
+ * c'est à celui qui fait disparaître un bouton de déplacer le focus, avant d'appeler le chrono. Quand
+ * le repos finit seul, `onFinish` prévient l'écran, qui s'en charge.
  */
-export function useSessionTimer({ announce, preferences }: SessionTimerOptions) {
+export function useSessionTimer({ announce, preferences, onFinish }: SessionTimerOptions) {
   // Le son vient de l'alerte programmée au départ du repos (il sonne écran verrouillé) ; ici, seuls
   // l'annonce et la vibration, pour quand l'application est au premier plan.
   const timer = useRestTimer(
-    () => {
+    (id) => {
       announce("Repos terminé");
       navigator.vibrate?.([200, 100, 200]);
+      onFinish(id);
     },
     {
       schedule: (seconds) => {
