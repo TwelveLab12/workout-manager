@@ -1,12 +1,20 @@
 import "fake-indexeddb/auto";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES, type Preferences } from "@/domain/preferences";
+import type { WorkoutSet } from "@/domain/workout";
 import { savePreferences } from "@/lib/preferences/preferences-store";
 import { database, repository, setupSessionDatabase } from "@/test/session-database";
 import { seedSession } from "@/test/session-fixture";
-import { announcements, button, openDialog, openMenu, settle } from "@/test/session-screen";
+import {
+  announcements,
+  button,
+  expectNoDialog,
+  openDialog,
+  openMenu,
+  settle,
+} from "@/test/session-screen";
 import { WorkoutScreen } from "./workout-screen";
 
 const alarm = vi.hoisted(() => ({ scheduleAlarm: vi.fn(), cancelAlarm: vi.fn() }));
@@ -32,12 +40,25 @@ const SQUAT_REST = "Chrono du repos après la série 1";
 const banner = () => screen.queryByRole("region", { name: "Chrono de repos" });
 const bannerButton = (name: string) => within(banner()!).getByRole("button", { name });
 
+interface SessionOptions {
+  squatSets?: number;
+  squatRest?: number;
+  /** Ce que toutes les séries de Squat ont de particulier. */
+  squatSet?: Partial<WorkoutSet>;
+  restAfterFirstSec?: number;
+}
+
 /** Squat (2 séries, 1:30 entre elles), pause de 2:00, Tirage (1 série). */
-async function renderSession({ squatSets = 2, squatRest = 90, restAfterFirstSec = 120 } = {}) {
+async function renderSession({
+  squatSets = 2,
+  squatRest = 90,
+  squatSet,
+  restAfterFirstSec = 120,
+}: SessionOptions = {}) {
   await seedSession(
     repository,
     [
-      { name: "Squat", sets: squatSets, restSec: squatRest },
+      { name: "Squat", sets: squatSets, restSec: squatRest, set: squatSet },
       { name: "Tirage", sets: 1 },
     ],
     { restAfterFirstSec },
@@ -256,6 +277,110 @@ describe("arrêts silencieux", () => {
     await user.click(await screen.findByRole("button", { name: "Annuler" }));
     expect(await screen.findByRole("heading", { name: "Tirage" })).toBeInTheDocument();
     expect(banner()).toBeInTheDocument();
+  });
+
+  describe("réglage changé pendant le repos de la série 1 (#293)", () => {
+    const SET = "Modifier la série 1 de Squat";
+    const SET_REST = "Pause après la série 1 de Squat";
+    const EXERCISE = "Modifier l'exercice Squat";
+
+    /** Lance le repos de la série 1 de Squat, parmi trois. */
+    async function startRest(options: SessionOptions = {}) {
+      const user = await renderSession({ squatSets: 3, ...options });
+      await user.click(button(SQUAT_REST));
+      await waitFor(() => expect(announcements()).not.toEqual([]));
+      expect(banner()).toBeInTheDocument();
+      return user;
+    }
+
+    /** Change un réglage dans la feuille `name`, qui se ferme : ouverte, elle masquerait le bandeau. */
+    async function changeInSheet(
+      user: UserEvent,
+      name: string,
+      change: (sheet: ReturnType<typeof within>) => Promise<void>,
+    ) {
+      await change(within(await openDialog(user, name)));
+      await expectNoDialog();
+      // La ligne de repos et le bandeau ont pu disparaître : le focus revient quand même au bouton.
+      await waitFor(() => expect(button(name)).toHaveFocus());
+    }
+
+    const save = (user: UserEvent, sheet: ReturnType<typeof within>) =>
+      user.click(sheet.getByRole("button", { name: "Enregistrer" }));
+
+    function expectStopped() {
+      expect(screen.queryByRole("button", { name: SQUAT_REST })).not.toBeInTheDocument();
+      expect(banner()).not.toBeInTheDocument();
+      expect(alarm.cancelAlarm).toHaveBeenCalled();
+    }
+
+    function expectRunning() {
+      expect(button(SQUAT_REST)).toBeInTheDocument();
+      expect(banner()).toBeInTheDocument();
+      expect(alarm.cancelAlarm).not.toHaveBeenCalled();
+    }
+
+    it("enchaîner la série avec la suivante arrête le chrono", async () => {
+      const user = await startRest();
+      await expectSilent(() =>
+        changeInSheet(user, SET, async (sheet) => {
+          await user.click(sheet.getByRole("checkbox", { name: /Enchaîner sans pause/ }));
+          await save(user, sheet);
+        }),
+      );
+      expectStopped();
+    });
+
+    it("retirer la pause de l'exercice arrête le chrono", async () => {
+      const user = await startRest();
+      await expectSilent(() =>
+        changeInSheet(user, EXERCISE, async (sheet) => {
+          await user.click(sheet.getByRole("radio", { name: "Aucune" }));
+          await save(user, sheet);
+        }),
+      );
+      expectStopped();
+    });
+
+    it("reprendre la pause de l'exercice, qui n'en a pas, arrête le chrono", async () => {
+      const user = await startRest({ squatRest: 0, squatSet: { restSec: 60 } });
+      await expectSilent(() =>
+        changeInSheet(user, SET_REST, (sheet) =>
+          user.click(sheet.getByRole("button", { name: "Reprendre la pause de l'exercice" })),
+        ),
+      );
+      expectStopped();
+    });
+
+    it("changer la durée de la pause de l'exercice laisse le chrono tourner", async () => {
+      const user = await startRest();
+      await changeInSheet(user, EXERCISE, async (sheet) => {
+        await user.click(sheet.getByRole("radio", { name: "2:00" }));
+        await save(user, sheet);
+      });
+      await settle();
+      expectRunning();
+    });
+
+    it("changer la durée de la pause de la série laisse le chrono tourner", async () => {
+      const user = await startRest();
+      await changeInSheet(user, SET_REST, async (sheet) => {
+        await user.click(sheet.getByRole("button", { name: "2:00" }));
+        await save(user, sheet);
+      });
+      await settle();
+      expectRunning();
+    });
+
+    it("retirer la pause de l'exercice laisse tourner celle qui est propre à la série", async () => {
+      const user = await startRest({ squatSet: { restSec: 60 } });
+      await changeInSheet(user, EXERCISE, async (sheet) => {
+        await user.click(sheet.getByRole("radio", { name: "Aucune" }));
+        await save(user, sheet);
+      });
+      await settle();
+      expectRunning();
+    });
   });
 });
 

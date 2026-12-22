@@ -11,6 +11,12 @@ import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
 /** Un changement du domaine appliqué à la séance courante (voir `src/domain/operations.ts`). */
 export type Change = (workout: Workout) => OperationResult | Workout;
 
+/** Ce que donne un changement sur cette séance : accepté ou refusé par le domaine. */
+export function outcomeOf(change: Change, workout: Workout): OperationResult {
+  const result = change(workout);
+  return "ok" in result ? result : { ok: true, workout: result };
+}
+
 export interface UndoState {
   message: string;
   /** Séance telle qu'elle était avant le changement annulable. */
@@ -62,8 +68,7 @@ function reducer(state: SessionState, action: Action): SessionState {
       return state.status === "ready" && state.undo ? { ...state, undo: null } : state;
     case "apply": {
       if (state.status !== "ready") return state;
-      const result = action.change(state.workout);
-      const outcome = "ok" in result ? result : { ok: true as const, workout: result };
+      const outcome = outcomeOf(action.change, state.workout);
       if (!outcome.ok) return { ...state, rejected: outcome.issues };
       return {
         ...state,

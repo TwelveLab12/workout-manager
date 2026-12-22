@@ -22,7 +22,7 @@ import {
 import type { EditableSession } from "./sheets/sheet-state";
 import type { SessionFocus } from "./use-session-focus";
 import type { SessionTimer } from "./use-session-timer";
-import type { UndoState } from "./use-workout-session";
+import { outcomeOf, type Change, type UndoState } from "./use-workout-session";
 
 interface SessionCommandsOptions {
   session: EditableSession & {
@@ -37,12 +37,12 @@ interface SessionCommandsOptions {
 
 /**
  * Les commandes de la séance qui se font sans feuille : chacune change la séance, et dit au chrono et
- * au focus ce qu'ils ont à faire.
+ * au focus ce qu'ils ont à faire. Les feuilles changent la séance par `apply`, rendu avec elles.
  */
 export function useSessionCommands({ session, focus, timer, announce }: SessionCommandsOptions) {
   // Sans aucun hook ici, React Compiler sauterait cette fonction : les commandes changeraient à chaque rendu.
   "use memo";
-  const { workout, undo, apply, onUndo, now } = session;
+  const { workout, undo, onUndo, now } = session;
   const { runningId } = timer.controls;
 
   /** Arrête le chrono si le changement retire la pause en cours. */
@@ -50,9 +50,18 @@ export function useSessionCommands({ session, focus, timer, announce }: SessionC
     if (runningId && !hasRest(next.items, runningId)) timer.stop();
   }
 
+  /**
+   * Point de passage de tout changement de la séance, commandes et feuilles : une pause peut
+   * disparaître par une suppression, un déplacement ou un simple réglage. Un changement refusé laisse
+   * le chrono tel quel.
+   */
+  function apply(change: Change, undoMessage?: string) {
+    const outcome = outcomeOf(change, workout);
+    if (outcome.ok) stopTimerIfRemoved(outcome.workout);
+    session.apply(change, undoMessage);
+  }
+
   function deleteExercise(exerciseId: string) {
-    const preview = removeExercise(workout, exerciseId, now());
-    if (preview.ok) stopTimerIfRemoved(preview.workout);
     focus.moveFocusAfterRemoval({
       focusKeys: focusKeysAfterExerciseRemoved(workout.items, exerciseId),
       focusKeysIfUndone: [`exercise:${exerciseId}`],
@@ -61,21 +70,12 @@ export function useSessionCommands({ session, focus, timer, announce }: SessionC
   }
 
   function deleteSet(exerciseId: string, setId: string) {
-    const preview = removeSet(workout, exerciseId, setId, now());
-    if (preview.ok) stopTimerIfRemoved(preview.workout);
     const sets = findExercise(workout.items, exerciseId)?.sets ?? [];
     focus.moveFocusAfterRemoval({
       focusKeys: focusKeysAfterSetRemoved({ id: exerciseId, sets }, setId),
       focusKeysIfUndone: [`set:${setId}`, `add-set:${exerciseId}`],
     });
     apply((w) => removeSet(w, exerciseId, setId, now()), "Série supprimée");
-  }
-
-  /** Une série déplacée en dernière position, ou qui le devient, perd sa pause (ADR 0014). */
-  function reorderSet(exerciseId: string, setId: string, toIndex: number) {
-    const preview = moveSet(workout, exerciseId, setId, toIndex, now());
-    if (preview.ok) stopTimerIfRemoved(preview.workout);
-    apply((w) => moveSet(w, exerciseId, setId, toIndex, now()));
   }
 
   /**
@@ -93,7 +93,6 @@ export function useSessionCommands({ session, focus, timer, announce }: SessionC
   }
 
   function deleteRest(restId: string) {
-    if (runningId === restId) timer.stop();
     focus.moveFocusAfterRemoval({
       focusKeys: focusKeysAfterRestRemoved(workout.items, restId),
       focusKeysIfUndone: [`rest:${restId}`],
@@ -121,6 +120,7 @@ export function useSessionCommands({ session, focus, timer, announce }: SessionC
   }
 
   return {
+    apply,
     deleteExercise,
     deleteSet,
     deleteRest,
@@ -129,7 +129,8 @@ export function useSessionCommands({ session, focus, timer, announce }: SessionC
       apply((w) => duplicateSet(w, exerciseId, setId, crypto.randomUUID(), now())),
     moveExercise: (id: string, toIndex: number) =>
       apply((w) => moveExercise(w, id, toIndex, now())),
-    moveSet: reorderSet,
+    moveSet: (exerciseId: string, setId: string, toIndex: number) =>
+      apply((w) => moveSet(w, exerciseId, setId, toIndex, now())),
     undoLast,
     finish,
     resume,
