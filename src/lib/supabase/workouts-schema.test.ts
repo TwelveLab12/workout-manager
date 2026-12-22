@@ -277,7 +277,7 @@ describe("contraintes de forme", () => {
       over.deleted_at ?? base.deleted_at,
     ]);
   };
-  const doc = (changes: Record<string, unknown> = {}) => ({
+  const doc = (changes: Record<string, unknown> = {}): Record<string, unknown> => ({
     ...JSON.parse(workout(W1).data),
     ...changes,
   });
@@ -308,6 +308,24 @@ describe("contraintes de forme", () => {
 
   it("refuse un état de suppression qui diffère de la colonne", async () => {
     await expect(insert(doc({ deletedAt: T1 }))).rejects.toThrow(/workouts_data_is_workout/);
+  });
+
+  // Une contrainte CHECK dont l'expression vaut NULL est satisfaite : une clé absente, comparée avec
+  // « = », passait (#266).
+  it.each(["id", "date", "items", "createdAt", "updatedAt"])(
+    "refuse un document sans « %s », absent ou nul",
+    async (key) => {
+      const missing = doc();
+      delete missing[key];
+      await expect(insert(missing)).rejects.toThrow(/workouts_data_is_workout/);
+      await expect(insert(doc({ [key]: null }))).rejects.toThrow(/workouts_data_is_workout/);
+    },
+  );
+
+  it("accepte une séance non supprimée dont le document n'a pas de « deletedAt »", async () => {
+    const missing = doc();
+    delete missing.deletedAt;
+    await expect(insert(missing)).resolves.toBeDefined();
   });
 
   it("refuse un document de plus de 1 Mo", async () => {
