@@ -114,6 +114,8 @@ qu'elle est ouverte.
 
 - **#233** : en couleurs forcées (contraste élevé de Windows), la carte « Séance terminée »
   focalisée par script n'a plus d'indicateur de focus (RGAA 10.7 ; WCAG 2.4.7, 1.4.11).
+- **#301** : l'anneau de focus pâlit avec les boutons du compte pendant un envoi, et avec la poignée
+  pendant un déplacement au clavier (RGAA 10.7 ; WCAG 1.4.11). À mesurer.
 
 ## Tenir ce document à jour
 
