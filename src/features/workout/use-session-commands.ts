@@ -71,6 +71,13 @@ export function useSessionCommands({ session, focus, timer, announce }: SessionC
     apply((w) => removeSet(w, exerciseId, setId, now()), "Série supprimée");
   }
 
+  /** Une série déplacée en dernière position, ou qui le devient, perd sa pause (ADR 0014). */
+  function reorderSet(exerciseId: string, setId: string, toIndex: number) {
+    const preview = moveSet(workout, exerciseId, setId, toIndex, now());
+    if (preview.ok) stopTimerIfRemoved(preview.workout);
+    apply((w) => moveSet(w, exerciseId, setId, toIndex, now()));
+  }
+
   /**
    * Valider une série lance sa pause si aucune ne court déjà (ADR 0014) ; la dernière série lance
    * la pause entre exercices qui suit l'exercice, s'il y en a une (ADR 0028). La dévalider coupe le
@@ -122,8 +129,7 @@ export function useSessionCommands({ session, focus, timer, announce }: SessionC
       apply((w) => duplicateSet(w, exerciseId, setId, crypto.randomUUID(), now())),
     moveExercise: (id: string, toIndex: number) =>
       apply((w) => moveExercise(w, id, toIndex, now())),
-    moveSet: (exerciseId: string, setId: string, toIndex: number) =>
-      apply((w) => moveSet(w, exerciseId, setId, toIndex, now())),
+    moveSet: reorderSet,
     undoLast,
     finish,
     resume,

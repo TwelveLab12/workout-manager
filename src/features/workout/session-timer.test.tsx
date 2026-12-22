@@ -6,7 +6,7 @@ import { DEFAULT_PREFERENCES, type Preferences } from "@/domain/preferences";
 import { savePreferences } from "@/lib/preferences/preferences-store";
 import { database, repository, setupSessionDatabase } from "@/test/session-database";
 import { seedSession } from "@/test/session-fixture";
-import { announcements, button, openDialog, settle } from "@/test/session-screen";
+import { announcements, button, openDialog, openMenu, settle } from "@/test/session-screen";
 import { WorkoutScreen } from "./workout-screen";
 
 const alarm = vi.hoisted(() => ({ scheduleAlarm: vi.fn(), cancelAlarm: vi.fn() }));
@@ -33,11 +33,11 @@ const banner = () => screen.queryByRole("region", { name: "Chrono de repos" });
 const bannerButton = (name: string) => within(banner()!).getByRole("button", { name });
 
 /** Squat (2 séries, 1:30 entre elles), pause de 2:00, Tirage (1 série). */
-async function renderSession({ squatRest = 90, restAfterFirstSec = 120 } = {}) {
+async function renderSession({ squatSets = 2, squatRest = 90, restAfterFirstSec = 120 } = {}) {
   await seedSession(
     repository,
     [
-      { name: "Squat", sets: 2, restSec: squatRest },
+      { name: "Squat", sets: squatSets, restSec: squatRest },
       { name: "Tirage", sets: 1 },
     ],
     { restAfterFirstSec },
@@ -216,6 +216,28 @@ describe("arrêts silencieux", () => {
     });
   });
 
+  it("supprimer la dernière série arrête le repos de la précédente, qui n'en a plus (#289)", async () => {
+    const user = await renderSession();
+    await user.click(button(SQUAT_REST));
+    await expectAnnounced("Pause de 1:30 lancée");
+    await expectSilent(() => user.click(button("Supprimer la série 2 de Squat")));
+    expect(screen.queryByRole("button", { name: SQUAT_REST })).not.toBeInTheDocument();
+    expect(banner()).not.toBeInTheDocument();
+    expect(alarm.cancelAlarm).toHaveBeenCalled();
+    // La pause entre exercices prend le relais, mais supprimer une série ne la lance pas.
+    expect(button("Lancer la pause")).toBeInTheDocument();
+  });
+
+  it("supprimer une série qui laisse le repos en cours à l'écran laisse le chrono tourner", async () => {
+    const user = await renderSession({ squatSets: 3 });
+    await user.click(button(SQUAT_REST));
+    await user.click(button("Supprimer la série 3 de Squat"));
+    await settle();
+    expect(button(SQUAT_REST)).toBeInTheDocument();
+    expect(banner()).toBeInTheDocument();
+    expect(alarm.cancelAlarm).not.toHaveBeenCalled();
+  });
+
   it("annuler l'ajout de la pause en cours arrête le chrono", async () => {
     const user = await renderSession({ restAfterFirstSec: 0 });
     await user.click(button("+ Repos"));
@@ -234,6 +256,43 @@ describe("arrêts silencieux", () => {
     await user.click(await screen.findByRole("button", { name: "Annuler" }));
     expect(await screen.findByRole("heading", { name: "Tirage" })).toBeInTheDocument();
     expect(banner()).toBeInTheDocument();
+  });
+});
+
+describe("déplacement d'une série pendant le repos de la série 1 (#289)", () => {
+  /** Lance le repos de la série 1 de Squat, puis ouvre ses séries dans le mode « Réorganiser ». */
+  async function reorderDuringRest(squatSets: number) {
+    const user = await renderSession({ squatSets });
+    await user.click(button(SQUAT_REST));
+    const menu = await openMenu(user);
+    await user.click(within(menu).getByRole("button", { name: "Réorganiser" }));
+    await user.click(await screen.findByRole("button", { name: "Séries de Squat" }));
+    expect(banner()).toBeInTheDocument();
+    return user;
+  }
+
+  it("la descendre en dernière position arrête le chrono et sa sonnerie", async () => {
+    const user = await reorderDuringRest(2);
+    await user.click(button("Descendre la série 1 de Squat"));
+    await settle();
+    expect(banner()).not.toBeInTheDocument();
+    expect(alarm.cancelAlarm).toHaveBeenCalled();
+  });
+
+  it("monter l'autre série devant elle, qui devient la dernière, arrête aussi le chrono", async () => {
+    const user = await reorderDuringRest(2);
+    await user.click(button("Monter la série 2 de Squat"));
+    await settle();
+    expect(banner()).not.toBeInTheDocument();
+    expect(alarm.cancelAlarm).toHaveBeenCalled();
+  });
+
+  it("la déplacer sans qu'elle devienne la dernière laisse le chrono tourner", async () => {
+    const user = await reorderDuringRest(3);
+    await user.click(button("Descendre la série 1 de Squat"));
+    await settle();
+    expect(banner()).toBeInTheDocument();
+    expect(alarm.cancelAlarm).not.toHaveBeenCalled();
   });
 });
 

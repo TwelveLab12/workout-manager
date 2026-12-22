@@ -60,10 +60,14 @@ export function restToStart(
   return between && { id: between.id, seconds: between.durationSec };
 }
 
-/** La pause `id` (celle d'une série, ou une pause entre exercices) est encore dans la séance. */
+/**
+ * La pause `id` (celle d'une série, ou une pause entre exercices) est encore dans la séance. Une série
+ * devenue la dernière n'a plus de pause, même si elle existe toujours : voir `restAfterSet`.
+ */
 export function hasRest(items: readonly WorkoutItem[], id: string): boolean {
-  return items.some(
-    (item) =>
-      item.id === id || (item.type === "exercise" && item.sets.some((set) => set.id === id)),
+  return items.some((item) =>
+    item.type === "rest"
+      ? item.id === id
+      : item.sets.some((set, index) => set.id === id && restAfterSet(item, index) > 0),
   );
 }
