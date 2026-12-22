@@ -260,7 +260,7 @@ export function ReadyWorkoutSession({
         {sheet && (
           <SessionSheet
             sheet={sheet}
-            session={{ workout, apply, now }}
+            session={{ workout, apply: commands.apply, now }}
             fallbackTitle={fallbackTitle}
             catalog={catalog}
             templates={templates}
