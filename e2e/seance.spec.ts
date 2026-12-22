@@ -259,7 +259,13 @@ test("réordonne les exercices au clavier et au glissement, l'ordre survit au re
   await enterReorder(page);
   await page.getByRole("button", { name: "Monter l'exercice Squat" }).click();
   await expect(titles()).toHaveText(["Curl", "Squat", "Tirage horizontal"]);
-  await expect(page.getByRole("button", { name: "Monter l'exercice Squat" })).toBeFocused();
+  const up = page.getByRole("button", { name: "Monter l'exercice Squat" });
+  await expect(up).toBeFocused();
+  // En tête de liste, le bouton se désactive sans perdre le focus ni son anneau.
+  await up.press("Enter");
+  await expect(titles()).toHaveText(["Squat", "Curl", "Tirage horizontal"]);
+  await expect(up).toHaveAttribute("aria-disabled", "true");
+  await expectFocusRing(up);
   await page.getByRole("button", { name: "Terminer la réorganisation" }).click();
   await expect(page.getByRole("button", { name: "Menu de l'application" })).toBeFocused();
 });
@@ -559,8 +565,12 @@ test("parcourt la séance série par série en plein écran, à 320 px, au gliss
   await expect(dialog.getByRole("heading", { name: "Série 2 / 2" })).toBeVisible();
   await expect(dialog.getByRole("heading", { level: 3, name: "Tirage horizontal" })).toBeVisible();
 
-  await dialog.getByRole("button", { name: "Série précédente" }).click();
+  const previous = dialog.getByRole("button", { name: "Série précédente" });
+  await previous.press("Enter");
   await expect(dialog.getByRole("heading", { name: "Série 1 / 2" })).toBeVisible();
+  // Sur la première série, le bouton se désactive sans perdre le focus ni son anneau.
+  await expect(previous).toHaveAttribute("aria-disabled", "true");
+  await expectFocusRing(previous);
   // Valider la dernière série de Squat lance le repos qui le suit, visible sans quitter le mode.
   await dialog.getByRole("button", { name: "Valider la série 1 de Squat" }).click();
   const rest = dialog.getByRole("group", { name: "Repos avant l'exercice suivant" });

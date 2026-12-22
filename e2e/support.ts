@@ -21,17 +21,29 @@ export async function freezeTransitions(page: Page) {
   });
 }
 
+/** Dans la page : l'opacité d'un élément, celles de ses ancêtres comprises. */
+function effectiveOpacity(element: Element) {
+  let opacity = 1;
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    opacity *= Number(getComputedStyle(node).opacity);
+  }
+  return opacity;
+}
+
 /**
- * Une cible focalisée par script (`tabIndex={-1}` : titre, message de statut) porte l'anneau
- * global du kit, un contour plein de 3 px en `--ring`, dont le contraste est mesuré par
- * `a11y.spec.ts`. Un `outline-none` posé par une classe l'annulerait (RGAA 10.7 ; WCAG 2.4.7,
- * 1.4.11). Déplacer le focus par une action au clavier, pour que `:focus-visible` s'applique.
+ * L'anneau de focus d'un élément focalisé au clavier. Une cible focalisée par script
+ * (`tabIndex={-1}` : titre, message de statut) porte l'anneau global du kit, un contour plein de
+ * 3 px en `--ring`, dont le contraste est mesuré par `a11y.spec.ts`. Un `outline-none` posé par une
+ * classe l'annulerait (RGAA 10.7 ; WCAG 2.4.7, 1.4.11) ; l'opacité de l'élément ou d'un ancêtre le
+ * ferait passer sous 3:1 (#300). Déplacer le focus par une action au clavier, pour que
+ * `:focus-visible` s'applique.
  */
 export async function expectFocusRing(target: Locator) {
   await expect(target).toBeFocused();
   expect(await target.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
   await expect(target).toHaveCSS("outline-style", "solid");
   await expect(target).toHaveCSS("outline-width", "3px");
+  await expect.poll(() => target.evaluate(effectiveOpacity)).toBe(1);
 }
 
 /** Ouvre la séance du jour, vide, prête à l'emploi. */
