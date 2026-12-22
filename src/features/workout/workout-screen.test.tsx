@@ -539,7 +539,10 @@ describe("exercices et pauses", () => {
     // Le repos est visible avant toute validation, sans chrono lancé.
     expect(rest).toHaveTextContent("1:30");
     expect(toggle).toHaveAttribute("aria-pressed", "false");
-    expect(within(rest).getByRole("button", { name: /Réinitialiser le repos/ })).toBeDisabled();
+    expect(within(rest).getByRole("button", { name: /Réinitialiser le repos/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
 
     await user.click(screen.getByRole("button", { name: "Valider la série 1 de Squat" }));
     expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -555,7 +558,7 @@ describe("exercices et pauses", () => {
     await user.click(within(rest).getByRole("button", { name: /Réinitialiser le repos/ }));
     expect(rest).toHaveTextContent("1:30");
     expect(rest).not.toHaveTextContent("En cours");
-    // Le focus ne tombe pas sur <body> quand « Réinitialiser » se désactive (WCAG 2.4.3).
+    // Le focus passe au bouton du chrono, prêt à relancer (WCAG 2.4.3).
     expect(toggle).toHaveFocus();
 
     // Après la dernière série, la pause entre exercices prend le relais : pas de repos ici.

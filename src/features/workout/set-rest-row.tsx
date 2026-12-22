@@ -40,7 +40,7 @@ export function SetRestRow({
   onResume,
   onReset,
 }: SetRestRowProps) {
-  // « Réinitialiser » se désactive une fois fait : le focus passe au bouton lancer, pas à <body>.
+  // Une fois le repos réinitialisé, le focus passe au bouton du chrono, prêt à relancer.
   const toggleButton = useRef<HTMLButtonElement>(null);
   const idle = !running;
   const ticking = running && !paused;
@@ -80,15 +80,20 @@ export function SetRestRow({
       >
         {ticking ? <PauseIcon /> : <PlayIcon />}
       </button>
+      {/* `aria-disabled` et non `disabled` : le repos peut finir seul pendant que ce bouton a le focus,
+          qui tomberait sur <body> (WCAG 2.4.3). À l'arrêt, il reste hors de la tabulation. Ce sont ses
+          couleurs qui pâlissent, pas son opacité : elle affaiblirait aussi l'anneau de focus. */}
       <button
         type="button"
         onClick={() => {
+          if (idle) return;
           onReset();
           toggleButton.current?.focus();
         }}
-        disabled={idle}
+        aria-disabled={idle}
+        tabIndex={idle ? -1 : undefined}
         aria-label={`Réinitialiser le repos ${where}`}
-        className="grid size-11 place-items-center rounded-full border border-input bg-card text-foreground enabled:hover:bg-secondary disabled:opacity-50"
+        className="grid size-11 place-items-center rounded-full border border-input bg-card text-foreground not-aria-disabled:hover:bg-secondary aria-disabled:border-input/50 aria-disabled:bg-card/50 aria-disabled:text-foreground/50"
       >
         <ResetIcon />
       </button>

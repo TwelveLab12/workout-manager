@@ -26,7 +26,7 @@ import { useFullscreenSession } from "./use-fullscreen-session";
 import { useReorderMode } from "./use-reorder-mode";
 import { useSessionCommands } from "./use-session-commands";
 import { useSessionFocus } from "./use-session-focus";
-import { useSessionTimer } from "./use-session-timer";
+import { useSessionTimer, type EndedRest } from "./use-session-timer";
 import { useTemplateActions } from "./use-template-actions";
 import type { ReadyState, useWorkoutSession } from "./use-workout-session";
 
@@ -67,17 +67,20 @@ export function ReadyWorkoutSession({
   const catalog = useExerciseCatalog({ repository, workout });
   const templates = useTemplateActions({ workout, repository, now });
   const banner = useRef<HTMLElement>(null);
-  /** Repos arrivé à zéro alors que le focus était dans le bandeau : sa ligne doit le reprendre. */
-  const restToFocus = useRef<{ id: string; preventScroll: boolean } | null>(null);
+  const fullscreenBanner = useRef<HTMLElement>(null);
+  const [endedRest, setEndedRest] = useState<EndedRest | null>(null);
+  const [endedInFullscreen, setEndedInFullscreen] = useState<EndedRest | null>(null);
   const timer = useSessionTimer({
     announce,
     preferences,
     onFinish: (id) => {
       const focused = document.activeElement;
-      if (!focused || !banner.current?.contains(focused)) return;
+      if (!focused) return;
       // Au doigt, « Pause » garde le focus sans le montrer, et l'écran a pu défiler depuis : la page ne
       // doit pas revenir d'elle-même à la ligne de repos.
-      restToFocus.current = { id, preventScroll: !focused.matches(":focus-visible") };
+      const rest = { id, preventScroll: !focused.matches(":focus-visible") };
+      if (banner.current?.contains(focused)) setEndedRest(rest);
+      if (fullscreenBanner.current?.contains(focused)) setEndedInFullscreen(rest);
     },
   });
   const fullscreen = useFullscreenSession({ items: workout.items, announce });
@@ -99,12 +102,10 @@ export function ReadyWorkoutSession({
 
   // Après le rendu, et non dès `onFinish` : la pause entre exercices est désactivée tant que son
   // chrono court, elle ne pourrait pas encore recevoir le focus.
-  const focusEndedRest = useEffectEvent(() => {
-    const rest = restToFocus.current;
-    restToFocus.current = null;
-    if (rest && runningId === null) focusRest(rest.id, rest);
-  });
-  useEffect(() => focusEndedRest(), [runningId]);
+  const focusEndedRest = useEffectEvent((rest: EndedRest) => focusRest(rest.id, rest));
+  useEffect(() => {
+    if (endedRest) focusEndedRest(endedRest);
+  }, [endedRest]);
 
   const pageTitle = documentTitle(workout, workoutId);
   useEffect(() => {
@@ -281,6 +282,8 @@ export function ReadyWorkoutSession({
         items={workout.items}
         onChangeSet={commands.changeSet}
         timer={timer.controls}
+        bannerRef={fullscreenBanner}
+        endedRest={endedInFullscreen}
       />
       <WorkoutSheet
         open={sheet !== null}

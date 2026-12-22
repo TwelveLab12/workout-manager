@@ -25,6 +25,13 @@ export interface RestTimerControls {
   onStop: () => void;
 }
 
+/** Un repos arrivé à zéro alors que le focus était dans un bandeau : sa ligne doit le reprendre. */
+export interface EndedRest {
+  id: string;
+  /** Rendre le focus sans faire défiler la page. */
+  preventScroll: boolean;
+}
+
 interface SessionTimerOptions {
   announce: (text: string) => void;
   preferences: Preferences;
