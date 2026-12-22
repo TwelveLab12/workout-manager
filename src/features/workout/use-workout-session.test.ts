@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   addExercise,
@@ -25,8 +25,13 @@ function setup() {
   databases.push(db);
   return new DexieWorkoutRepository(db);
 }
-afterEach(() => {
-  for (const db of databases.splice(0)) db.close();
+afterEach(async () => {
+  cleanup();
+  for (const db of databases.splice(0)) {
+    // Une lecture passe après les écritures en cours : aucune ne finit après la fin du fichier.
+    await db.workouts.count();
+    db.close();
+  }
 });
 
 // 7 octobre 2026, 14 h 00 en heure locale.
@@ -322,7 +327,7 @@ describe("useWorkoutSession : annulation", () => {
   });
 
   it("ne propose plus l'annulation après un changement plus récent", async () => {
-    const { hook, a, b } = await withTwoExercises();
+    const { repository, hook, a, b } = await withTwoExercises();
     act(() =>
       hook.result.current.apply(
         (w) => removeExercise(w, a.id, NOW.toISOString()),
@@ -337,6 +342,11 @@ describe("useWorkoutSession : annulation", () => {
     expect(current(hook).undo).toBeNull();
     act(() => hook.result.current.undo());
     expect(current(hook).workout.items).toHaveLength(1);
+    // Deux écritures enchaînées : attendre la seconde, qui ne démarre qu'après la première.
+    await waitFor(async () => {
+      const [stored] = await repository.list();
+      expect(stored?.items).toMatchObject([{ id: b.id, sets: [{ reps: 12 }] }]);
+    });
   });
 
   it("peut fermer la proposition d'annulation", async () => {
