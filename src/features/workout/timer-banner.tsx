@@ -1,11 +1,14 @@
+import type { Ref } from "react";
 import { formatClock } from "@/lib/format";
 import { PauseIcon, PlayIcon } from "./set-rest-row";
 import type { RestTimerControls } from "./use-session-timer";
 
-type TimerBannerProps = Pick<
+interface TimerBannerProps extends Pick<
   RestTimerControls,
   "remaining" | "paused" | "onPause" | "onResume" | "onStop"
->;
+> {
+  ref?: Ref<HTMLElement>;
+}
 
 /**
  * Chrono de pause actif, collé en haut de l'écran pour rester visible quel que soit le défilement.
@@ -13,9 +16,17 @@ type TimerBannerProps = Pick<
  * « repris » passent par la région `status` de l'écran. Le focus n'est jamais masqué par le
  * bandeau : `scroll-padding-top` de `globals.css` le réserve (WCAG 2.4.11).
  */
-export function TimerBanner({ remaining, paused, onPause, onResume, onStop }: TimerBannerProps) {
+export function TimerBanner({
+  ref,
+  remaining,
+  paused,
+  onPause,
+  onResume,
+  onStop,
+}: TimerBannerProps) {
   return (
     <section
+      ref={ref}
       aria-label="Chrono de repos"
       className="sticky top-0 z-20 border-b-2 border-primary bg-accent px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2"
     >

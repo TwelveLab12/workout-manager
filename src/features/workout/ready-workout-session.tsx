@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Preferences } from "@/domain/preferences";
 import { countItemsSets } from "@/domain/set-count";
 import type { WorkoutRepository } from "@/lib/repositories/workout-repository";
@@ -66,7 +66,20 @@ export function ReadyWorkoutSession({
   const reorder = useReorderMode({ announce, ended });
   const catalog = useExerciseCatalog({ repository, workout });
   const templates = useTemplateActions({ workout, repository, now });
-  const timer = useSessionTimer({ announce, preferences });
+  const banner = useRef<HTMLElement>(null);
+  /** Repos arrivé à zéro alors que le focus était dans le bandeau : sa ligne doit le reprendre. */
+  const restToFocus = useRef<{ id: string; preventScroll: boolean } | null>(null);
+  const timer = useSessionTimer({
+    announce,
+    preferences,
+    onFinish: (id) => {
+      const focused = document.activeElement;
+      if (!focused || !banner.current?.contains(focused)) return;
+      // Au doigt, « Pause » garde le focus sans le montrer, et l'écran a pu défiler depuis : la page ne
+      // doit pas revenir d'elle-même à la ligne de repos.
+      restToFocus.current = { id, preventScroll: !focused.matches(":focus-visible") };
+    },
+  });
   const fullscreen = useFullscreenSession({ items: workout.items, announce });
   const commands = useSessionCommands({
     session: { workout, undo: undoState, apply, onUndo, now },
@@ -75,6 +88,23 @@ export function ReadyWorkoutSession({
     announce,
   });
   const { runningId } = timer.controls;
+
+  /**
+   * Le bandeau disparaît avec le chrono : le focus va à la ligne de repos. Le mode « Réorganiser » ne
+   * l'affiche pas : il va alors à la barre du bas.
+   */
+  function focusRest(id: string, options?: { preventScroll: boolean }) {
+    focus.moveFocusTo([`set-rest:${id}`, `rest:${id}`, "reorder-done"], options);
+  }
+
+  // Après le rendu, et non dès `onFinish` : la pause entre exercices est désactivée tant que son
+  // chrono court, elle ne pourrait pas encore recevoir le focus.
+  const focusEndedRest = useEffectEvent(() => {
+    const rest = restToFocus.current;
+    restToFocus.current = null;
+    if (rest && runningId === null) focusRest(rest.id, rest);
+  });
+  useEffect(() => focusEndedRest(), [runningId]);
 
   const pageTitle = documentTitle(workout, workoutId);
   useEffect(() => {
@@ -167,10 +197,10 @@ export function ReadyWorkoutSession({
       />
       {runningId !== null && (
         <TimerBanner
+          ref={banner}
           {...timer.controls}
           onStop={() => {
-            // Le bandeau disparaît avec le chrono : le focus retourne à la ligne de repos.
-            focus.moveFocusTo([`set-rest:${runningId}`, `rest:${runningId}`]);
+            focusRest(runningId);
             timer.controls.onStop();
           }}
         />

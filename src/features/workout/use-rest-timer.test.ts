@@ -29,7 +29,7 @@ describe("useRestTimer", () => {
     expect(onFinish).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(1_500));
     expect(result.current).toMatchObject({ runningId: null, remaining: 0 });
-    expect(onFinish).toHaveBeenCalledTimes(1);
+    expect(onFinish).toHaveBeenCalledExactlyOnceWith("r1");
     act(() => void vi.advanceTimersByTime(10_000));
     expect(onFinish).toHaveBeenCalledTimes(1);
   });

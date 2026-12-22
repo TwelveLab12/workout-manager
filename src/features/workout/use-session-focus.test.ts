@@ -1,5 +1,5 @@
 import { renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSessionFocus } from "./use-session-focus";
 
 beforeEach(() => {
@@ -29,6 +29,17 @@ describe("sans feuille ouverte", () => {
     result.current.moveFocusTo(["absent"]);
     await frame();
     expect(focusTarget("add-exercise")).toHaveFocus();
+  });
+
+  it("fait défiler jusqu'à la cible, sauf avec `preventScroll`", async () => {
+    const { result } = setup();
+    const focus = vi.spyOn(focusTarget("b"), "focus");
+    result.current.moveFocusTo(["b"]);
+    await frame();
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: false });
+    result.current.moveFocusTo(["b"], { preventScroll: true });
+    await frame();
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
   });
 
   it("annuler une suppression ramène à ce qui avait été supprimé", async () => {
