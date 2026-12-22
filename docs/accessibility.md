@@ -114,6 +114,8 @@ qu'elle est ouverte.
 
 - **#233** : en couleurs forcées (contraste élevé de Windows), la carte « Séance terminée »
   focalisée par script n'a plus d'indicateur de focus (RGAA 10.7 ; WCAG 2.4.7, 1.4.11).
+- **#297** : à la fin d'un repos, le focus posé sur « Réinitialiser le repos » est perdu ; en plein
+  écran, celui du bandeau ne va pas à la ligne de repos (RGAA 12.8 ; WCAG 2.4.3).
 
 ## Tenir ce document à jour
 
