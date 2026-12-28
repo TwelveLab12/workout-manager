@@ -71,7 +71,7 @@
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "serwist": "^9.5.13",
-    "supabase": "3.7.0",
+    "supabase": "3.8.0",
     "tailwindcss": "^4",
     "typescript": "^6",
     "vitest": "^5.1.2"
